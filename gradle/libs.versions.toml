@@ -7,7 +7,7 @@ agp = "9.5.2"
 # Compose UI 1.13.0 stack, so the stack is consistent by definition. The expressive components
 # are stable from material3 1.5.0 on; the alpha BOM is not needed for them and would move to the
 # next prerelease train (Compose 1.14 alphas, which ask for a newer compileSdk).
-composeBom = "2026.11.01"
+composeBom = "2026.12.00"
 navigation3 = "1.2.2"
 metro = "1.6.0"
 room = "2.8.5"
