@@ -43,6 +43,7 @@ internal fun mirrorDetailOf(
     sbn: StatusBarNotification,
     face: AppFace,
     hidden: String?,
+    doNotDisturb: Boolean,
 ): BridgeMessage.NotifDetail {
     val notification = sbn.notification
     val shown = if (hidden == null) {
@@ -63,6 +64,7 @@ internal fun mirrorDetailOf(
         isClearable = sbn.isClearable,
         iconHash = face.icon?.hash,
         revision = mirrorRevisionOf(sbn),
+        doNotDisturb = true.takeIf { doNotDisturb },
     )
 }
 

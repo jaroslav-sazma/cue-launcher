@@ -2,6 +2,7 @@ package app.cue.launcher.system.bridge
 
 import android.app.Application
 import android.app.Notification
+import android.app.NotificationManager
 import android.provider.Settings
 import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
@@ -12,6 +13,7 @@ import app.cue.launcher.data.bridge.MirrorCandidate
 import app.cue.launcher.data.bridge.MirrorSkip
 import app.cue.launcher.data.bridge.mirrorSkip
 import app.cue.launcher.system.bridge.BridgeMessage.NotifDetail
+import app.cue.launcher.system.currentDnd
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -39,10 +41,19 @@ class MirrorRules(private val application: Application, config: BridgeConfigRepo
     internal fun passes(sbn: StatusBarNotification, rankings: RankingMap?, excluded: Set<String>): Boolean =
         skip(candidate(sbn, rankings), excluded) == null
 
-    internal fun detail(sbn: StatusBarNotification, candidate: MirrorCandidate, face: AppFace): NotifDetail {
+    internal fun detail(
+        sbn: StatusBarNotification,
+        candidate: MirrorCandidate,
+        face: AppFace,
+        doNotDisturb: Boolean,
+    ): NotifDetail {
         val redacted = candidate.lockscreen == Notification.VISIBILITY_PRIVATE
-        return mirrorDetailOf(sbn, face, application.getString(R.string.bridge_mirror_hidden).takeIf { redacted })
+        val hidden = application.getString(R.string.bridge_mirror_hidden).takeIf { redacted }
+        return mirrorDetailOf(sbn, face, hidden, doNotDisturb)
     }
+
+    internal fun doNotDisturb(): Boolean =
+        application.getSystemService(NotificationManager::class.java)?.let(::currentDnd) == true
 
     // The lock screen's "sensitive content" switch is a hidden setting that apps may read. Should a
     // release stop allowing it, notifications are judged by their own and their channel's visibility.

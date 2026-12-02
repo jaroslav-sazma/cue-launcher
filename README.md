@@ -1090,9 +1090,10 @@ when you unpair; turning the bridge off clears it.
 
 Close a notification on the phone, or let its app take it down, and it leaves the Mac as well. On
 the Mac you can answer one you could answer on the phone, a message say, close it there and on the
-phone at once, and click it to open its app or website on the Mac. The Mac app's
-[README](https://github.com/jaroslav-sazma/cue-bridge#notifications) describes all of that, and what
-the Mac catches up on when the phone comes back into range.
+phone at once, and click it to open its app or website on the Mac. While the phone is in Do Not
+Disturb, the Mac app can deliver them quietly, into Notification Center without a banner or a sound.
+The Mac app's [README](https://github.com/jaroslav-sazma/cue-bridge#notifications) describes all of
+that, and what the Mac catches up on when the phone comes back into range.
 
 ### Clipboard
 

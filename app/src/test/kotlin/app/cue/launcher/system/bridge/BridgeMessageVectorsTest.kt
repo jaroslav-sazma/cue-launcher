@@ -55,7 +55,24 @@ class BridgeMessageVectorsTest {
                 .revision
         }
 
-        assertEquals(listOf(null, 1_791_820_800_000L), revisions)
+        assertEquals(listOf(null, 1_791_820_800_000L, 1_791_820_800_000L), revisions)
+    }
+
+    @Test
+    fun `a notification carries dnd only when the phone was in Do Not Disturb`() {
+        val details = fixture.objects("examples").flatMap { example ->
+            when (val message = bridgeJson.decodeFromString(BridgeMessage.serializer(), example.str("body"))) {
+                is BridgeMessage.NotifDetail -> listOf(message)
+                is BridgeMessage.ActiveSet -> message.notifications
+                else -> emptyList()
+            }
+        }
+        val quiet = details.last()
+
+        assertEquals(listOf(null, null, null, true, null, null, true), details.map { it.doNotDisturb })
+        assertTrue("\"dnd\":true" in bridgeJson.encodeToString(BridgeMessage.serializer(), quiet))
+        val loud = bridgeJson.encodeToString(BridgeMessage.serializer(), quiet.copy(doNotDisturb = null))
+        assertTrue("\"dnd\"" !in loud) { loud }
     }
 
     @Test

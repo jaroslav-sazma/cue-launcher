@@ -64,6 +64,7 @@ internal sealed interface BridgeMessage {
         val isClearable: Boolean,
         val iconHash: String? = null,
         @SerialName("r") val revision: Long? = null,
+        @SerialName("dnd") val doNotDisturb: Boolean? = null,
     ) : BridgeMessage
 
     @Serializable

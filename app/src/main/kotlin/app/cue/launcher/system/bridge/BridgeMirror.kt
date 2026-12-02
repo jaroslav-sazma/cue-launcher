@@ -133,7 +133,10 @@ internal class BridgeMirror(
         val entries = when (mirrorSyncOf(listener.state.value)) {
             MirrorSync.SEND_EMPTY -> emptyList()
             MirrorSync.WAIT -> null
-            MirrorSync.READ_SHADE -> listener.readShade { active, ranks -> active.mapNotNull { entry(it, ranks) } }
+            MirrorSync.READ_SHADE -> {
+                val dnd = rules.doNotDisturb()
+                listener.readShade { active, ranks -> active.mapNotNull { entry(it, ranks, dnd) } }
+            }
         }
         if (entries == null) {
             BridgeLog.event("active-set waits for the notification listener")
@@ -149,7 +152,7 @@ internal class BridgeMirror(
     // Once the set is out a post goes with its content, which spares the Mac asking for the whole
     // shade again. One that cannot be read rings instead, and the set the Mac then asks for decides.
     private suspend fun detail(sbn: StatusBarNotification, rankings: RankingMap?, keyHash: String) {
-        val entry = entry(sbn, rankings)
+        val entry = entry(sbn, rankings, rules.doNotDisturb())
         if (entry == null) {
             ring(BleSignal.NotifPosted(keyHash))
             return
@@ -159,13 +162,13 @@ internal class BridgeMirror(
     }
 
     @Suppress("TooGenericExceptionCaught")
-    private fun entry(sbn: StatusBarNotification, rankings: RankingMap?): Entry? = try {
+    private fun entry(sbn: StatusBarNotification, rankings: RankingMap?, doNotDisturb: Boolean): Entry? = try {
         val candidate = rules.candidate(sbn, rankings)
         if (rules.skip(candidate, excluded) != null) {
             null
         } else {
             val face = icons.face(sbn.packageName)
-            Entry(rules.detail(sbn, candidate, face), face.icon)
+            Entry(rules.detail(sbn, candidate, face, doNotDisturb), face.icon)
         }
     } catch (failure: Exception) {
         BridgeLog.event("active-set leaves out k=${notificationKeyHash(sbn.key)}: ${failure.javaClass.simpleName}")

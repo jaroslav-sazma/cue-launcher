@@ -1,6 +1,6 @@
 # Privacy Policy — Cue: React & Act
 
-*Last updated: 2026-11-18. Applies to the Android app `app.cue.launcher`, developed by Jaroslav
+*Last updated: 2026-12-02. Applies to the Android app `app.cue.launcher`, developed by Jaroslav
 Sazma ([contact](#contact)).*
 
 **Cue: React & Act itself sends nothing to its developer or to any third party.** The app has no
@@ -56,10 +56,11 @@ The Mac bridge is optional and off by default. When you turn it on and pair the 
 Cue: Relay & Reply on your own Mac, Cue: React & Act sends to that one Mac, and to nothing else:
 
 - the notifications on the phone that the bridge shows on the Mac — the app's name, package name and
-  icon, the title and text, the time, the conversation it belongs to and whether it can be answered
-  — and the moment each one goes away. Silent, ongoing and media notifications and the app's own are
-  not sent, nor are those of apps you keep off the Mac or those your lock screen does not show; one
-  whose content your lock screen hides goes the way the lock screen shows it, without that content;
+  icon, the title and text, the time, the conversation it belongs to and whether it can be answered,
+  and whether the phone was in Do Not Disturb when it sent it — and the moment each one goes away.
+  Silent, ongoing and media notifications and the app's own are not sent, nor are those of apps you
+  keep off the Mac or those your lock screen does not show; one whose content your lock screen hides
+  goes the way the lock screen shows it, without that content;
 - for each reply you type on the Mac, whether the phone could hand it to the app;
 - text you send with *Send to Mac*. Text you copy on the phone is never sent by itself;
 - whether *Clipboard from the Mac* is on, so that the Mac sends no copied text while it is off;

@@ -39,20 +39,10 @@ class RingerConditions(private val application: Application) : StateProvider {
     private fun measure(): SystemState = SystemState(
         ringerMode = application.getSystemService(AudioManager::class.java)
             ?.let { ringerModeFrom(it.ringerMode) },
-        doNotDisturb = application.getSystemService(NotificationManager::class.java)
-            ?.let { dndFrom(currentInterruptionFilter(it)) },
+        doNotDisturb = application.getSystemService(NotificationManager::class.java)?.let(::currentDnd),
     )
 
-    private fun currentInterruptionFilter(notifications: NotificationManager): Int = try {
-        notifications.currentInterruptionFilter
-    } catch (denied: SecurityException) {
-        Log.w(TAG, "The Do Not Disturb state cannot be read", denied)
-        NotificationManager.INTERRUPTION_FILTER_UNKNOWN
-    }
-
     private companion object {
-        const val TAG = "RingerConditions"
-
         val SOUND_CHANGES = IntentFilter().apply {
             addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
             addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
@@ -67,6 +57,15 @@ internal fun ringerModeFrom(mode: Int): RingerModeState? = when (mode) {
     else -> null
 }
 
+internal fun currentDnd(notifications: NotificationManager): Boolean? = dndFrom(
+    try {
+        notifications.currentInterruptionFilter
+    } catch (denied: SecurityException) {
+        Log.w(TAG, "The Do Not Disturb state cannot be read", denied)
+        NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+    },
+)
+
 internal fun dndFrom(filter: Int): Boolean? = when (filter) {
     NotificationManager.INTERRUPTION_FILTER_ALL -> false
     NotificationManager.INTERRUPTION_FILTER_PRIORITY,
@@ -76,3 +75,5 @@ internal fun dndFrom(filter: Int): Boolean? = when (filter) {
 
     else -> null
 }
+
+private const val TAG = "RingerConditions"

@@ -634,31 +634,31 @@ keeps a copy that its tests hold byte for byte to this one.
 - **What crosses.** To the Mac: the notifications the mirror filter lets through (no ongoing, group
   summary, promoted, media, non-clearable, low-importance or own notifications, none of an app the
   user keeps off the Mac, and none the lock screen does not show — secret by the app's or the user's
-  choice for its channel) with app label, icon, title, text, time and revision; their removal; the
-  answer to each reply; text the user sends with *Send to Mac*; a `lock` when the user taps *Lock
-  the Mac*; and, in every session's `hello`, whether the user takes clips from the Mac. A
-  notification whose content the lock screen redacts — the user's choice for its channel says
-  private, or the app's does while the lock screen hides sensitive content — crosses as the lock
-  screen shows it: its public version, or the app's name over a generic "content hidden". The
-  phone's clipboard is never read by the bridge. From the Mac: closings of mirrored notifications,
-  which cancel exactly the matching notification and only the post the user closed — one meant for a
-  post the phone has replaced since is ignored; replies, which fill that notification's own
-  `RemoteInput` and send its action without any background-activity-launch allowance; clipboard
-  text; and whether the Mac's screen is locked. Every closing and reply, a `reply-text` naming its
-  full key included, is resolved through the ledger of what the mirror actually sent — the
-  session's, or, without a session, the companion window's, which holds what the filter lets through
-  — so the Mac reaches no notification it was not shown, and one never mirrored is answered exactly
-  like one that is gone, which keeps the rest of the shade from being probed. The Mac sends a clip
-  only while the phone's last `hello` took clips and its own user's **Send Clipboard to Phone** is
-  on — until a pairing's first session it sends none, and with either switch off it does not read
-  its pasteboard at all — and never one marked concealed, transient or auto-generated, which it
-  skips without reading the text. The phone applies a clip with the sensitive flag when the clip
-  carries it, only while the user takes clips from the Mac, only once the keyguard is down — one
-  arriving behind it waits for the unlock — and only while its age, as the Mac reports it plus the
-  time it waited on the phone, is within the user's limit of 1 to 60 minutes. The Mac reports the
-  age of a clip that waited for a way to the phone on both paths, in the Bluetooth frame as in the
-  session message, so a copy that sat on the Mac does not land as fresh. Clipboard text is capped at
-  100 KB in both directions.
+  choice for its channel) with app label, icon, title, text, time, revision and whether the phone
+  was in Do Not Disturb when it sent it; their removal; the answer to each reply; text the user
+  sends with *Send to Mac*; a `lock` when the user taps *Lock the Mac*; and, in every session's
+  `hello`, whether the user takes clips from the Mac. A notification whose content the lock screen
+  redacts — the user's choice for its channel says private, or the app's does while the lock screen
+  hides sensitive content — crosses as the lock screen shows it: its public version, or the app's
+  name over a generic "content hidden". The phone's clipboard is never read by the bridge. From the
+  Mac: closings of mirrored notifications, which cancel exactly the matching notification and only
+  the post the user closed — one meant for a post the phone has replaced since is ignored; replies,
+  which fill that notification's own `RemoteInput` and send its action without any
+  background-activity-launch allowance; clipboard text; and whether the Mac's screen is locked.
+  Every closing and reply, a `reply-text` naming its full key included, is resolved through the
+  ledger of what the mirror actually sent — the session's, or, without a session, the companion
+  window's, which holds what the filter lets through — so the Mac reaches no notification it was not
+  shown, and one never mirrored is answered exactly like one that is gone, which keeps the rest of
+  the shade from being probed. The Mac sends a clip only while the phone's last `hello` took clips
+  and its own user's **Send Clipboard to Phone** is on — until a pairing's first session it sends
+  none, and with either switch off it does not read its pasteboard at all — and never one marked
+  concealed, transient or auto-generated, which it skips without reading the text. The phone applies
+  a clip with the sensitive flag when the clip carries it, only while the user takes clips from the
+  Mac, only once the keyguard is down — one arriving behind it waits for the unlock — and only while
+  its age, as the Mac reports it plus the time it waited on the phone, is within the user's limit of
+  1 to 60 minutes. The Mac reports the age of a clip that waited for a way to the phone on both
+  paths, in the Bluetooth frame as in the session message, so a copy that sat on the Mac does not
+  land as fresh. Clipboard text is capped at 100 KB in both directions.
 - **Remote lock.** Locking its screen is the one thing the phone can make the Mac do, and there is
   deliberately no way to unlock it from the phone. The phone sends a `lock` only when the user runs
   *Lock the Mac*, with a tap, a swipe or wherever else they put it; a scenario, imported or not,
