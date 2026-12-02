@@ -1,0 +1,1 @@
+Mac bridge: mirrored notifications tell the Mac whether the phone is in Do Not Disturb, so Cue: Relay & Reply 1.1.0 can deliver them quietly, without a banner or a sound. The Czech texts name the Mac's pairing items as its new Czech menu shows them.
