@@ -19,6 +19,7 @@ import app.cue.launcher.data.scenario.TileSize
 import app.cue.launcher.data.scenario.WifiMode
 import app.cue.launcher.data.scenario.hasPlaceholder
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -62,17 +63,19 @@ class ScenarioContractTest {
 
     @Test
     fun `state conditions take negate and instant ones durationSec`() {
-        ConditionType.entries.forEach { type ->
+        timedTypes.forEach { type ->
             val entry = entryOf(type.jsonName)
             assertEquals(type.isInstant, "`durationSec`" in entry, type.jsonName)
             assertEquals(!type.isInstant, "`negate`" in entry, type.jsonName)
         }
+        val manual = entryOf(ConditionType.MANUAL.jsonName)
+        assertFalse("`durationSec`" in manual || "`negate`" in manual || "`until`" in manual, manual)
     }
 
     @Test
     fun `instant conditions point to the end events, extract rules keep their own until`() {
         val until = "  - `until` (end event object, optional): the event that ends the tile, see End events"
-        ConditionType.entries.forEach { type ->
+        timedTypes.forEach { type ->
             assertEquals(type.isInstant, entryOf(type.jsonName).lines().any { it.startsWith(until) }, type.jsonName)
         }
         val extract = reference.substringAfter("### Values from a notification").lines()
@@ -274,6 +277,9 @@ class ScenarioContractTest {
     }
 
     // The entry of one condition, content or action: its line and the field lines under it.
+    // The manual switch is timed when it is switched on, so it takes no field of either family.
+    private val timedTypes = ConditionType.entries - ConditionType.MANUAL
+
     private fun entryOf(name: String): String {
         val lines = reference.lines()
         val start = lines.indexOfFirst { it.startsWith("- `$name`: ") }

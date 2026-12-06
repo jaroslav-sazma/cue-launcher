@@ -53,9 +53,10 @@ jobs:
       # missing keep rule shows up as a broken release, never as a broken debug build. Without
       # keystore.properties it comes out unsigned, which is all CI needs. The merged manifest and
       # license checks are named on their own rather than through `check`, which would also pull in
-      # the screenshot tests.
+      # the screenshot tests. :engine is a JVM module without variants, so lintRelease skips it and
+      # its lint is named as :engine:lint.
       - name: Build + lint + tests + detekt + manifest and license checks
-        run: ./gradlew assembleDebug assembleRelease lintRelease test detekt verifyDebugMergedManifest licensee --stacktrace
+        run: ./gradlew assembleDebug assembleRelease lintRelease :engine:lint test detekt verifyDebugMergedManifest licensee --stacktrace
 
       # Screenshot tests render through layoutlib and image parity between macOS (local) and Linux
       # (CI) is not verified yet, so this step does not block the build. Drop continue-on-error once
@@ -80,6 +81,12 @@ jobs:
           path: |
             app/build/reports/**
             app/build/test-results/**
+            designsystem/build/reports/**
+            designsystem/build/test-results/**
+            engine/build/reports/**
+            engine/build/test-results/**
+            tv/build/reports/**
+            tv/build/test-results/**
           if-no-files-found: ignore
 
   # The vault format's reference script against its shared vectors. It needs no Gradle, so it runs

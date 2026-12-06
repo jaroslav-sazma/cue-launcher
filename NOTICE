@@ -50,8 +50,9 @@ Third-party material
 --------------------
 
 This project redistributes the following, each under its own license. The license texts are in the
-LICENSES/ directory; the app shows them too (long-press the home screen → Launcher settings →
-Scenarios → ⋮ → About → Open-source licenses).
+LICENSES/ directory; both launchers show them too (the phone's: long-press the home screen →
+Launcher settings → Scenarios → ⋮ → About → Open-source licenses; the TV's: Settings → Open-source
+licenses).
 
 - Material Design Icons (MDI) by Pictogrammers — @mdi/font 7.4.47 (npm), 7447 glyphs.
   https://pictogrammers.com/library/mdi/
@@ -59,22 +60,39 @@ Scenarios → ⋮ → About → Open-source licenses).
   Covered by the Pictogrammers Free License (LICENSES/LicenseRef-Pictogrammers-Free-License.txt),
   which places the fonts under the Apache License 2.0 and non-font, non-icon files under the MIT
   License.
-  · app/src/main/res/font/mdi.ttf — fonts/materialdesignicons-webfont.ttf from that package,
-    unchanged. Apache License 2.0 (LICENSES/Apache-2.0.txt).
-  · app/src/main/assets/mdi_glyphs.txt — a "name → codepoint" index generated from
+  · designsystem/src/main/res/font/mdi.ttf — fonts/materialdesignicons-webfont.ttf from that
+    package, unchanged. Apache License 2.0 (LICENSES/Apache-2.0.txt).
+  · designsystem/src/main/assets/mdi_glyphs.txt — a "name → codepoint" index generated from
     scss/_variables.scss of the same package (the font itself carries no such mapping).
     MIT License (LICENSES/MIT.txt), Copyright (c) Pictogrammers and contributors.
 
+- Google Sans Flex by Google — the variable font as published on Google Fonts.
+  https://fonts.google.com/specimen/Google+Sans+Flex
+  https://github.com/google/fonts/tree/main/ofl/googlesansflex
+  SIL Open Font License 1.1 (LICENSES/OFL-1.1.txt),
+  Copyright 2015 The Google Sans Flex Authors (https://github.com/googlefonts/googlesans-flex).
+  · designsystem/src/main/res/font/google_sans_flex.ttf —
+    GoogleSansFlex[ROND,opsz,slnt,wdth,wght].ttf from that repository, unchanged.
+
 - Public Suffix List, maintained by Mozilla and contributors — shipped inside OkHttp as
-  assets/PublicSuffixDatabase.list in the APK. Mozilla Public License 2.0 (LICENSES/MPL-2.0.txt).
-  The source form is available at https://publicsuffix.org/list/.
+  assets/PublicSuffixDatabase.list in the phone launcher's APK and, through Coil's OkHttp
+  network fetcher, as okhttp3/internal/publicsuffix/publicsuffixes.gz in the TV launcher's.
+  Mozilla Public License 2.0 (LICENSES/MPL-2.0.txt). The source form is available at
+  https://publicsuffix.org/list/.
 
 - SLF4J API (org.slf4j:slf4j-api), which Ktor depends on. MIT License (LICENSES/MIT.txt),
   Copyright (c) 2004-2022 QOS.ch Sarl (Switzerland).
 
+- libyuv (The LibYuv Project Authors), compiled into the native image processing library of
+  CameraX (androidx.camera:camera-core) in the phone launcher's APK, where the scanner of a TV's
+  pairing code uses it. BSD 3-Clause License (LICENSES/BSD-3-Clause.txt).
+
 - Libraries compiled into the app, all under the Apache License 2.0 (LICENSES/Apache-2.0.txt):
-  AndroidX and Jetpack Compose (The Android Open Source Project); the Kotlin standard library,
-  the JetBrains Java annotations, kotlinx.coroutines (with kotlinx-coroutines-slf4j),
-  kotlinx.serialization, kotlinx-io and Ktor (JetBrains); OkHttp and Okio (Square); Metro (Zac
-  Sweers); Guava's ListenableFuture (The Guava Authors); and the JSpecify annotations (The JSpecify
-  Authors). The direct dependencies and their versions are in gradle/libs.versions.toml.
+  AndroidX and Jetpack Compose (The Android Open Source Project), CameraX among them in the phone
+  launcher; the Kotlin standard library, the JetBrains Java annotations, kotlinx.coroutines (with
+  kotlinx-coroutines-slf4j), kotlinx.serialization, kotlinx-io and Ktor (JetBrains); OkHttp and
+  Okio (Square); Metro (Zac Sweers); Guava's ListenableFuture (The Guava Authors); the JSpecify
+  annotations (The JSpecify Authors); ZXing's core library (ZXing authors), which draws the pairing
+  code of Manage from phone in the TV launcher and reads it in the phone launcher; and, in the TV
+  launcher only, Coil (Coil Contributors) and Haze (Christopher Banes and the Haze project
+  contributors). The direct dependencies and their versions are in gradle/libs.versions.toml.

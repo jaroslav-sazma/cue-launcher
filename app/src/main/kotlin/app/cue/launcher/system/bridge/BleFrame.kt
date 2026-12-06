@@ -4,10 +4,6 @@ import app.cue.launcher.data.bridge.BRIDGE_MAX_SEQ
 import app.cue.launcher.data.bridge.BridgeReplayWindow
 import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
-import java.security.NoSuchAlgorithmException
-import javax.crypto.Cipher
-import javax.crypto.spec.IvParameterSpec
-import javax.crypto.spec.SecretKeySpec
 
 internal enum class BleDirection(val nonceId: Int) {
     PHONE_TO_MAC(1),
@@ -23,42 +19,6 @@ internal sealed interface BleOpened {
     class Accepted(val frame: BleFrame) : BleOpened
 
     data class Rejected(val reason: BleRejection) : BleOpened
-}
-
-internal object ChaCha20Poly1305 {
-
-    const val KEY_BYTES = 32
-    const val NONCE_BYTES = 12
-    const val TAG_BYTES = 16
-
-    private const val KEY_ALGORITHM = "ChaCha20"
-
-    // Conscrypt names the AEAD "ChaCha20/Poly1305/NoPadding", the JDK only "ChaCha20-Poly1305".
-    private val transformation: String by lazy {
-        listOf("ChaCha20/Poly1305/NoPadding", "ChaCha20-Poly1305").firstOrNull { name ->
-            try {
-                Cipher.getInstance(name)
-                true
-            } catch (_: GeneralSecurityException) {
-                false
-            }
-        } ?: throw NoSuchAlgorithmException("no ChaCha20-Poly1305 provider")
-    }
-
-    fun seal(key: ByteArray, nonce: ByteArray, aad: ByteArray, plaintext: ByteArray): ByteArray =
-        cipher(Cipher.ENCRYPT_MODE, key, nonce, aad).doFinal(plaintext)
-
-    fun open(key: ByteArray, nonce: ByteArray, aad: ByteArray, ciphertext: ByteArray): ByteArray =
-        cipher(Cipher.DECRYPT_MODE, key, nonce, aad).doFinal(ciphertext)
-
-    private fun cipher(mode: Int, key: ByteArray, nonce: ByteArray, aad: ByteArray): Cipher {
-        require(key.size == KEY_BYTES) { "a ChaCha20-Poly1305 key has $KEY_BYTES bytes" }
-        require(nonce.size == NONCE_BYTES) { "a ChaCha20-Poly1305 nonce has $NONCE_BYTES bytes" }
-        return Cipher.getInstance(transformation).apply {
-            init(mode, SecretKeySpec(key, KEY_ALGORITHM), IvParameterSpec(nonce))
-            updateAAD(aad)
-        }
-    }
 }
 
 // The direction sits in the nonce, so a frame can never be replayed back to its own sender, and seq

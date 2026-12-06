@@ -175,4 +175,5 @@ private fun phraseResource(key: PhraseKey): Int = when (key) {
     PhraseKey.HA_EVENT -> R.string.phrase_ha_event
     PhraseKey.NOTIFICATION_ENDED -> R.string.phrase_notification_ended
     PhraseKey.PLACE_SAVED -> R.string.phrase_place_saved
+    PhraseKey.MANUAL -> R.string.phrase_manual
 }

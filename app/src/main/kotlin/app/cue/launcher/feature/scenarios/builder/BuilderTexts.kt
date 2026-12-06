@@ -31,6 +31,7 @@ internal fun conditionTypeLabel(type: ConditionType): String = stringResource(
         ConditionType.HA_EVENT -> R.string.condition_ha_event
         ConditionType.NOTIFICATION_ENDED -> R.string.condition_notification_ended
         ConditionType.PLACE_SAVED -> R.string.condition_place_saved
+        ConditionType.MANUAL -> R.string.condition_manual
     },
 )
 
@@ -56,12 +57,13 @@ internal fun conditionTypeExamples(type: ConditionType): String = stringResource
         ConditionType.HA_EVENT -> R.string.condition_example_ha_event
         ConditionType.NOTIFICATION_ENDED -> R.string.condition_example_notification_ended
         ConditionType.PLACE_SAVED -> R.string.condition_example_place_saved
+        ConditionType.MANUAL -> R.string.condition_example_manual
     },
 )
 
 @Composable
-internal fun rememberCatalogEntries(bridgePaired: Boolean): List<CatalogEntry> =
-    conditionCatalog(bridgePaired).map { type ->
+internal fun rememberCatalogEntries(types: List<ConditionType>): List<CatalogEntry> =
+    types.map { type ->
         CatalogEntry(
             type = type,
             label = conditionTypeLabel(type),

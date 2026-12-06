@@ -210,6 +210,7 @@ class ConditionSummaryTest {
             Condition.HaEvent(code = "zvonek"),
             Condition.NotificationEnded(packageName = "com.google.android.apps.maps"),
             Condition.PlaceSaved(),
+            Condition.Manual,
         )
     }
 }

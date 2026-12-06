@@ -11,9 +11,10 @@ buildscript {
     }
 }
 
-// Plugins are only declared here; they are applied in :app.
+// Plugins are only declared here; they are applied in the modules.
 plugins {
     alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.android.library) apply false
     // :baselineprofile is a com.android.test module. The baseline profile plugin is applied in
     // both modules: in :app it builds the profile consumer, in the test module the producer.
     alias(libs.plugins.android.test) apply false

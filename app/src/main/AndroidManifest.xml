@@ -58,17 +58,30 @@
 
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
-    <!-- The only network traffic the launcher makes: calls to the user's own HA instance and the
-         Mac bridge's connections to the user's own paired Mac. -->
+    <!-- The only network traffic the launcher makes: calls to the user's own HA instance, the Mac
+         bridge's connections to the user's own paired Mac, and the TV screen's connections to the
+         user's own paired TVs. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Since Android 17 INTERNET no longer covers the local network. Requested just in time, and
          only for a Home Assistant that lives on the home network — an instance the user picked in
-         the system picker is reached without it, and a Nabu Casa address is not local at all — and
-         when the user pairs a Mac. -->
+         the system picker is reached without it, and a Nabu Casa address is not local at all — when
+         the user pairs a Mac, and when the user opens the TV screen. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+
+    <!-- Only to scan a TV's pairing code, asked for when the scanner opens; the frames are read on the
+         phone and never kept. Without it the code is typed in. The permission implies a back camera
+         with autofocus as required, and Play would hide the launcher from devices without one. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
 
     <!-- The confirmation prompt on a Home Assistant action the user marked as sensitive, and the
          vault's unlock, which opens its Keystore key. -->

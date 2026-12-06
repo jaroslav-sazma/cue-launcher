@@ -312,6 +312,13 @@ class ConditionFormTest {
     }
 
     @Test
+    fun `only an instant condition other than the manual switch has an ending to edit`() {
+        assertNull(editableEndingOf(Condition.Manual, '.'))
+        assertNull(editableEndingOf(Condition.Charging(), '.'))
+        assertEquals(DurationChoice.MIN_5, editableEndingOf(Condition.Alarm(durationSec = 300), '.')?.choice)
+    }
+
+    @Test
     fun `the event choice drops the default duration and a countdown drops the end`() {
         val condition = Condition.HaEvent(code = "watch", durationSec = 60)
         val draft = endingDraftOf(condition, '.').copy(choice = DurationChoice.EVENT, end = EndEvent.Alarm)

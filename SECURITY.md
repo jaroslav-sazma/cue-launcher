@@ -29,6 +29,15 @@ bridge, off by default, adds the user's own paired Mac: TLS connections to it on
 and a Bluetooth link while it is in range, which also carries those connections where the two share
 no network. The optional vault adds no traffic of its own: it reads one encrypted file the user
 picked, through Android's document access, from the app that holds it — the Google Drive app.
+Managing a TV from the phone adds the user's own paired TVs: connections the phone opens to them on
+the local network, only while its TV screen is open, and a search of a few seconds for a TV's
+advertised service when one is no longer at its last address. The TV launcher, a separate APK under
+the same application id, has no Home Assistant, bridge or vault; its traffic is HTTPS requests to
+the Streaming Availability API, only while the user has entered a key of their own for it, and the
+pictures its rows show, fetched from the addresses apps wrote into the TV's Watch Next list or the
+API returned. Only while the user has a phone paired with a TV profile, or its pairing code on
+screen, does the TV launcher also listen: on the local network, only while its home screen is
+started, for connections that only that phone's key or the one-time secret of the code can open.
 
 Sensitive data it can hold, all of it inside the app's private storage, kept out of cloud backup and
 out of device-to-device transfer when moving to a new phone:
@@ -46,6 +55,11 @@ out of device-to-device transfer when moving to a new phone:
   their way between the phone and the Mac and are not stored; a clip from the Mac that arrives while
   the phone is locked waits in memory until the unlock, until the phone has been out of the Mac's
   range for about a minute or until the companion service's window closes, whichever comes first;
+- the TV pairings, per paired TV profile: its address and names, the pair key, sealed with an
+  AES-GCM key held in the Android Keystore (`cue.tv.pairs`), the TV's last configuration and
+  description, the user's edits not yet sent, and a News key the user entered, sealed the same way
+  until the TV has taken it. Unpairing deletes the entry, and the last one gone takes the Keystore
+  key with it;
 - the vault: the reference to the vault file the user picked, with its persisted read grant, and the
   vault's content key (CEK), sealed with an AES-256-GCM key held in the Android Keystore that opens
   only after a biometric or screen-lock authentication for that one use; the file's vault and key
@@ -80,6 +94,16 @@ out of device-to-device transfer when moving to a new phone:
   addresses, Home Assistant entity ids, names and services. It is one file in the app's cache,
   replaced by the next, and leaves the app only when the user shares it with an app of their choice
   or saves it.
+- on a TV, per Android user (each TV profile): the Streaming Availability key, sealed with an
+  AES-256-GCM key held in the Android Keystore — without user authentication, since the daily
+  refresh opens it unattended — and sent only in a request header to the API host its prefix
+  selects; the Watch Next titles hidden from the Continue row, each with its last engagement time,
+  and the News titles hidden; and the News cache, public catalogue data together with the time each
+  service was last fetched, which tells which services' apps are installed; the phones paired with
+  the profile, each with a pair key sealed under a Keystore key, and in a child's profile the parent
+  PIN, kept as an HMAC under another Keystore key, not in plain text. Watch Next rows and the TV's
+  notifications are read only while the home screen is started and are not stored: the notifications
+  are held in memory until the screen stops.
 
 Exported scenario and configuration files carry neither the credential, the Home Assistant
 addresses, the pairing secret nor anything of the Mac bridge, and the Bluetooth MAC addresses and
@@ -118,6 +142,52 @@ What Cue: React & Act defends against:
   from it, a selector is dropped, and a link aimed at the launcher's own components or at a `file:`
   is refused, so pasting a link found on the web cannot turn into a way into Cue: React & Act
   itself.
+- **Another app on a TV, through Watch Next.** Any app can write rows into the TV's Watch Next list,
+  so every row is untrusted input. The provider records the package that wrote a row, and the badge
+  on its card is that package's own name, or none where the launcher cannot see the app, so a row
+  cannot borrow another app's; its title is only shown, and rows are deduplicated by key, so a
+  repeated one cannot crash the row. Its link (`intent_uri`) is parsed but never started as it
+  arrived: a selector is dropped, permission grants are stripped, and a link aimed at the launcher
+  itself is refused; a link that does not parse or start falls back to the writing app's own launch
+  intent, and when that fails too the launcher says so in a toast — nothing the row holds can crash
+  the home screen. Its artwork is loaded only from an `https:`, `http:`, `content:` or
+  `android.resource:` address, never a `file:` one, and the release build's network policy refuses
+  cleartext `http:`.
+- **The Streaming Availability API's answers.** They are parsed as typed JSON with unknown fields
+  ignored, and the cache keeps only what the rows show. A title's link is followed only when it is
+  `https:`, and only by the service's own app, to whose package the intent is addressed, so it never
+  opens a browser; its pictures are loaded only from `http(s):` addresses.
+- **Other apps' notifications on a TV.** The TV's notification listener is exported but guarded by
+  `BIND_NOTIFICATION_LISTENER_SERVICE`, which only the system holds. It reaches every app's
+  notifications, and so it is bound only while the home screen is started: the manifest turns off
+  the system's own binding of it, the launcher asks for the binding when the screen starts and
+  releases it when the screen stops, and a binding that arrives while nobody wants it — after the
+  process restarted, say — is released at once without reading anything. While bound, it holds each
+  notification's app, title, text and time in memory to show them, and drops them when the screen
+  stops; nothing is stored or sent. A notification is cleared or opened only on the user's OK, and
+  opened by sending its own intent, with the launcher's allowance to start activities from the
+  background lent to it, as the system's own panel does.
+- **The home network, against a TV's phone channel.** A paired phone manages a TV profile over a
+  plain TCP connection on the local network, and the TV listens only while its home screen is
+  started and a phone is paired or the pairing code is on screen. Every connection is an ephemeral
+  X25519 exchange whose record keys mix in a key the phone and the TV already share — the pairing
+  code's secret or the phone's pair key — so a device in the middle, without that key, can neither
+  read nor forge a single record, and nothing names the profile or the phone before the first record
+  opens. The TV takes at most four connections at a time and closes one that has not got through its
+  handshake and `hello` within 20 seconds of its accept, however slowly its bytes come, so a
+  stranger cannot hold the listener's slots for longer. The code's secret is good for one pairing
+  and only while the page shows it, so whoever sees the code can pair, which is what the code is
+  for; in a child's profile a parent PIN keeps the page closed, five wrong tries lock it for a
+  growing while, and the PIN is checked against an HMAC under a Keystore key. What a phone writes is
+  checked as a file import is, and a News key it sends is sealed on arrival and never sent back. The
+  phone, for its part, takes a scanned or pasted code as untrusted input — only a whole code of this
+  version with a port, a 32-byte secret and, as the host, an IPv4 address of a private or link-local
+  range, the names stripped of control and direction characters — and reads what a TV answers the
+  same way: frames capped at 4 MiB, every member checked for its type and left out when wrong, names
+  sanitized, lists capped, a pairing id taken only as 16 hex digits. A host name or an address on
+  the internet is refused, so a forged code cannot send the phone, or the News key it carries later,
+  anywhere else, and a TV found on the network is tried only in those ranges too. It reaches a TV
+  only from its TV screen, and a socket that screen leaves is closed at once.
 - **The network and the radio between the phone and the Mac.** Pairing trusts nothing it is told:
   the phone finds the Mac by a Bonjour flag that only says where to look, and both sides accept any
   certificate on the pairing connection. The phone shows a six-digit code derived from both
@@ -165,12 +235,13 @@ What Cue: React & Act defends against:
   before the change. An offline attack on the file is limited by PBKDF2 with 600 000 iterations and
   the password's own strength. A file tampered with in the account is detected before anything of it
   is shown: the phone opens only a file whose every segment authenticates.
-- **A lost or stolen device, offline.** The credential and the bridge's frame key are sealed with
-  Keystore keys that never leave the device, the bridge's TLS key lives in the Keystore itself, and
-  nothing is written to a backup or carried over to a new phone. The vault's content key is sealed
-  with a Keystore key that every use has to unlock with the user's fingerprint, face or screen lock,
-  so a locked vault stays closed to whoever holds the phone without them; while it is locked,
-  nothing of its content is on the phone at all.
+- **A lost or stolen device, offline.** The credential, the bridge's frame key, the TV's Streaming
+  Availability key, its phones' pair keys and the phone's TV pair keys are sealed with Keystore keys
+  that never leave the device, the bridge's TLS key lives in the Keystore itself, and nothing is
+  written to a backup or carried over to a new device. The vault's content key is sealed with a
+  Keystore key that every use has to unlock with the user's fingerprint, face or screen lock, so a
+  locked vault stays closed to whoever holds the phone without them; while it is locked, nothing of
+  its content is on the phone at all.
 
 What it does not defend against, by design:
 
@@ -200,6 +271,12 @@ What it does not defend against, by design:
   whoever controls it sees the mirrored notifications and can close them, reply through the phone's
   apps and set the phone's clipboard. It reaches only the notifications it was shown: those of apps
   the user keeps off the Mac and those the lock screen does not show are out of its reach.
+- **A paired TV itself.** Whoever controls a TV the user paired sees what the phone sends it — the
+  profile's configuration and a News key entered on the phone — and can answer with a configuration
+  of its own, which the phone only shows and sends back. It reaches nothing else on the phone.
+- **What a Watch Next row opens.** A row's link is confined as described above but not narrowed to
+  the app that wrote the row: it can open any activity another app exports, as the writing app could
+  itself while on screen. The card names the writing app wherever the launcher can see it.
 - **A malicious icon pack or app widget.** Both run as their own app with their own permissions.
   Cue: React & Act only asks the system to draw them.
 

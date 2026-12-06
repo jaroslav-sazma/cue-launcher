@@ -73,7 +73,10 @@ private fun StringBuilder.appendConditions() {
     ConditionType.entries.filterNot(ConditionType::isInstant).forEach { appendCondition(it) }
     appendLine()
     appendLine("Instant conditions fire once; they take `durationSec` and `until` and never `negate`:")
-    ConditionType.entries.filter(ConditionType::isInstant).forEach { appendCondition(it) }
+    ConditionType.entries.filter { it.isInstant && it != ConditionType.MANUAL }.forEach { appendCondition(it) }
+    appendLine()
+    appendLine("The manual switch takes none of those fields:")
+    appendCondition(ConditionType.MANUAL)
     appendLine()
 }
 
@@ -153,6 +156,7 @@ private val OBJECT_NAMES = mapOf(
     "TileContent" to "content object",
     "TemplateItem" to "item object",
     "TapAction" to "action object",
+    "TvPayload" to "TV look object",
     "ExtractRule" to "extract rule object",
     "EndEvent" to "end event object",
 )

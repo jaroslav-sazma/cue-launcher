@@ -28,3 +28,5 @@ app/src/main/generated/
 
 # LLVM coverage dumps left by running the Bridge repo's bridgectl from this directory.
 *.profraw
+
+temp/

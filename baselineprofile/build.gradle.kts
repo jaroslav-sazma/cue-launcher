@@ -3,6 +3,7 @@
 plugins {
     alias(libs.plugins.android.test)
     alias(libs.plugins.baselineprofile)
+    id("cue.jvm-target")
 }
 
 android {
@@ -19,11 +20,6 @@ android {
         // Absolute numbers from it mean nothing — only before/after comparisons do. The one
         // absolute measurement is taken on a real phone.
         testInstrumentationRunnerArguments["androidx.benchmark.suppressErrors"] = "EMULATOR"
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
     }
 
     // The journeys seed the measured app from fixtures/baselineprofile/home.json, served straight

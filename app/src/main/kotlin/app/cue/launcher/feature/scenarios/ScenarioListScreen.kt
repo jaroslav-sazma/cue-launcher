@@ -63,6 +63,7 @@ internal fun ScenarioListScreen(
     onOpenBackups: () -> Unit,
     onHomeAssistant: () -> Unit,
     onBridge: () -> Unit,
+    onTv: () -> Unit,
     onVault: () -> Unit,
     onOpenLicenses: () -> Unit,
     onNewScenario: () -> Unit,
@@ -106,7 +107,7 @@ internal fun ScenarioListScreen(
         modifier = modifier,
         actions = {
             val about = { screen.aboutVisible = true }
-            ScenarioListMenu(onOpenBackups, onHomeAssistant, onBridge, onVault, onAbout = about)
+            ScenarioListMenu(onOpenBackups, onHomeAssistant, onBridge, onTv, onVault, onAbout = about)
         },
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -270,6 +271,7 @@ private fun ScenarioListMenu(
     onImport: () -> Unit,
     onHomeAssistant: () -> Unit,
     onBridge: () -> Unit,
+    onTv: () -> Unit,
     onVault: () -> Unit,
     onAbout: () -> Unit,
     modifier: Modifier = Modifier,
@@ -296,6 +298,10 @@ private fun ScenarioListMenu(
             MenuItem(title = stringResource(R.string.scenarios_menu_bridge)) {
                 open = false
                 onBridge()
+            }
+            MenuItem(title = stringResource(R.string.scenarios_menu_tv)) {
+                open = false
+                onTv()
             }
             MenuItem(title = stringResource(R.string.scenarios_menu_vault)) {
                 open = false

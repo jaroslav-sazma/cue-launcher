@@ -218,6 +218,7 @@ private fun SettingsDestinations(
             entry<Bridge> { BridgeScreen(onClose = pop, onOpenApps = { backStack.add(BridgeApps) }) }
             entry<VaultSettings> { key -> SafeScreen(onClose = if (key.fromHome) onClose else pop) }
             entry<BridgeApps> { BridgeAppsScreen(launcherApps = deps.launcherApps, onBack = pop) }
+            tvEntries(backStack, deps.systemState, pop)
             entry<OpenSourceLicenses> {
                 LicensesScreen(onOpen = { backStack.add(LicenseTextKey(it.name)) }, onBack = pop)
             }
@@ -351,6 +352,7 @@ private fun ScenariosDestination(
         onOpenBackups = { selectTab(BackupsTab) },
         onHomeAssistant = { backStack.add(HomeAssistant) },
         onBridge = { backStack.add(Bridge) },
+        onTv = { backStack.pushOnce(TvList) },
         onVault = { backStack.pushOnce(VaultSettings()) },
         onOpenLicenses = { backStack.add(OpenSourceLicenses) },
         onNewScenario = { backStack.add(ScenarioBuilder()) },

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "tv-evening",
+  "name": "Movie evening",
+  "priority": 50,
+  "match": "any",
+  "conditions": [
+    { "type": "time_window", "from": "20:00", "to": "23:30", "days": [5, 6] },
+    { "type": "manual" }
+  ],
+  "tv": {
+    "dock": ["org.jellyfin.androidtv", "com.netflix.ninja", "com.disney.disneyplus"],
+    "rows": ["continue", "news"],
+    "newsGenre": "thriller",
+    "accent": "#8C9EFF"
+  }
+}

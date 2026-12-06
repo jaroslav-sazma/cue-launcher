@@ -2,7 +2,6 @@ package app.cue.launcher.system.bridge
 
 import kotlinx.serialization.json.Json
 import java.io.IOException
-import java.security.MessageDigest
 import java.util.Base64
 
 internal const val BRIDGE_PROTOCOL_VERSION = 1
@@ -31,7 +30,6 @@ internal const val SAS_MODULUS = 1_000_000L
 internal const val TOMBSTONE_MIN_MS = 5_000L
 
 internal const val FINGERPRINT_BYTES = 32
-internal const val X25519_KEY_BYTES = 32
 internal const val BLE_KEY_BYTES = 32
 internal const val CONFIRM_KEY_BYTES = 32
 internal const val PROOF_BYTES = 32
@@ -59,8 +57,6 @@ internal val bridgeJson = Json { ignoreUnknownKeys = true }
 internal fun encodeBase64(bytes: ByteArray): String = Base64.getEncoder().encodeToString(bytes)
 
 internal fun decodeBase64(text: String): ByteArray = Base64.getDecoder().decode(text)
-
-internal fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
 
 internal fun certificateFingerprint(der: ByteArray): String = sha256(der).toHexString()
 

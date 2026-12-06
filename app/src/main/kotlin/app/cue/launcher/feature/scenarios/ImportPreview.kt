@@ -104,6 +104,12 @@ private fun LazyListScope.previewSections(plan: ImportPlan) {
             }
         }
     }
+
+    if (plan.tvScenes > 0) {
+        item(key = KEY_TV_SCENES) {
+            Note(text = pluralStringResource(R.plurals.import_tv_scenes, plan.tvScenes, plan.tvScenes))
+        }
+    }
 }
 
 private fun LazyListScope.sectionLabel(@StringRes title: Int) {
@@ -177,4 +183,5 @@ private fun RejectedRow(rejected: RejectedScenario, modifier: Modifier = Modifie
 private const val KEY_HEADER = "header"
 private const val KEY_NOTHING = "nothing"
 private const val KEY_CONFIG = "config"
+private const val KEY_TV_SCENES = "tv-scenes"
 private const val KEY_BUTTONS = "buttons"

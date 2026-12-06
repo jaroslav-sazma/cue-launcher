@@ -35,3 +35,12 @@ fun ActivationEntity.toActivation(): Activation = Activation(
     expiresAt = expiresAt,
     payload = triggerPayloadOf(payload),
 )
+
+internal fun TriggerPayload.encodeOrNull(): String? =
+    if (isEmpty) null else scenarioJson.encodeToString(this)
+
+internal fun triggerPayloadOf(json: String?): TriggerPayload {
+    if (json.isNullOrEmpty()) return TriggerPayload.EMPTY
+    return runCatching { scenarioJson.decodeFromString<TriggerPayload>(json) }
+        .getOrDefault(TriggerPayload.EMPTY)
+}

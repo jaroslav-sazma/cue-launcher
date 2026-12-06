@@ -48,9 +48,7 @@ internal fun ConditionSheetContent(
     val haRead = rememberHaEntityRead(ha, condition)
     val shown = remember(state, haRead) { state.withHaRead(haRead) }
     val separator = DecimalFormatSymbols.getInstance(LocalConfiguration.current.locales[0]).decimalSeparator
-    var ending by remember(initial) {
-        mutableStateOf((initial as? Condition.InstantCondition)?.let { endingDraftOf(it, separator) })
-    }
+    var ending by remember(initial) { mutableStateOf(editableEndingOf(initial, separator)) }
     // The app picker reopens the sheet from what it is handed, so it gets the ending as edited too.
     val ended = ending?.let { withEnding(condition, it) } ?: condition
 
@@ -99,6 +97,13 @@ internal fun ConditionSheetContent(
         }
     }
 }
+
+// Null where the sheet has no ending to edit: a state condition, and the manual switch, which is
+// timed when it is switched on.
+internal fun editableEndingOf(condition: Condition, decimalSeparator: Char): EndingDraft? =
+    (condition as? Condition.InstantCondition)
+        ?.takeUnless { it is Condition.Manual }
+        ?.let { endingDraftOf(it, decimalSeparator) }
 
 @Composable
 private fun MissingRequirement(condition: Condition, permissions: ConditionPermissions) {

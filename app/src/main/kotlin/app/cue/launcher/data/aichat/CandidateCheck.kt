@@ -14,18 +14,25 @@ sealed interface CandidateProblem {
 
     data class ScenarioCount(val count: Int) : CandidateProblem
 
+    // The answer holds TV scenes and no tile, which the phone has no use for.
+    data class TvScenes(val count: Int) : CandidateProblem
+
     data class Ungrounded(val problem: GroundingProblem) : CandidateProblem
 }
 
 fun CandidateProblem.description(): String = when (this) {
     is CandidateProblem.Defect -> defect.description()
     is CandidateProblem.ScenarioCount -> "Expected exactly one scenario, got $count."
+    is CandidateProblem.TvScenes ->
+        "Expected one tile scenario with `size` and `content`; got only a TV scene (`tv` without `content`), " +
+            "which the phone does not take."
     is CandidateProblem.Ungrounded -> problem.description()
 }
 
 sealed interface CandidateCheck {
 
-    data class Valid(val scenario: Scenario) : CandidateCheck
+    // tvScenes counts the TV scenes beside the scenario, which the phone leaves out.
+    data class Valid(val scenario: Scenario, val tvScenes: Int = 0) : CandidateCheck
 
     data class Invalid(val problems: List<CandidateProblem>) : CandidateCheck
 }
@@ -38,12 +45,16 @@ fun checkCandidate(raw: String): CandidateCheck {
 
     read as ScenarioRead.Ok
     val count = read.accepted.size + read.rejected.size + read.skipped
+    val scenes = read.scenes.size
     val problems = buildList {
-        if (count != 1) add(CandidateProblem.ScenarioCount(count))
+        when {
+            count == 0 && scenes > 0 -> add(CandidateProblem.TvScenes(scenes))
+            count != 1 -> add(CandidateProblem.ScenarioCount(count))
+        }
         read.rejected.flatMap { it.defects }.forEach { add(CandidateProblem.Defect(it)) }
     }
     return if (problems.isEmpty()) {
-        CandidateCheck.Valid(read.accepted.single().asStored())
+        CandidateCheck.Valid(read.accepted.single().asStored(), tvScenes = scenes)
     } else {
         CandidateCheck.Invalid(problems)
     }

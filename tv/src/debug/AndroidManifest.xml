@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- On an emulator Watch Next is seeded from adb, so its rows belong to the shell; seeing that
+         package lets the debug build label them as a real service's rows would be. -->
+    <queries>
+        <package android:name="com.android.shell" />
+    </queries>
+
+    <!-- The News mock on the host is plain HTTP; see news/NewsHost.kt of this source set. -->
+    <application android:networkSecurityConfig="@xml/debug_network" />
+</manifest>

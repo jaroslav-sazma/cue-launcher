@@ -75,6 +75,21 @@ class CandidateCheckTest {
     }
 
     @Test
+    fun `an answer that is only a TV scene says so rather than count no scenario`() {
+        val scene = """{"schemaVersion":1,"id":"tv","name":"TV","conditions":[{"type":"manual"}],"tv":{}}"""
+
+        assertEquals(CandidateCheck.Invalid(listOf(CandidateProblem.TvScenes(1))), checkCandidate(scene))
+    }
+
+    @Test
+    fun `a TV scene beside the scenario is counted for the note, not dropped silently`() {
+        val scene = """{"schemaVersion":1,"id":"tv","name":"TV","tv":{"accent":"#FFFFFF"}}"""
+        val set = """{"schemaVersion":1,"name":"Both","scenarios":[$valid,$scene]}"""
+
+        assertEquals(CandidateCheck.Valid(scenario, tvScenes = 1), checkCandidate(set))
+    }
+
+    @Test
     fun `a set holding exactly one scenario is a candidate`() {
         val set = ScenarioFormat.encodeSet("One", listOf(scenario))
 

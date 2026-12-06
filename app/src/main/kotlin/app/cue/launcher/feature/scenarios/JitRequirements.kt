@@ -1,5 +1,6 @@
 package app.cue.launcher.feature.scenarios
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
@@ -86,6 +87,14 @@ internal enum class JitPermission(
         rationale = R.string.permission_local_network_rationale,
         denied = R.string.permission_local_network_denied,
         label = R.string.permission_local_network_label,
+    ),
+
+    // Only for the scanner of a TV's pairing code; the code can be typed in instead.
+    CAMERA(
+        requested = listOf(Manifest.permission.CAMERA),
+        rationale = R.string.permission_camera_rationale,
+        denied = R.string.permission_camera_denied,
+        label = R.string.permission_camera_label,
     ),
     ;
 

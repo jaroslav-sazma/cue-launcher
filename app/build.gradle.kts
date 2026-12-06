@@ -1,6 +1,4 @@
-import com.android.build.api.artifact.SingleArtifact
 import java.util.Properties
-import javax.xml.parsers.DocumentBuilderFactory
 
 plugins {
     alias(libs.plugins.android.application)
@@ -8,10 +6,14 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.metro)
     alias(libs.plugins.ksp)
-    alias(libs.plugins.detekt)
     alias(libs.plugins.licensee)
     alias(libs.plugins.android.screenshot)
     alias(libs.plugins.baselineprofile)
+    id("cue.jvm-target")
+    id("cue.detekt")
+    id("cue.junit5")
+    id("cue.manifest-verify")
+    id("cue.license-assets")
 }
 
 android {
@@ -82,11 +84,6 @@ android {
         }
     }
 
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
-    }
-
     // AGP would otherwise embed the dependency list in the APK as a blob encrypted with Google's key:
     // nobody else can read it, and it stands between a published APK and a rebuild from the same tag.
     // The bundle keeps it, which is where Play reads it from.
@@ -145,89 +142,31 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-detekt {
-    buildUponDefaultConfig = true
-    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
-    parallel = true
-}
-
-// detekt 1.23.8 derives jvmTarget from the Gradle daemon's JVM, so it is pinned to the same level
-// as android.compileOptions to keep the result independent of the JVM the build runs on.
-// detekt 1.23.8 also runs in-process and its kotlin-compiler-embeddable 2.0.21 cannot handle
-// JVM 25+ (IllegalArgumentException: 25.0.3), so the daemon must run on JDK 21, like CI.
-tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
-    jvmTarget = JavaVersion.VERSION_21.toString()
-}
-tasks.withType<io.gitlab.arturbosch.detekt.DetektCreateBaselineTask>().configureEach {
-    jvmTarget = JavaVersion.VERSION_21.toString()
-}
-
 // The contract tests read these straight from the repository, outside the test classpath; without
 // declaring them, a change to only the README or the issue form would leave the tests UP-TO-DATE.
 val testedRepositoryFiles = listOf(
     ".github/ISSUE_TEMPLATE", "README.md", "LICENSE", "NOTICE", "LICENSES", "ha", "fixtures/scenarios",
     "fixtures/baselineprofile", "fixtures/bridge", "fixtures/vault", "docs/bridge-protocol.md",
+    "designsystem/src/main/kotlin", "designsystem/src/main/assets",
 ).map(rootProject::file) + listOf(
     "build.gradle.kts", "schemas", "src/main/AndroidManifest.xml", "src/main/kotlin", "src/main/assets",
     "src/main/res/values/strings.xml", "src/main/res/values-cs/strings.xml",
 ).map(::file)
 
-// The *UnitTest filter is required: screenshot tests are Test tasks too, and useJUnitPlatform()
-// would overwrite the configuration the screenshot plugin sets on them (its own engine and system
-// properties), after which it finds no @Preview at all.
 tasks.withType<Test>().matching { it.name.endsWith("UnitTest") }.configureEach {
-    useJUnitPlatform()
     inputs.files(testedRepositoryFiles)
         .withPropertyName("testedRepositoryFiles")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
-// A library's own <provider> or androidx.startup initializer runs in every process before any app
-// code. The source manifest test cannot see what a dependency bump adds, so the merged manifest is
-// checked here against the entries known to be the app's own or inert; anything new fails `check`.
-abstract class VerifyMergedManifest : DefaultTask() {
-
-    @get:InputFile
-    @get:PathSensitive(PathSensitivity.NONE)
-    abstract val manifest: RegularFileProperty
-
-    @get:Input
-    abstract val ownPrefix: Property<String>
-
-    @get:Input
-    abstract val allowedProviders: SetProperty<String>
-
-    @get:Input
-    abstract val allowedInitializers: SetProperty<String>
-
-    @get:OutputFile
-    abstract val report: RegularFileProperty
-
-    @TaskAction
-    fun verify() {
-        val android = "http://schemas.android.com/apk/res/android"
-        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
-        val document = factory.newDocumentBuilder().parse(manifest.get().asFile)
-        fun named(tag: String): List<String> {
-            val nodes = document.getElementsByTagName(tag)
-            return (0 until nodes.length).map { (nodes.item(it) as org.w3c.dom.Element) }
-                .filter { tag != "meta-data" || it.getAttributeNS(android, "value") == "androidx.startup" }
-                .map { it.getAttributeNS(android, "name") }
-        }
-        val own = ownPrefix.get()
-        val providers = named("provider").filterNot { it.startsWith(own) || it in allowedProviders.get() }
-        val initializers = named("meta-data").filterNot { it.startsWith(own) || it in allowedInitializers.get() }
-        val unexpected = providers.map { "provider $it" } + initializers.map { "startup initializer $it" }
-        if (unexpected.isNotEmpty()) {
-            throw GradleException(
-                "The merged manifest starts code outside the allowlist in app/build.gradle.kts:\n" +
-                    unexpected.joinToString("\n") { "  $it" } +
-                    "\nRemove it with tools:node=\"remove\" in AndroidManifest.xml, or allowlist it once it is known " +
-                    "to stay inert.",
-            )
-        }
-        report.get().asFile.writeText((named("provider") + named("meta-data")).joinToString("\n"))
-    }
+// The providers and androidx.startup initializers of the merged manifest known to be inert;
+// cue.manifest-verify fails `check` on any other that is not the app's own.
+mergedManifest {
+    allowedProviders.add("androidx.startup.InitializationProvider")
+    allowedInitializers.addAll(
+        "androidx.lifecycle.ProcessLifecycleInitializer",
+        "androidx.profileinstaller.ProfileInstallerInitializer",
+    )
 }
 
 // Allows exactly the licenses whose texts are in LICENSES/. A dependency that brings another one
@@ -237,42 +176,15 @@ abstract class VerifyMergedManifest : DefaultTask() {
 licensee {
     allow("Apache-2.0")
     allow("MIT")
+    // CameraX's camera-core names it beside Apache-2.0 for the libyuv in its native library.
+    allow("BSD-3-Clause")
     allowUrl("https://opensource.org/license/mit") {
         because("MIT")
     }
     unusedAction(app.cash.licensee.UnusedAction.IGNORE)
 }
 
-// The app has to hand its users the license texts (Apache-2.0 §4, MPL-2.0 §3.2), so LICENSE, NOTICE
-// and LICENSES/ go into assets/licenses/. They stay in the repository root, where GitHub and readers
-// look for them; adding the root itself as an asset directory would package the whole repository.
-abstract class LicenseAssets : DefaultTask() {
-
-    @get:InputFiles
-    @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    abstract val texts: ConfigurableFileCollection
-
-    @get:OutputDirectory
-    abstract val output: DirectoryProperty
-
-    @TaskAction
-    fun copy() {
-        val target = output.get().asFile
-        target.deleteRecursively()
-        val licenses = target.resolve("licenses").apply { mkdirs() }
-        texts.files.forEach { it.copyTo(licenses.resolve(it.name)) }
-    }
-}
-
-val licenseAssets = tasks.register<LicenseAssets>("licenseAssets") {
-    texts.from(rootProject.file("LICENSE"), rootProject.file("NOTICE"), rootProject.fileTree("LICENSES"))
-    output.set(layout.buildDirectory.dir("generated/licenseAssets"))
-}
-
 androidComponents {
-    onVariants { variant ->
-        variant.sources.assets?.addGeneratedSourceDirectory(licenseAssets, LicenseAssets::output)
-    }
     // The baseline profile plugin creates nonMinifiedRelease and benchmarkRelease with initWith(release)
     // after buildTypes.configureEach has run, so a signingConfig set there is lost and they carry the
     // real key: installable over the release app on the daily phone, which the connected task
@@ -282,28 +194,11 @@ androidComponents {
             variant.signingConfig.from(android.signingConfigs.getByName("debug"))
         }
     }
-    onVariants(selector().withBuildType("debug")) { variant ->
-        val name = variant.name.replaceFirstChar(Char::uppercaseChar)
-        tasks.register<VerifyMergedManifest>("verify${name}MergedManifest") {
-            group = "verification"
-            description = "Fails on a provider or startup initializer outside the allowlist."
-            manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
-            ownPrefix.set("app.cue.launcher.")
-            allowedProviders.set(setOf("androidx.startup.InitializationProvider"))
-            allowedInitializers.set(
-                setOf(
-                    "androidx.lifecycle.ProcessLifecycleInitializer",
-                    "androidx.profileinstaller.ProfileInstallerInitializer",
-                ),
-            )
-            report.set(layout.buildDirectory.file("reports/manifest/${variant.name}-startup.txt"))
-        }
-    }
 }
 
-tasks.named("check") { dependsOn("verifyDebugMergedManifest") }
-
 dependencies {
+    implementation(project(":designsystem"))
+    implementation(project(":engine"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
@@ -323,6 +218,11 @@ dependencies {
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.client.websockets)
+    // The scanner of a TV's pairing code: CameraX for the preview and the frames, ZXing to read them.
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.compose)
+    implementation(libs.zxing.core)
     // On devices without Play Store the profile is only converted to its AOT form by
     // ProfileInstaller on first start.
     implementation(libs.androidx.profileinstaller)
@@ -334,11 +234,7 @@ dependencies {
     screenshotTestImplementation(libs.compose.ui.tooling)
     screenshotTestImplementation(libs.screenshot.validation.api)
 
-    testImplementation(platform(libs.junit5.bom))
-    testImplementation(libs.junit5.api)
-    testImplementation(libs.junit5.params)
+    testImplementation(testFixtures(project(":engine")))
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
-    testRuntimeOnly(libs.junit5.engine)
-    testRuntimeOnly(libs.junit5.platform.launcher)
 }

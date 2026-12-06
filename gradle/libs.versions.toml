@@ -7,6 +7,9 @@ agp = "9.5.2"
 # Compose UI 1.13.0 stack, so the stack is consistent by definition. The expressive components
 # are stable from material3 1.5.0 on; the alpha BOM is not needed for them and would move to the
 # next prerelease train (Compose 1.14 alphas, which ask for a newer compileSdk).
+# After a bump, check that foundation's ContentInViewNode still reads the deprecated
+# BringIntoViewSpec.scrollAnimationSpec: the TV rows' held-arrow jump (PinnedLeftSpec) lives in it,
+# and once it is no longer read the rows silently glide on every press.
 composeBom = "2026.11.01"
 navigation3 = "1.2.2"
 metro = "1.6.0"
@@ -34,11 +37,18 @@ benchmark = "1.5.0"
 uiautomator = "2.4.1"            # 2.5.0 does not exist yet
 androidxTestJunit = "1.3.0"      # androidx.test.ext:junit — JUnit4 runner for instrumentation
 profileinstaller = "1.4.1"       # installs the baseline profile on first start
+tvMaterial = "1.1.0"             # Compose for TV, for the :tv module only
+coil = "3.6.3"                   # images of the TV launcher's rows, :tv only
+work = "2.12.0"                  # the TV launcher's daily News refresh, :tv only
+haze = "2.2.0"                   # the TV launcher's live glass blur, :tv only
+zxing = "3.5.3"                  # the pairing code of Manage from phone: drawn by :tv, read by :app
+camerax = "1.7.0"                # the phone's scanner of that code, :app only
 
 [libraries]
 # The BOM drives the version of every Compose artifact — none of them is pinned by hand.
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+compose-runtime = { group = "androidx.compose.runtime", name = "runtime" }
 compose-ui = { group = "androidx.compose.ui", name = "ui" }
 compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
@@ -54,6 +64,7 @@ ktor-client-core = { group = "io.ktor", name = "ktor-client-core", version.ref =
 ktor-client-okhttp = { group = "io.ktor", name = "ktor-client-okhttp", version.ref = "ktor" }
 ktor-client-websockets = { group = "io.ktor", name = "ktor-client-websockets", version.ref = "ktor" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
+kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
@@ -70,15 +81,36 @@ turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine
 # built-in Kotlin with KGP 2.2.10.
 kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
 ksp-gradle-plugin = { group = "com.google.devtools.ksp", name = "symbol-processing-gradle-plugin", version.ref = "ksp" }
+# For build-logic only, compile-only: the convention plugins find these classes at run time on the
+# root build's classpath, which declares the plugins, so they never load a second copy.
+android-gradle-api = { group = "com.android.tools.build", name = "gradle-api", version.ref = "agp" }
+detekt-gradle-plugin = { group = "io.gitlab.arturbosch.detekt", name = "detekt-gradle-plugin", version.ref = "detekt" }
 # For the :baselineprofile module only — none of this reaches :app.
 androidx-benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "benchmark" }
 androidx-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "uiautomator" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestJunit" }
 # The only one of these that does reach :app: the profile installer used on first start.
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
+# For the :tv module only: focusable Surface and Card with the TV focus states.
+tv-material = { group = "androidx.tv", name = "tv-material", version.ref = "tvMaterial" }
+# For the :tv module only: the Watch Next artwork, from content URIs and from the services' servers.
+coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
+coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
+# For the :tv module only: the one periodic job the TV launcher has, and its API client's tests.
+work-runtime = { group = "androidx.work", name = "work-runtime", version.ref = "work" }
+ktor-client-mock = { group = "io.ktor", name = "ktor-client-mock", version.ref = "ktor" }
+# For the :tv module only: the live blur under the header, the dock's tray and the side panels.
+haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
+haze-blur = { group = "dev.chrisbanes.haze", name = "haze-blur", version.ref = "haze" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
+# For the :app module only: the camera preview and frames of the TV pairing code's scanner.
+camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
+camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
+camera-compose = { group = "androidx.camera", name = "camera-compose", version.ref = "camerax" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
 android-test = { id = "com.android.test", version.ref = "agp" }
 baselineprofile = { id = "androidx.baselineprofile", version.ref = "benchmark" }
 # org.jetbrains.kotlin.android is deliberately unused since AGP 9.0: AGP compiles Kotlin itself

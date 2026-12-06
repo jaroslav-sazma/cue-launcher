@@ -1,7 +1,8 @@
 # Cue: React & Act (app.cue.launcher) — instructions for AI executors
 
 Trigger-driven Android launcher "Cue: React & Act" (its Play name; the label under its icon is
-"Cue:"). Kotlin + Compose, minSdk 37, applicationId `app.cue.launcher`. GPL-3.0-or-later.
+"Cue:"). Kotlin + Compose, applicationId `app.cue.launcher` (phone `:app`, minSdk 37; TV `:tv`,
+minSdk 34). GPL-3.0-or-later.
 
 ## Hard rules
 - Visuals go through `designsystem` tokens only — no literal colors or dimensions in feature code.
@@ -13,8 +14,14 @@ Trigger-driven Android launcher "Cue: React & Act" (its Play name; the label und
   `@ExperimentalMaterial3ExpressiveApi` is expected. The exception is the launcher surface itself
   (home screen, tiles, panel, drawer), which follows the project's own glass design and its tokens
   — Material components do not belong there.
-- Android 17 (API 37) is the floor: minSdk and targetSdk are both 37, so runtime version checks have
-  no reason to exist at all. Nothing is kept working below it.
+- Android 17 (API 37) is the floor of the phone launcher: `:app` has minSdk and targetSdk 37, and
+  nothing is kept working below it. The TV launcher's floor is Android TV 14, so `:tv` and the
+  shared `:designsystem` have minSdk 34 and use no API newer than that (lint guards it). The shared
+  `:engine` is plain Kotlin on the JVM without the Android SDK, so it has no Android API to call;
+  its own `:engine:lint` runs with lint's default severities, and an app's lint sees it only as a
+  jar. Runtime version checks have no reason to exist anywhere. On the TV's launcher surface the
+  glass design is built from `tv-material` primitives (`Surface`, focus handling); its tokens are
+  held to the design's `tokens.json`, kept as a test resource of `:tv`.
 - Comments are kept to a minimum: only workarounds, traps and non-obvious contracts. No descriptive
   KDoc.
 - The scenario JSON (`schemaVersion 1`) is a frozen public contract, described in
@@ -101,13 +108,13 @@ model), `docs/security-audit.md` (what a security review covered and the state o
 that alters a control or a data flow any of them names has to update it. Licensing lives in
 `LICENSE` (GPL text, unchanged), `NOTICE` (GPL-3.0-or-later notice, the section 7 terms on marking
 and on trademark rights to the name and icon, third-party material) and `LICENSES/`; a new bundled
-asset or library license goes into `NOTICE`, `LICENSES/` and `LicenseNotice`, which
-`LicenseNoticesTest` checks.
+asset or library license goes into `NOTICE`, `LICENSES/` and both launchers' `LicenseNotice`
+lists, which the two `LicenseNoticesTest`s check.
 
 ## Build
 ```bash
 ./gradlew assembleDebug      # APK: app/build/outputs/apk/debug/
-./gradlew installDebug       # install on every connected device (prompts, see below)
+./gradlew :app:installDebug  # install the phone APK on every connected device (prompts, see below)
 ./gradlew test detekt        # before handing work over
 ```
 Verification screenshots from the emulator belong in `build/shots/`, never in `/tmp`.
@@ -125,9 +132,10 @@ is specific to this project.
   profile) always prompt, because they reach the user's daily phone too. Install on the emulator
   with `adb -e install -r app/build/outputs/apk/debug/app-debug.apk`: `adb -e` runs without a
   prompt, anything aimed at the phone asks, and so do `adb pull`, `push`, `forward` and `reverse`.
-- Sandboxed commands cannot write what Gradle executes — `app/src`, `baselineprofile/src`, the
-  `*.gradle.kts` files, `gradle/`, `gradle.properties`, `local.properties`, `.gradle/`, `config/` —
-  so nothing can plant code that the unsandboxed Gradle then runs. Change these files with
+- Sandboxed commands cannot write what Gradle executes — `app/src`, `baselineprofile/src`,
+  `designsystem/src`, `engine/src`, `tv/src`, `build-logic/`, the `*.gradle.kts` files, `gradle/`,
+  `gradle.properties`, `local.properties`, `.gradle/`, `config/` — so nothing can plant code that
+  the unsandboxed Gradle then runs. Change these files with
   Edit/Write; a git command that rewrites them (`checkout`, `stash`, `rebase`) needs an unsandboxed
   retry.
 - Inside the sandbox `keystore.properties` and the user's key directories are unreadable, and `ps`,

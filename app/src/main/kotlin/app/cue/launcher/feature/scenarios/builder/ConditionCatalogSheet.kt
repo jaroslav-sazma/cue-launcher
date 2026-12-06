@@ -42,9 +42,11 @@ internal fun ConditionCatalog(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     bridgePaired: Boolean = false,
+    // The TV's scene editor narrows the catalog to what a TV measures.
+    types: List<ConditionType> = conditionCatalog(bridgePaired),
 ) {
     var query by remember { mutableStateOf("") }
-    val entries = rememberCatalogEntries(bridgePaired)
+    val entries = rememberCatalogEntries(types)
     val matched = remember(entries, query) { searchCatalog(entries, query) }
     val sections = remember(matched) { catalogSections(matched) }
 
@@ -164,5 +166,6 @@ private fun conditionTypeGlyph(type: ConditionType): String = when (type) {
     ConditionType.HA_EVENT -> "home-assistant"
     ConditionType.NOTIFICATION_ENDED -> "bell-off-outline"
     ConditionType.PLACE_SAVED -> "map-marker-check"
+    ConditionType.MANUAL -> "gesture-tap"
 }
 

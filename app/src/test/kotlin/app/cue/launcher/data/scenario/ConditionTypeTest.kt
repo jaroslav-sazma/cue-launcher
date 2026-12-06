@@ -7,9 +7,9 @@ import org.junit.jupiter.api.Test
 class ConditionTypeTest {
 
     @Test
-    fun `there are twelve state condition types and seven instant ones`() {
+    fun `there are twelve state condition types and eight instant ones`() {
         assertEquals(12, ConditionType.entries.count { !it.isInstant })
-        assertEquals(7, ConditionType.entries.count { it.isInstant })
+        assertEquals(8, ConditionType.entries.count { it.isInstant })
     }
 
     @Test
@@ -30,7 +30,8 @@ class ConditionTypeTest {
 
     @Test
     fun `only an instant condition carries a duration`() {
-        ConditionType.entries.filter { it.isInstant }.forEach { type ->
+        // The manual switch is timed when it is switched on; a duration on it is ignored.
+        ConditionType.entries.filter { it.isInstant && it != ConditionType.MANUAL }.forEach { type ->
             val condition = readCondition(type, extras = ""","durationSec":30""")
 
             assertEquals(30, (condition as Condition.InstantCondition).durationSec) { type.jsonName }
@@ -90,6 +91,7 @@ class ConditionTypeTest {
             ConditionType.HA_EVENT to ""","code":"zvonek"""",
             ConditionType.NOTIFICATION_ENDED to ""","package":"com.google.android.apps.maps"""",
             ConditionType.PLACE_SAVED to "",
+            ConditionType.MANUAL to "",
         )
     }
 }

@@ -33,10 +33,6 @@ data class HostedWidget(
     val heightRows: Int = PANEL_WIDGET_ROWS_DEFAULT,
 )
 
-// Only the widget panel reads these; every other placement keeps the default and ignores it.
-const val PANEL_WIDGET_ROWS_DEFAULT = 2
-const val PANEL_WIDGET_ROWS_MIN = 1
-
 fun HostedWidgetEntity.toHostedWidget(): HostedWidget = HostedWidget(
     appWidgetId = appWidgetId,
     provider = ComponentRef(

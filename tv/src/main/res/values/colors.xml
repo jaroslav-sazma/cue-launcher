@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only what XML has to draw before Compose runs: the window ground and the icon art. Each mirrors
+     a value of the design's tokens.json, which TvTokensContractTest holds them to. The icon art
+     sits on a light ground like the phone's icon, so its mark takes the dark ink and the dark
+     accent. -->
+<resources>
+    <color name="tv_bg">#161818</color>
+    <color name="tv_icon_ground">#F2EEE9</color>
+    <color name="tv_mark">#181A19</color>
+    <color name="tv_mark_accent">#2F6B60</color>
+</resources>

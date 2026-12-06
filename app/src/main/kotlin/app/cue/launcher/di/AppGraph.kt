@@ -34,6 +34,10 @@ import app.cue.launcher.data.scenario.ScenarioRepository
 import app.cue.launcher.data.settings.LauncherSettings
 import app.cue.launcher.data.settings.LauncherSettingsSerializer
 import app.cue.launcher.data.settings.SettingsRepository
+import app.cue.launcher.data.tv.TvKeyCipher
+import app.cue.launcher.data.tv.TvKeySealer
+import app.cue.launcher.data.tv.TvPairsFile
+import app.cue.launcher.data.tv.TvPairsSerializer
 import app.cue.launcher.data.widgets.HostedWidgetDao
 import app.cue.launcher.data.widgets.HostedWidgetRepository
 import app.cue.launcher.data.widgets.PanelColumnRepository
@@ -101,6 +105,7 @@ import app.cue.launcher.system.safe.SafeKeyGuard
 import app.cue.launcher.system.safe.SafeVault
 import app.cue.launcher.system.safe.safeCopyDirectory
 import app.cue.launcher.system.notifications.NotificationListenerLink
+import app.cue.launcher.system.tvmanage.TvManagement
 import app.cue.launcher.system.UserProfiles
 import app.cue.launcher.system.logUnexpected
 import app.cue.launcher.system.widget.WidgetCatalog
@@ -209,6 +214,9 @@ interface AppGraph {
 
     // Only the open session in memory, for the home screen's vault buttons.
     val safeHost: SafeHost
+
+    // Resolved only when the TV screen opens; nothing of it runs anywhere else.
+    val tvManagement: TvManagement
 
     @Provides
     @SingleIn(AppScope::class)
@@ -331,6 +339,9 @@ interface AppGraph {
     @Provides
     fun provideBridgeKeySealer(): BridgeKeySealer = BridgeKeyCipher
 
+    @Provides
+    fun provideTvKeySealer(): TvKeySealer = TvKeyCipher
+
     @Binds
     val KeystoreSafeKeyGuard.bindSafeKeyGuard: SafeKeyGuard
 
@@ -393,6 +404,17 @@ interface AppGraph {
             produceFile = { application.dataStoreFile(SAFE_FILE) },
         )
 
+    // An unreadable file reads as no TV paired: the pair keys in it are of no use without it anyway.
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideTvPairsStore(application: Application): DataStore<TvPairsFile> =
+        DataStoreFactory.create(
+            serializer = TvPairsSerializer,
+            corruptionHandler = ReplaceFileCorruptionHandler { TvPairsSerializer.defaultValue },
+            scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+            produceFile = { application.dataStoreFile(TV_FILE) },
+        )
+
     @DependencyGraph.Factory
     fun interface Factory {
         fun create(@Provides application: Application): AppGraph
@@ -404,5 +426,7 @@ private const val SETTINGS_FILE = "settings.json"
 private const val BRIDGE_SEQUENCE_FILE = "bridge-sequence.json"
 
 private const val SAFE_FILE = "safe.json"
+
+private const val TV_FILE = "tv-manage.json"
 
 private const val PROCESS_SCOPE_TAG = "ProcessScope"

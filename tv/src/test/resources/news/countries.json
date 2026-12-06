@@ -1,0 +1,248 @@
+{
+  "cz": {
+    "countryCode": "cz",
+    "name": "Czech Republic",
+    "services": [
+      {
+        "id": "netflix",
+        "name": "Netflix",
+        "homePage": "https://www.netflix.com/",
+        "themeColorCode": "#000000",
+        "imageSet": {
+          "lightThemeImage": "https://media.movieofthenight.com/services/netflix/logo-light-theme.svg",
+          "darkThemeImage": "https://media.movieofthenight.com/services/netflix/logo-dark-theme.svg",
+          "whiteImage": "https://media.movieofthenight.com/services/netflix/logo-white.svg"
+        },
+        "streamingOptionTypes": {
+          "addon": false,
+          "buy": false,
+          "rent": false,
+          "free": false,
+          "subscription": true
+        },
+        "addons": []
+      },
+      {
+        "id": "disney",
+        "name": "Disney+",
+        "homePage": "https://www.disney.com/",
+        "themeColorCode": "#000000",
+        "imageSet": {
+          "lightThemeImage": "https://media.movieofthenight.com/services/disney/logo-light-theme.svg",
+          "darkThemeImage": "https://media.movieofthenight.com/services/disney/logo-dark-theme.svg",
+          "whiteImage": "https://media.movieofthenight.com/services/disney/logo-white.svg"
+        },
+        "streamingOptionTypes": {
+          "addon": false,
+          "buy": false,
+          "rent": false,
+          "free": false,
+          "subscription": true
+        },
+        "addons": []
+      },
+      {
+        "id": "hbo",
+        "name": "HBO Max",
+        "homePage": "https://www.hbo.com/",
+        "themeColorCode": "#000000",
+        "imageSet": {
+          "lightThemeImage": "https://media.movieofthenight.com/services/hbo/logo-light-theme.svg",
+          "darkThemeImage": "https://media.movieofthenight.com/services/hbo/logo-dark-theme.svg",
+          "whiteImage": "https://media.movieofthenight.com/services/hbo/logo-white.svg"
+        },
+        "streamingOptionTypes": {
+          "addon": false,
+          "buy": false,
+          "rent": false,
+          "free": false,
+          "subscription": true
+        },
+        "addons": []
+      },
+      {
+        "id": "skyshowtime",
+        "name": "SkyShowtime",
+        "homePage": "https://www.skyshowtime.com/",
+        "themeColorCode": "#000000",
+        "imageSet": {
+          "lightThemeImage": "https://media.movieofthenight.com/services/skyshowtime/logo-light-theme.svg",
+          "darkThemeImage": "https://media.movieofthenight.com/services/skyshowtime/logo-dark-theme.svg",
+          "whiteImage": "https://media.movieofthenight.com/services/skyshowtime/logo-white.svg"
+        },
+        "streamingOptionTypes": {
+          "addon": false,
+          "buy": false,
+          "rent": false,
+          "free": false,
+          "subscription": true
+        },
+        "addons": []
+      },
+      {
+        "id": "prime",
+        "name": "Prime Video",
+        "homePage": "https://www.prime.com/",
+        "themeColorCode": "#000000",
+        "imageSet": {
+          "lightThemeImage": "https://media.movieofthenight.com/services/prime/logo-light-theme.svg",
+          "darkThemeImage": "https://media.movieofthenight.com/services/prime/logo-dark-theme.svg",
+          "whiteImage": "https://media.movieofthenight.com/services/prime/logo-white.svg"
+        },
+        "streamingOptionTypes": {
+          "addon": false,
+          "buy": true,
+          "rent": true,
+          "free": false,
+          "subscription": true
+        },
+        "addons": []
+      },
+      {
+        "id": "apple",
+        "name": "Apple TV",
+        "homePage": "https://www.apple.com/",
+        "themeColorCode": "#000000",
+        "imageSet": {
+          "lightThemeImage": "https://media.movieofthenight.com/services/apple/logo-light-theme.svg",
+          "darkThemeImage": "https://media.movieofthenight.com/services/apple/logo-dark-theme.svg",
+          "whiteImage": "https://media.movieofthenight.com/services/apple/logo-white.svg"
+        },
+        "streamingOptionTypes": {
+          "addon": false,
+          "buy": true,
+          "rent": true,
+          "free": false,
+          "subscription": true
+        },
+        "addons": []
+      }
+    ]
+  },
+  "de": {
+    "countryCode": "de",
+    "name": "Germany",
+    "services": [
+      {
+        "id": "netflix",
+        "name": "Netflix",
+        "homePage": "https://www.netflix.com/",
+        "themeColorCode": "#000000",
+        "imageSet": {
+          "lightThemeImage": "https://media.movieofthenight.com/services/netflix/logo-light-theme.svg",
+          "darkThemeImage": "https://media.movieofthenight.com/services/netflix/logo-dark-theme.svg",
+          "whiteImage": "https://media.movieofthenight.com/services/netflix/logo-white.svg"
+        },
+        "streamingOptionTypes": {
+          "addon": false,
+          "buy": false,
+          "rent": false,
+          "free": false,
+          "subscription": true
+        },
+        "addons": []
+      },
+      {
+        "id": "disney",
+        "name": "Disney+",
+        "homePage": "https://www.disney.com/",
+        "themeColorCode": "#000000",
+        "imageSet": {
+          "lightThemeImage": "https://media.movieofthenight.com/services/disney/logo-light-theme.svg",
+          "darkThemeImage": "https://media.movieofthenight.com/services/disney/logo-dark-theme.svg",
+          "whiteImage": "https://media.movieofthenight.com/services/disney/logo-white.svg"
+        },
+        "streamingOptionTypes": {
+          "addon": false,
+          "buy": false,
+          "rent": false,
+          "free": false,
+          "subscription": true
+        },
+        "addons": []
+      },
+      {
+        "id": "prime",
+        "name": "Prime Video",
+        "homePage": "https://www.prime.com/",
+        "themeColorCode": "#000000",
+        "imageSet": {
+          "lightThemeImage": "https://media.movieofthenight.com/services/prime/logo-light-theme.svg",
+          "darkThemeImage": "https://media.movieofthenight.com/services/prime/logo-dark-theme.svg",
+          "whiteImage": "https://media.movieofthenight.com/services/prime/logo-white.svg"
+        },
+        "streamingOptionTypes": {
+          "addon": false,
+          "buy": true,
+          "rent": true,
+          "free": false,
+          "subscription": true
+        },
+        "addons": []
+      },
+      {
+        "id": "wow",
+        "name": "WOW",
+        "homePage": "https://www.wow.com/",
+        "themeColorCode": "#000000",
+        "imageSet": {
+          "lightThemeImage": "https://media.movieofthenight.com/services/wow/logo-light-theme.svg",
+          "darkThemeImage": "https://media.movieofthenight.com/services/wow/logo-dark-theme.svg",
+          "whiteImage": "https://media.movieofthenight.com/services/wow/logo-white.svg"
+        },
+        "streamingOptionTypes": {
+          "addon": false,
+          "buy": false,
+          "rent": false,
+          "free": false,
+          "subscription": true
+        },
+        "addons": []
+      }
+    ]
+  },
+  "jp": {
+    "countryCode": "jp",
+    "name": "Japan",
+    "services": [
+      {
+        "id": "apple",
+        "name": "Apple TV",
+        "homePage": "https://www.apple.com/",
+        "themeColorCode": "#000000",
+        "imageSet": {
+          "lightThemeImage": "https://media.movieofthenight.com/services/apple/logo-light-theme.svg",
+          "darkThemeImage": "https://media.movieofthenight.com/services/apple/logo-dark-theme.svg",
+          "whiteImage": "https://media.movieofthenight.com/services/apple/logo-white.svg"
+        },
+        "streamingOptionTypes": {
+          "addon": false,
+          "buy": true,
+          "rent": true,
+          "free": false,
+          "subscription": false
+        },
+        "addons": []
+      },
+      {
+        "id": "hulu",
+        "name": "Hulu",
+        "homePage": "https://www.hulu.com/",
+        "themeColorCode": "#000000",
+        "imageSet": {
+          "lightThemeImage": "https://media.movieofthenight.com/services/hulu/logo-light-theme.svg",
+          "darkThemeImage": "https://media.movieofthenight.com/services/hulu/logo-dark-theme.svg",
+          "whiteImage": "https://media.movieofthenight.com/services/hulu/logo-white.svg"
+        },
+        "streamingOptionTypes": {
+          "addon": false,
+          "buy": false,
+          "rent": false,
+          "free": false,
+          "subscription": true
+        },
+        "addons": []
+      }
+    ]
+  }
+}

@@ -4,10 +4,11 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.File
 
-// The launcher draws its text in the phone's own typeface, which only holds as long as one place
-// picks it: designsystem/Type.kt. Two other families are allowed: the bundled MDI glyph font,
-// which is an icon set rather than text, and the monospace family the Home Assistant secret field
-// uses so a token can be read character by character.
+// The launcher draws its text in Google Sans Flex — the device's own cut, or the bundled OFL
+// release where the device has none — which only holds as long as one place picks it:
+// designsystem/Type.kt. Two other families are allowed: the bundled MDI glyph font, which is an
+// icon set rather than text, and the monospace family the Home Assistant secret field uses so a
+// token can be read character by character.
 class TypeContractTest {
 
     @Test
@@ -40,7 +41,7 @@ class TypeContractTest {
 
     @Test
     fun `the theme takes its type scale from the design system`() {
-        val theme = repoFile("app/src/main/kotlin/app/cue/launcher/designsystem/CueTheme.kt").readText()
+        val theme = repoFile("designsystem/src/main/kotlin/app/cue/launcher/designsystem/CueTheme.kt").readText()
 
         val passed = Regex("""typography = (\w+)""").find(theme)?.groupValues?.get(1)
 
@@ -50,7 +51,9 @@ class TypeContractTest {
     }
 
     private fun sources(): Sequence<File> =
-        repoFile("app/src/main/kotlin").walkTopDown().filter { it.extension == "kt" }
+        sequenceOf("app/src/main/kotlin", "designsystem/src/main/kotlin")
+            .flatMap { repoFile(it).walkTopDown() }
+            .filter { it.extension == "kt" }
 
     private fun repoFile(path: String): File = File(REPO_ROOT, path).also {
         assertTrue(it.exists()) { "the file $path is not in the repository" }

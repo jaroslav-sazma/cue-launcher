@@ -437,6 +437,7 @@
     <string name="phrase_ha_event">event “%1$s”</string>
     <string name="phrase_notification_ended">notification from %1$s ended</string>
     <string name="phrase_place_saved">a place remembered</string>
+    <string name="phrase_manual">switched on by hand</string>
     <string name="phrase_with_until">%1$s, %2$s</string>
     <string name="phrase_until_time">until %1$s</string>
     <string name="phrase_until_time_days">until %1$s (%2$s)</string>
@@ -650,6 +651,7 @@
     <string name="condition_ha_event">Home Assistant — event</string>
     <string name="condition_notification_ended">Notification ended</string>
     <string name="condition_place_saved">A place is remembered</string>
+    <string name="condition_manual">Switched on by hand</string>
 
     <string name="condition_example_time_window">18–23, mon–sun, evening, morning, night</string>
     <string name="condition_example_bt_connected">car, headphones, handsfree, speaker</string>
@@ -669,6 +671,7 @@
     <string name="condition_example_ha_event">doorbell, gate, smart home, automation</string>
     <string name="condition_example_notification_ended">navigation over, arrived, parking, ride finished, timer done</string>
     <string name="condition_example_place_saved">where I parked, find the car, hotel</string>
+    <string name="condition_example_manual">movie night on the TV for 3 hours</string>
 
     <string name="builder_condition_confirm">Add the condition</string>
     <string name="builder_condition_save">Save the condition</string>
@@ -993,8 +996,12 @@
     <string name="licenses_gpl_covers">Cue: itself, version 3 or any later version</string>
     <string name="licenses_pictogrammers_title">Pictogrammers Free License</string>
     <string name="licenses_pictogrammers_covers">Material Design Icons</string>
+    <string name="licenses_ofl_title">SIL Open Font License 1.1</string>
+    <string name="licenses_ofl_covers">Google Sans Flex</string>
     <string name="licenses_apache_title">Apache License 2.0</string>
-    <string name="licenses_apache_covers">Icon font, AndroidX, Compose, Kotlin, Ktor, OkHttp, Metro</string>
+    <string name="licenses_apache_covers">Icon font, AndroidX with CameraX, Compose, Kotlin, Ktor, OkHttp, Metro, ZXing</string>
+    <string name="licenses_bsd_title">BSD 3-Clause License</string>
+    <string name="licenses_bsd_covers">libyuv, inside CameraX</string>
     <string name="licenses_mit_title">MIT License</string>
     <string name="licenses_mit_covers">Material Design Icons glyph index, SLF4J</string>
     <string name="licenses_mpl_title">Mozilla Public License 2.0</string>
@@ -1056,6 +1063,10 @@
     <plurals name="import_skipped">
         <item quantity="one">%1$d more scenario in the file was skipped — one file brings at most %2$d.</item>
         <item quantity="other">%1$d more scenarios in the file were skipped — one file brings at most %2$d.</item>
+    </plurals>
+    <plurals name="import_tv_scenes">
+        <item quantity="one">%1$d TV scene in the file was left out — scenes belong to a TV, not to this phone.</item>
+        <item quantity="other">%1$d TV scenes in the file were left out — scenes belong to a TV, not to this phone.</item>
     </plurals>
     <plurals name="import_config_hidden_apps">
         <item quantity="one">%1$d app will be hidden from search and the app list</item>
@@ -1479,4 +1490,167 @@
     <string name="action_system_vault_lock_detail">locks the vault at once and closes its files</string>
     <string name="action_system_vault_toggle">Unlock / lock the vault</string>
     <string name="action_system_vault_toggle_detail">a toggle — unlocks the vault like “Unlock the vault”, a second tap locks it</string>
+
+    <!-- TVs: managing Cue: React & Act on a TV from the phone -->
+    <string name="scenarios_menu_tv">TVs</string>
+    <string name="tv_title">TVs</string>
+    <string name="tv_intro">Edit the scenes, the dock, News and the look of Cue: React &amp; Act on a TV from here. The TV keeps the settings: what you edit here waits on this phone until the TV takes it.</string>
+    <string name="tv_section_paired">Paired TVs</string>
+    <string name="tv_none">No TV is paired yet. On the TV, open Settings → Manage from phone, then add it here.</string>
+    <string name="tv_add">Add a TV</string>
+    <string name="tv_sync">Sync</string>
+    <string name="tv_save">Save to TV</string>
+    <string name="tv_reach_note">A TV answers only while it is on, shows the Cue: React &amp; Act home screen and is on the same network as this phone. Nothing is synced in the background: only while this screen is open.</string>
+    <string name="tv_where">%1$s · %2$s</string>
+    <string name="tv_kid_detail">Child\'s profile · %1$s</string>
+    <string name="tv_local_network_note">To reach your TV, Cue: needs access to devices on your local network. Only this screen uses it.</string>
+    <string name="tv_local_network_denied">Without local network access the phone cannot reach the TV. Your edits stay on this phone, and everything else in Cue: works as before.</string>
+    <string name="tv_local_network_grant">Allow local network access</string>
+    <string name="tv_cancel">Cancel</string>
+
+    <string name="tv_chip_synced">Synced</string>
+    <string name="tv_chip_pending">Waiting for the TV</string>
+    <string name="tv_chip_conflict">Conflict – reloaded from the TV</string>
+    <string name="tv_chip_refused">Not taken – reloaded from the TV</string>
+    <string name="tv_chip_forgotten">This TV no longer knows this phone</string>
+    <string name="tv_status_synced">The TV has everything edited here.</string>
+    <string name="tv_status_pending">Your edits are kept on this phone. They go to the TV with Save to TV, or the next time the list of TVs opens while the TV answers.</string>
+    <string name="tv_status_never">Nothing has been read from this TV yet. Show its home screen and tap Sync.</string>
+    <string name="tv_status_conflict">The settings changed on the TV, or from another phone, after you started editing. The TV wins: your edits were dropped and what the TV holds now was loaded. Make them again if you still want them.</string>
+    <string name="tv_status_refused">The TV did not take the edits and kept its own settings; what it holds now was loaded. Make them again, or check on the TV.</string>
+    <string name="tv_status_forgotten">The phone was removed on the TV. Your edits stay here. To manage it again, open Settings → Manage from phone on the TV and pair again.</string>
+    <string name="tv_reach_checking">Connecting…</string>
+    <string name="tv_reach_reachable">Reached just now</string>
+    <string name="tv_reach_unreachable">Not reachable – is it on, on its home screen, on this network?</string>
+    <string name="tv_reach_mismatch">The TV runs another version – update both</string>
+    <string name="tv_reach_no_network">Local network access is off</string>
+    <string name="tv_last_contact">Last reached %1$s</string>
+    <string name="tv_never_contact">Not reached yet</string>
+    <string name="tv_sync_applied">Saved to the TV</string>
+    <string name="tv_sync_synced">Up to date with the TV</string>
+    <string name="tv_sync_unreachable">The TV is not reachable. Your edits wait on this phone.</string>
+    <string name="tv_sync_invalid">Not sent – the TV would not take this: %1$s. Your edits stay on this phone; fix them and save again.</string>
+
+    <string name="tv_pair_title">Add a TV</string>
+    <string name="tv_pair_intro">On the TV, open Settings → Manage from phone. Scan the code it shows, or type it in.</string>
+    <string name="tv_pair_scan">Scan the code</string>
+    <string name="tv_pair_camera_note">The camera runs only while this screen shows it; nothing it sees is kept.</string>
+    <string name="tv_pair_camera_denied">Without the camera, type the code in below.</string>
+    <string name="tv_pair_camera_grant">Allow the camera</string>
+    <string name="tv_pair_camera_unavailable">No camera can be used right now. Type the code in below.</string>
+    <string name="tv_pair_manual">Enter the code manually</string>
+    <string name="tv_pair_manual_label">Pairing code</string>
+    <string name="tv_pair_manual_hint">The text that starts with cuetv:pair – paste it here.</string>
+    <string name="tv_pair_invalid">This is not a TV pairing code of Cue: React &amp; Act.</string>
+    <string name="tv_pair_found">Code of %1$s · %2$s</string>
+    <string name="tv_pair_button">Pair</string>
+    <string name="tv_pair_working">Pairing…</string>
+    <string name="tv_pair_expired">The code is no longer valid: it left the TV\'s screen, or another phone used it. Show it again and use the new one.</string>
+    <string name="tv_pair_full">This TV profile already has 8 phones paired. Remove one on the TV first.</string>
+    <string name="tv_pair_failed">The TV could not complete the pairing. Try again.</string>
+    <string name="tv_pair_unreachable">The TV did not answer. It has to be on, show the code and be on the same network as this phone.</string>
+    <string name="tv_pair_mismatch">The TV runs another version of Cue: React &amp; Act. Update both.</string>
+    <string name="tv_pair_not_sealed">This phone could not store the pairing key securely. Try again.</string>
+
+    <string name="tv_section_scenes">Scenes</string>
+    <string name="tv_scenes_none">This TV profile has no scenes.</string>
+    <string name="tv_scene_new">+ New scene</string>
+    <string name="tv_scene_unreadable">A scene this phone cannot read – it stays as it is</string>
+    <string name="tv_scene_not_on_tv">Not on the TV yet</string>
+    <string name="tv_scene_activate">Switch on at %1$s</string>
+    <string name="tv_scene_switch_off">Switch off</string>
+    <string name="tv_scene_on">On by hand</string>
+    <string name="tv_scene_on_until">On by hand until %1$s</string>
+    <string name="tv_activate_title">Switch on %1$s</string>
+    <string name="tv_activate_hour">For an hour</string>
+    <string name="tv_activate_three">For three hours</string>
+    <string name="tv_activate_midnight">Until midnight</string>
+    <string name="tv_activate_off">Until switched off</string>
+    <string name="tv_activate_note">This goes to the TV at once and never waits in the queue: the TV has to be reachable.</string>
+    <string name="tv_call_done_on">Switched on</string>
+    <string name="tv_call_done_off">Switched off</string>
+    <string name="tv_call_unreachable">The TV is not reachable, so nothing was switched.</string>
+    <string name="tv_call_unknown_scene">The TV does not have this scene yet. Save to TV first.</string>
+    <string name="tv_call_not_switchable">This scene cannot be switched on by hand right now.</string>
+    <string name="tv_call_failed">The TV did not do it.</string>
+
+    <string name="tv_section_dock">Dock</string>
+    <string name="tv_dock_note">The apps in this profile\'s dock, in order.</string>
+    <string name="tv_dock_unset">Not set up on the TV yet; it shows its default dock until you add apps here.</string>
+    <string name="tv_dock_empty">The dock is empty.</string>
+    <string name="tv_dock_add">+ Add an app</string>
+    <string name="tv_dock_missing">Not installed on the TV</string>
+    <string name="tv_dock_up">Move up</string>
+    <string name="tv_dock_down">Move down</string>
+    <string name="tv_dock_remove">Remove</string>
+    <string name="tv_apps_title">Apps on the TV</string>
+    <string name="tv_apps_none">No more apps to add.</string>
+
+    <string name="tv_section_look">Look</string>
+    <string name="tv_accent_swatch">Accent %1$s</string>
+    <string name="tv_rows_inputs">Inputs row</string>
+    <string name="tv_rows_inputs_detail">The TV\'s inputs, such as HDMI, on its home screen</string>
+
+    <string name="tv_section_news">News</string>
+    <string name="tv_news_genre">Genre</string>
+    <string name="tv_news_genre_default">The profile\'s default</string>
+    <string name="tv_news_genre_all">All genres</string>
+    <string name="tv_news_country">Catalogue country</string>
+    <string name="tv_news_country_tv">The TV\'s own (%1$s)</string>
+    <string name="tv_news_country_tv_unknown">The TV\'s own</string>
+    <string name="tv_news_country_applied">In force on the TV: %1$s</string>
+    <string name="tv_news_key">API key</string>
+    <string name="tv_news_key_unset">No key on the TV – News shows nothing</string>
+    <string name="tv_news_key_usable">A key is set on the TV and works</string>
+    <string name="tv_news_key_rejected">The service turned the TV\'s key down</string>
+    <string name="tv_news_key_unreadable">The TV can no longer read its key – enter it again</string>
+    <string name="tv_news_key_pending">A new key is waiting to go to the TV</string>
+    <string name="tv_news_key_remove_pending">The key will be removed from the TV</string>
+    <string name="tv_news_key_field">New key</string>
+    <string name="tv_news_key_note">The key goes only to the TV, which seals it on arrival, and it never comes back. Until the TV has it, this phone keeps it sealed too.</string>
+    <string name="tv_news_key_set">Set the key</string>
+    <string name="tv_news_key_remove">Remove the key</string>
+    <string name="tv_news_key_failed">The key could not be stored on this phone. Try again.</string>
+
+    <string name="tv_section_pairing">Pairing</string>
+    <string name="tv_unpair">Unpair</string>
+    <string name="tv_unpair_note">Unpairing removes this phone from the TV profile and the TV from this phone.</string>
+    <string name="tv_unpair_title">Unpair %1$s?</string>
+    <string name="tv_unpair_detail">This phone stops managing the profile, and edits that have not reached the TV are lost.</string>
+    <string name="tv_forget_title">The TV cannot be reached</string>
+    <string name="tv_forget_detail">Remove %1$s from this phone only? The TV keeps listing this phone until you remove it there too, in Settings → Manage from phone.</string>
+    <string name="tv_forget">Remove from this phone</string>
+
+    <string name="tv_scene_title_new">New scene</string>
+    <string name="tv_scene_title_edit">Edit scene</string>
+    <string name="tv_scene_name">Name</string>
+    <string name="tv_scene_enabled">On</string>
+    <string name="tv_scene_enabled_detail">A scene that is off never takes over the TV</string>
+    <string name="tv_scene_conditions_note">A TV measures only the clock: a time window, or a switch by hand.</string>
+    <string name="tv_scene_conditions_empty">The scene takes over the TV when its conditions hold.</string>
+    <string name="tv_scene_fallback_title">No conditions — the TV\'s standing look</string>
+    <string name="tv_scene_fallback_detail">applies when no scene with conditions holds</string>
+    <string name="tv_scene_fallback_note">You can have several of these. Among them, the priority below decides.</string>
+    <string name="tv_scene_fallback_name">Standing look</string>
+    <string name="tv_scene_priority">Priority</string>
+    <string name="tv_scene_priority_note">Of the scenes that hold, the one with the highest number wins.</string>
+    <string name="tv_scene_section_look">What the scene changes</string>
+    <string name="tv_look_leave">Leave as set</string>
+    <string name="tv_look_set">Change</string>
+    <string name="tv_look_dock">Dock</string>
+    <string name="tv_look_rows">Rows on Home</string>
+    <string name="tv_look_genre">News genre</string>
+    <string name="tv_look_accent">Accent colour</string>
+    <string name="tv_row_continue">Continue watching</string>
+    <string name="tv_row_news">News</string>
+    <string name="tv_row_inputs">Inputs</string>
+    <string name="tv_scene_save">Save the scene</string>
+    <string name="tv_scene_incomplete">Give the scene a condition, or choose no conditions, and a priority of 0 or more.</string>
+    <string name="tv_scene_delete">Delete the scene</string>
+    <string name="tv_scene_delete_detail">%1$s is removed from this phone\'s copy of the profile, and from the TV with the next Save to TV.</string>
+    <string name="tv_scene_saved_note">The scene is saved on this phone. Save to TV sends it.</string>
+
+    <string name="permission_camera_rationale">Scanning a TV\'s pairing code needs the camera. The frames are read on this phone and never kept; the code can be typed in instead.</string>
+    <string name="permission_camera_denied">Without the camera, type the TV\'s code in by hand.</string>
+    <string name="permission_camera_label">Camera permission</string>
 </resources>

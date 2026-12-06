@@ -19,6 +19,7 @@ scenarios inside is not part of the contract.
 - [Content](#content)
 - [Actions](#actions)
 - [Values from a notification](#values-from-a-notification)
+- [TV scenes](#tv-scenes)
 - [Envelopes](#envelopes)
 - [Placeholders](#placeholders)
 - [Import validation](#import-validation)
@@ -62,6 +63,10 @@ scenarios inside is not part of the contract.
 - `pinnedPosition`: optional, 0-based index of the slot of a fixed position — `0..2` for `1x1`, `0`
   for `2x2`, never allowed on `4x2` or on the overflow slot of a size. Several scenarios may carry
   the same value; that is a shared position, not a conflict. Absent means floating.
+- `tv`: optional, the look the scenario gives a TV, which makes it a scene; see
+  [TV scenes](#tv-scenes). A scenario with `tv` and without `content` is a scene and needs no
+  `size`: one given beside it is not used, though a value other than the four above still turns the
+  scenario down.
 
 ## Conditions
 
@@ -89,6 +94,7 @@ scenarios inside is not part of the contract.
 { "type": "notification_ended", "package": "com.google.android.apps.maps", "ongoing": true,
                             "minLastedSec": 120, "durationSec": 1800 }
 { "type": "place_saved",    "durationSec": 86400 }
+{ "type": "manual" }
 
 { "type": "notification",   "package": "com.example", "contains": "out for delivery",
                             "until": { "type": "notification", "package": "com.example", "contains": "delivered" } }
@@ -104,12 +110,12 @@ scenarios inside is not part of the contract.
 | Home Assistant — event · Notification ended · A place is remembered | `ha_event` · `notification_ended` · `place_saved` |
 
 `days` is ISO (Monday = 1). Times are `HH:mm`. `durationSec` and `until` belong **only** to the
-seven instant types; `durationSec` must be positive and defaults to 60 unless the condition has an
-`until`. `negate` belongs **only** to the twelve state types and defaults to `false`. On
-`notification_ended`, `ongoing` (default `false`) and `minLastedSec` (default none) are optional and
-left out of the file when they are not set. On `ha_state`, `entity` is an entity id and `states`
-holds at least one state; both are tidied on import — the entity id and the states trimmed and
-lower-cased, empty and repeated states dropped.
+seven instant types of the table; `durationSec` must be positive and defaults to 60 unless the
+condition has an `until`. `negate` belongs **only** to the twelve state types and defaults to
+`false`. On `notification_ended`, `ongoing` (default `false`) and `minLastedSec` (default none) are
+optional and left out of the file when they are not set. On `ha_state`, `entity` is an entity id and
+`states` holds at least one state; both are tidied on import — the entity id and the states trimmed
+and lower-cased, empty and repeated states dropped.
 
 `until` is optional and ends the tile by an event instead of the countdown: the tile stays until
 that event arrives. In the builder it is the *event* choice under *How long it stays visible*, whose
@@ -137,6 +143,13 @@ while the notification listener of Cue: React & Act is not connected is missed; 
 until it is closed or the cap runs out, which is what a `durationSec` alongside is for. An older
 version of Cue: React & Act ignores `until` like any unknown field and ends the tile by the
 countdown.
+
+`manual` is an instant condition with no fields of its own: it fires when the scene is switched on
+by hand, for as long as is chosen then, so a `durationSec` or `until` on it is ignored like an
+unknown field. Only the TV offers the switch, for its scenes (see [TV scenes](#tv-scenes)); the
+phone's builder does not offer the condition, and on a tile it never fires. An older version of
+Cue: React & Act does not know `manual` and turns down the scenario that carries it, as it does with
+any unknown condition type.
 
 `mac_nearby` has no fields of its own. It holds only while the Mac bridge is turned on, a Mac is
 paired and that Mac is present: found close by over Bluetooth, and still counted for about a minute
@@ -261,11 +274,72 @@ as written. A rule that finds nothing adds no value, and a tile that needs it do
 walks the text with no pattern engine behind it, so no rule — picked, typed or imported — can make
 it slow.
 
+## TV scenes
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "movie-evening",
+  "name": "Movie evening",
+  "priority": 50,
+  "match": "any",
+  "conditions": [
+    { "type": "time_window", "from": "20:00", "to": "23:30", "days": [5, 6] },
+    { "type": "manual" }
+  ],
+  "tv": {
+    "dock": ["org.jellyfin.androidtv", "com.netflix.ninja", "com.disney.disneyplus"],
+    "rows": ["continue", "news"],
+    "newsGenre": "thriller",
+    "accent": "#8C9EFF"
+  }
+}
+```
+
+A scenario that carries `tv` is a scene: instead of a tile on the phone it gives Cue: React & Act on
+a TV its look while its conditions hold. A scene usually has no tile: it leaves out `content`, and
+then needs no `size` either — one given is not used, though a value other than the four still turns
+the scene down. The phone's import leaves a scene out and says how many scenes it left. A scenario
+with a tile and `tv` both is a tile on the phone and a scene on a TV. The TV keeps its scenes per
+profile, one document per scene, read by the same reader and checked by the same rules as an import
+on the phone. An older version of Cue: React & Act cannot read a scene without `content` and turns
+it down as unreadable; a tile that carries `tv` it imports as a plain tile, ignoring `tv` like any
+unknown field.
+
+Every field of `tv` is optional, and a part of the look a scene leaves out stays as the user set it
+on the TV:
+
+| Field | Value | What the TV does |
+|---|---|---|
+| `dock` | array of package names | the dock shows these apps in this order, as far as they are installed; `[]` is an empty dock |
+| `rows` | array of `"continue"`, `"news"`, `"inputs"` | Home shows the rows listed and hides the others; `inputs` is the row of the TV's inputs, which a TV shows only while its settings turn the row on, so a scene can hide it but not bring it unasked; a row this version does not know is ignored, not refused |
+| `newsGenre` | a genre id of the Streaming Availability API (`"comedy"`, `"thriller"`) or `"all"` | the News row's genre while the scene is in force, in place of the one chosen in the settings and of the one picked on the row, which both come back when it ends untouched; a genre picked on the row meanwhile lasts only as long as the scene; a genre no title carries falls back to all genres, as the settings' choice does |
+| `accent` | `"#RRGGBB"` | the accent colour; a value that does not parse leaves the accent alone, as `customAccent` does |
+
+Home places Continue above the dock and News below it, so for now the order of `rows` changes
+nothing; it is kept for the rows that will share a side. Package names in `dock` are tidied like
+the condition packages: trimmed, empty and repeated ones dropped.
+
+The TV evaluates a scene's conditions with the phone's rules but measures only the clock, so
+`time_window` and `manual` are what switch a scene on there; any other condition is unknown on a TV
+and holds neither plain nor negated, as a condition whose permission is missing does on a phone.
+`manual` is switched on from the TV's scenes page for an hour, for three hours, until midnight or
+until it is switched off, one scene at a time: switching another one on replaces it. Like any event,
+under `"match": "all"` it can only be switched on while the scene's state conditions hold, and it
+ends for good the moment one of them fails, as on the phone: once the scene's `time_window` closes,
+the switch is over, and the window opening again does not bring it back. A condition the TV cannot
+measure neither lets it be switched on nor ends it. Under `"any"` it holds on its own.
+
+Of the scenes that hold, the one with the highest `priority` wins, and a tie goes to the `id` that
+sorts first. When none holds, the scenes without conditions compete the same way; with none of
+them either, the TV wears the look the user set. Only the winner's look applies: what it leaves
+out comes from the user's settings, never from another scene.
+
 ## Envelopes
 
 - **One scenario:** the object above; it carries its own `schemaVersion`, so a scenario lifted out
   of a set is a valid file.
-- **A set:** `{ "schemaVersion": 1, "name": "…", "scenarios": [ … ] }`
+- **A set:** `{ "schemaVersion": 1, "name": "…", "scenarios": [ … ] }`, tiles and scenes alike.
 - **A whole configuration:** the set plus any of `staticZone`, `appearance`, `drawer`, `gestures`,
   `widgets`, recognised by the fields present. `staticZone` carries the sparse grid, both docks and
   the widget page; positions are never renumbered, so the gap left by an uninstalled app is part of
@@ -339,8 +413,11 @@ file carries, and what it never does, is listed in the README under
     characters; the `ha` action's `service` and `stateEntity`, the `ha_state` entity and states
     and the event codes 255; the `ha` `entity` 1000, since it may hold a comma list of ids; tile
     texts, labels, icons, a notification's `contains`, packages, components and widget fields
-    1000; a deep link `uri`, a `shortcutId` and the `ha` action's serialized `data` 8192. A
-    configuration whose gesture action breaks one of them is refused as a whole, with the field
-    named as `gestures.<gesture>.<field>`.
+    1000, and so is every value of `tv`; a deep link `uri`, a `shortcutId` and the `ha` action's
+    serialized `data` 8192. A configuration whose gesture action breaks one of them is refused as
+    a whole, with the field named as `gestures.<gesture>.<field>`.
 12. JSON nested deeper than 128 levels is refused as unreadable, and a deep link `uri` is stored
     trimmed of surrounding whitespace, in a scenario and in a configuration's gestures alike.
+13. A scenario with `tv` and without `content` is a scene and passes every check above but those of
+    the tile — `size`, `content`, `pinnedPosition` and the items; a scenario with neither is refused
+    as unreadable, since it misses its `content`.

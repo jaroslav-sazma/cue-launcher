@@ -1,12 +1,15 @@
 # Privacy Policy — Cue: React & Act
 
-*Last updated: 2026-12-02. Applies to the Android app `app.cue.launcher`, developed by Jaroslav
-Sazma ([contact](#contact)).*
+*Last updated: 2026-12-06. Applies to the Android app `app.cue.launcher`, on phones and on TVs,
+developed by Jaroslav Sazma ([contact](#contact)).*
 
 **Cue: React & Act itself sends nothing to its developer or to any third party.** The app has no
 telemetry, no analytics, no ads, no crash reporting and no accounts. Everything it reads is
 processed on your device. The only data the app sends goes to your own Home Assistant, if you set
-one up, and to your own Mac, if you pair one through the optional Mac bridge; both are listed below.
+one up, to your own Mac, if you pair one through the optional Mac bridge, and to your own TV, if you
+manage one from the phone; on a TV, to the streaming catalogue you ask with a key of your own, if
+you turn News on, and to the servers the pictures in its rows come from. All of it is listed below;
+the TV under [On a TV](#on-a-tv).
 
 ## On-device processing
 
@@ -25,6 +28,10 @@ never in the background and never followed. A sample notification is held only w
 form is open and is never saved; the rule keeps only the word or two it looks for, never anything
 from the notification's title, where a sender's name usually is. Denying a permission only disables
 the feature that needs it.
+
+To scan a TV's pairing code the app uses the camera, after you allow it, and only while the
+scanner is on screen: each frame is searched for the code on the phone and dropped, and nothing of
+it is saved or sent; only the text of the code found is kept, to pair.
 
 If you mark a Home Assistant action as needing confirmation, the app asks Android's biometric prompt
 and receives only whether the check passed. Unlocking the vault goes through the same prompt, which
@@ -90,6 +97,20 @@ removed when you unpair there. The Mac app passes nothing on to anyone else; wha
 described in its own
 [privacy policy](https://github.com/jaroslav-sazma/cue-bridge/blob/main/PRIVACY.md).
 
+## Managing a TV
+
+On the phone, *TVs* in the launcher settings manages Cue: React & Act on your TVs, and only once you
+pair one by scanning or typing in the code it shows. The phone then connects to that TV directly
+over your home network — never through the internet or the developer — and only while the *TVs*
+screen is open: when it opens, when you tap *Sync* or *Save to TV*, or when you switch a scene, and
+never in the background. Over that connection the phone receives what the TV describes under
+[On a TV](#on-a-tv) — the profile's configuration, the TV's and the profile's names, the list of the
+TV's apps with their names, and the genres and countries News can use — and sends back your changes
+to that configuration, a scene you switch on or off, and the News key if you enter it, together with
+the phone's device name, which the TV lists among its paired phones. Everything on the connection is
+encrypted with keys only the two devices hold. If the TV is not at its last address, the phone
+looks for it on the home network for a few seconds by the service it announces.
+
 ## The vault
 
 The vault is optional, and nothing of it runs until you set it up. Its file is the one the Mac app
@@ -110,9 +131,89 @@ file manager and to the file pickers of other apps; an app receives a file only 
 that app, and can read it only until the vault locks; what that app then does with it is up to that
 app. Nothing of the vault leaves the phone through Cue: React & Act.
 
+## On a TV
+
+Cue: React & Act also comes as a home screen for Google TV and Android TV, an app of its own under
+the same name. It, too, has no account, collects nothing and sends nothing to its developer.
+Everything below applies to each profile on the TV separately.
+
+What it reads stays on the TV:
+
+- **Your TV apps**, to show the dock and the Apps grid.
+- **What you are watching.** Once you let it read TV listings — it asks the first time the Continue
+  row needs to — it reads the titles your streaming apps put in the TV's *Watch Next* list: the
+  title, the picture, how far you got and how to open it. It reads them only while its home screen
+  is on the screen, and keeps nothing of them but the titles you hide from the row, each with the
+  time you last watched it, so that a hidden title comes back once you watch it again; it is
+  forgotten when its app drops it from the list.
+- **Inputs.** Only if you turn on its Inputs row, it reads the TV's list of inputs — their names,
+  kinds and whether anything is plugged in — while its home screen is on the screen, to show them as
+  tiles; OK asks the TV to switch to one. Nothing of it is stored or sent anywhere.
+- **Notifications.** Once you give it notification access in the TV's settings, the bell in the
+  header shows the TV's notifications — the app, the title and text, the time — and lets you open or
+  clear them as the TV's own notification panel would. It listens only while its home screen is on
+  the screen and stops the moment you leave it. Notifications are only shown: never stored and never
+  sent anywhere.
+
+On its own, the TV launcher contacts no one. Two things reach the internet, both to show you
+something:
+
+- **News and Discover**, and only if you turn them on with a key of your own for the Streaming
+  Availability API by Movie of the Night, bought from them or through RapidAPI. The launcher then
+  asks the API, when you save the key and again every two weeks, which countries it covers with
+  which services, and then what was newly added to one country's catalogues of the streaming
+  services whose apps are on the TV — of Netflix, Disney+, HBO Max, SkyShowtime, Prime Video and
+  Apple TV — the country of the TV's system settings unless you choose another — in the TV's
+  language where the API speaks it, English otherwise. Each request carries your key, that country,
+  those services and that language, and goes over HTTPS to the provider your key belongs to and
+  nowhere else. It runs once a day in the background, and when you save the key or choose another
+  country, or the home screen finds nothing fetched for that country yet — a few requests each time,
+  and only while a key is saved that the API has not turned down. Removing the key stops it. What
+  the API keeps of your requests is a matter of Movie of the Night's, or RapidAPI's, own privacy
+  policy.
+- **Pictures.** The posters and stills in the rows are loaded from the addresses their source gave:
+  for a title in the Continue row, wherever its streaming app points — usually that service's own
+  servers, or the app itself on the TV — and for News and Discover, the API's image servers. As with
+  any picture on a web page, that server sees the TV's internet address and which picture it sends.
+
+One more connection exists only if you ask for it: **managing a profile from your phone**. Under
+*Settings → Manage from phone* the TV shows a code; once Cue: React & Act on your phone has scanned
+it, the phone connects to the TV directly over your home network — never through the internet or the
+developer — whenever you edit that profile on it, and only while the TV's home screen is on the
+screen. Over that connection the TV sends the profile's configuration — its scenes, the dock, the
+accent colour, the Inputs row, the News genre and country, and whether a News key is set, never the
+key itself — together with the TV's and the profile's names, the launcher's version, the list of the
+TV's apps with their names, and the countries and genres News can use. The phone sends back changes
+to that configuration, and the News key if you enter it on the phone, which the TV encrypts as soon
+as it arrives. Everything on that connection is encrypted with keys only the two devices hold, and
+the code works once. While the TV listens it announces itself on the home network by its device
+name, as Cast devices do. Removing the phone on the same page ends the pairing.
+
+Opening a title hands it to the streaming app it belongs to, with the link that app or the API gave.
+
+In its private storage on the TV, never backed up and never carried over to another device, it
+keeps:
+
+- the dock and its order, the accent colour, the News default genre, the row's filter and the
+  catalogue country you chose, whether the Inputs row is on, and whether you once declined access to
+  TV listings;
+- your Streaming Availability key, encrypted with a key in the Android Keystore;
+- the scenes of the profile, and the phones you paired with it — each phone's name, the day it was
+  paired and the key of the pairing, encrypted with a key in the Android Keystore — and in a child's
+  profile the parent PIN, kept only as a check value made with another Keystore key;
+- the titles you hid from Continue and from News;
+- the News cache: what the API returned for the last 31 days — titles, descriptions, years, genres,
+  picture addresses and links — the country it is for and when each service was last asked, and the
+  list of countries the API covers with their services;
+- the pictures it loaded, as a cache of up to 100 MB.
+
+Removing the key stops News, Discover and the daily request; the News cache stays on the TV, unused,
+until you clear the launcher's storage or uninstall it, either of which removes everything it
+stored.
+
 ## Stored on your device
 
-The app keeps its data in its private storage on the phone:
+On a phone, the app keeps its data in its private storage (for a TV, see [On a TV](#on-a-tv)):
 
 - your scenarios, home screen layout, settings and the list of apps you hid;
 - the Bluetooth device addresses and Wi-Fi network names your scenarios refer to, and the home Wi-Fi
@@ -138,6 +239,11 @@ The app keeps its data in its private storage on the phone:
   key is kept as well. Turning the bridge off or unpairing deletes all of it. The list of apps you
   keep off the Mac stays when you unpair and is deleted when you turn the bridge off. Notifications
   and copied text sent to the Mac are not stored on the phone;
+- for each TV profile you manage, in a file of its own: the TV's and the profile's names and
+  address, the key of the pairing, encrypted with a key in the Android Keystore, the last
+  configuration and description the TV sent, your edits that have not reached it yet, and a News
+  key you entered, encrypted the same way, until the TV has taken it. Unpairing or removing the TV
+  deletes all of it, and removing the last one also the Keystore key;
 - for the vault, in a file of its own: the reference to the vault file you chose, with its name and
   the time the Mac last wrote it, the automatic lock and file manager settings, and the vault's key,
   encrypted with a key in the Android Keystore that only your fingerprint, face or screen lock
@@ -160,9 +266,10 @@ layout and the list of hidden apps.
 
 ## Network
 
-The app's own network traffic goes only to your Home Assistant instance and to the Mac you paired,
-and only if you set them up. What goes to the Mac is described under *The Mac bridge* above; for
-Home Assistant:
+On a phone, the app's own network traffic goes only to your Home Assistant instance, to the Mac
+you paired and to the TVs you manage, and only if you set them up; what a TV contacts is described
+under [On a TV](#on-a-tv). What goes to the Mac and to a TV is described under *The Mac bridge* and
+*Managing a TV* above; for Home Assistant:
 
 - **Finding the instance.** When you tap *Find my Home Assistant*, Android searches the local
   network for Home Assistant instances and shows you the ones it finds; the app learns only the one
@@ -213,7 +320,10 @@ app wrote into your Home Assistant — the blueprint and the sign-in session —
 remove it in Home Assistant. Turning the Mac bridge off or unpairing deletes the pairing on the
 phone; notifications already shown on the Mac stay there until you close them or unpair the Mac too.
 Forgetting the vault deletes its key and the reference to its file on the phone; the file itself
-stays on your Google Drive.
+stays on your Google Drive. Unpairing a TV on the phone deletes its pairing and its copy on the
+phone and the phone's pairing on the TV; removing it on the phone only leaves the TV listing the
+phone until you remove it there too. On a TV, removing the News key deletes the key; clearing the
+launcher's storage or uninstalling it there removes the rest.
 
 ## Contact
 

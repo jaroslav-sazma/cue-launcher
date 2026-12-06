@@ -138,18 +138,24 @@ private fun mediaNow(condition: Condition.MediaPlaying, state: SystemState): Now
     return pick(state.media?.isPlaying(condition.packages), playing, silent, NowKey.MEDIA_UNKNOWN)
 }
 
-private fun bluetoothNow(state: SystemState): NowKey = when {
-    state.bluetooth == null -> NowKey.BT_UNKNOWN
-    state.bluetooth.connectedMacs.isEmpty() -> NowKey.BT_NONE
-    else -> NowKey.BT_CONNECTED
+private fun bluetoothNow(state: SystemState): NowKey {
+    val bluetooth = state.bluetooth
+    return when {
+        bluetooth == null -> NowKey.BT_UNKNOWN
+        bluetooth.connectedMacs.isEmpty() -> NowKey.BT_NONE
+        else -> NowKey.BT_CONNECTED
+    }
 }
 
-private fun wifiNow(condition: Condition.Wifi, state: SystemState): NowKey = when {
-    state.wifi == null -> NowKey.WIFI_UNKNOWN
-    !state.wifi.connected -> NowKey.WIFI_DISCONNECTED
-    condition.mode == WifiMode.ANY -> NowKey.WIFI_CONNECTED
-    state.wifi.ssid == null -> NowKey.WIFI_HIDDEN
-    else -> NowKey.WIFI_SSID
+private fun wifiNow(condition: Condition.Wifi, state: SystemState): NowKey {
+    val wifi = state.wifi
+    return when {
+        wifi == null -> NowKey.WIFI_UNKNOWN
+        !wifi.connected -> NowKey.WIFI_DISCONNECTED
+        condition.mode == WifiMode.ANY -> NowKey.WIFI_CONNECTED
+        wifi.ssid == null -> NowKey.WIFI_HIDDEN
+        else -> NowKey.WIFI_SSID
+    }
 }
 
 private fun ringerNow(condition: Condition.RingerMode, state: SystemState): NowKey =

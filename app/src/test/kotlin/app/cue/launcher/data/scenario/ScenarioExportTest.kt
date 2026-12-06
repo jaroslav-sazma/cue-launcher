@@ -1,5 +1,7 @@
 package app.cue.launcher.data.scenario
 
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -211,6 +213,20 @@ class ScenarioExportTest {
         assertEquals(setOf("wifi_1"), entry.placeholders)
         assertFalse(entry.scenario.enabled)
         assertTrue(plan.rejected.isEmpty())
+    }
+
+    // Defaults are encoded, so a nullable field without EncodeDefault.NEVER would write a null, such
+    // as "tv": null, into every exported tile.
+    @Test
+    fun `an exported tile without a TV look carries exactly the tile's keys`() {
+        val tile = portableScenario(scenario())
+        val alone = scenarioJson.parseToJsonElement(ScenarioFormat.encodeScenario(tile)).jsonObject
+        val inSet = scenarioJson.parseToJsonElement(ScenarioFormat.encodeSet("Set", listOf(tile))).jsonObject
+            .getValue("scenarios").jsonArray.single().jsonObject
+
+        val keys = setOf("schemaVersion", "id", "name", "enabled", "priority", "size", "match", "conditions", "content")
+        assertEquals(keys, alone.keys)
+        assertEquals(keys, inSet.keys)
     }
 
     @Test

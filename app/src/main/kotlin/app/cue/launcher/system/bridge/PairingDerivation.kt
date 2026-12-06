@@ -1,6 +1,5 @@
 package app.cue.launcher.system.bridge
 
-import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
@@ -10,19 +9,6 @@ internal class PairingSecrets(val bleKey: ByteArray, val sas: String, val confir
 internal enum class PairingRole(val proofData: String) {
     PHONE("phone"),
     MAC("mac"),
-}
-
-private const val MAX_FIELD_BYTES = 0xFFFF
-
-internal fun lengthPrefixed(vararg fields: ByteArray): ByteArray {
-    val out = ByteArrayOutputStream()
-    fields.forEach { field ->
-        require(field.size <= MAX_FIELD_BYTES) { "a ${field.size}-byte field does not fit a u16 length" }
-        out.write(field.size ushr Byte.SIZE_BITS)
-        out.write(field.size)
-        out.write(field)
-    }
-    return out.toByteArray()
 }
 
 internal object PairingDerivation {

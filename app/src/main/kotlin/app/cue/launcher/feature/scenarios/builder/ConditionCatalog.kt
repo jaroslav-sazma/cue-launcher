@@ -39,6 +39,10 @@ val CONDITION_CATALOG: List<ConditionType> = listOf(
     ConditionType.HA_EVENT,
 )
 
+// A TV measures only the clock (docs/scenario-format.md, TV scenes): a time window, and the switch
+// its scenes page and the phone's TV screen offer. Anything else would never hold there.
+val TV_CONDITION_CATALOG: List<ConditionType> = listOf(ConditionType.TIME_WINDOW, ConditionType.MANUAL)
+
 // Mac nearby predates this and stays listed with its set-up note; the lock is offered only once a Mac
 // is paired. The vault is always offered, like its actions: without a vault it is simply locked.
 private val PAIRED_MAC_CONDITIONS: Set<ConditionType> = setOf(ConditionType.MAC_LOCKED)
@@ -105,6 +109,7 @@ fun newCondition(type: ConditionType): Condition = when (type) {
     )
 
     ConditionType.PLACE_SAVED -> Condition.PlaceSaved(durationSec = DEFAULT_PLACE_DURATION_SEC)
+    ConditionType.MANUAL -> Condition.Manual
 }
 
 @Suppress("CyclomaticComplexMethod")
@@ -128,6 +133,7 @@ fun conditionTypeOf(condition: Condition): ConditionType = when (condition) {
     is Condition.HaEvent -> ConditionType.HA_EVENT
     is Condition.NotificationEnded -> ConditionType.NOTIFICATION_ENDED
     is Condition.PlaceSaved -> ConditionType.PLACE_SAVED
+    Condition.Manual -> ConditionType.MANUAL
 }
 
 // The notification comes first, as the end most tiles wait for.

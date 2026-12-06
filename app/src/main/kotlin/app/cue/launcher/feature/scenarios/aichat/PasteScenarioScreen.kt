@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import app.cue.launcher.R
@@ -112,6 +113,8 @@ fun PasteScenarioScreen(
                 null -> if (state.checking) Checking()
                 is CandidateCheck.Valid -> ResultSection(resultView) {
                     ValidDraft(current.scenario, haConfigured, onConfigureHa, bridgePaired, onConfigureBridge)
+                    val scenes = current.tvScenes
+                    if (scenes > 0) Note(text = pluralStringResource(R.plurals.import_tv_scenes, scenes, scenes))
                 }
                 is CandidateCheck.Invalid -> ResultSection(resultView) {
                     Problems(current) { copyText(context, aiChatCorrection(current.problems)) }

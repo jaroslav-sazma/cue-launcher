@@ -1,5 +1,6 @@
 package app.cue.launcher.feature.scenarios.builder
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +44,26 @@ internal fun nameSuggestion(draft: ScenarioDraft): String = if (draft.fallback) 
 // The end each trigger waits for is left to the summary, where there is room for it.
 internal fun namePhrase(condition: Condition): ConditionPhrase = conditionPhrase(condition).copy(until = null)
 
+// What conditions and their absence mean where the step is used: a tile shown when nothing else
+// runs in its size, or a TV scene that applies when no other scene holds.
+internal class FallbackTexts(
+    @param:StringRes val empty: Int,
+    @param:StringRes val title: Int,
+    @param:StringRes val detail: Int,
+    @param:StringRes val detailLong: Int,
+    @param:StringRes val note: Int,
+) {
+    companion object {
+        val TILE = FallbackTexts(
+            empty = R.string.builder_conditions_empty_detail,
+            title = R.string.builder_fallback_title,
+            detail = R.string.builder_fallback_detail,
+            detailLong = R.string.builder_fallback_detail_long,
+            note = R.string.builder_fallback_note,
+        )
+    }
+}
+
 @Composable
 internal fun ConditionStep(
     draft: ScenarioDraft,
@@ -53,6 +74,7 @@ internal fun ConditionStep(
     onFallback: () -> Unit,
     onMatch: (ConditionMatch) -> Unit,
     modifier: Modifier = Modifier,
+    fallbackTexts: FallbackTexts = FallbackTexts.TILE,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -60,12 +82,12 @@ internal fun ConditionStep(
     ) {
         if (draft.fallback) {
             SectionLabel(title = stringResource(R.string.builder_section_conditions))
-            FallbackChosen(onToggle = onFallback)
+            FallbackChosen(texts = fallbackTexts, onToggle = onFallback)
             return@Column
         }
         SectionLabel(title = stringResource(R.string.builder_section_conditions))
         if (draft.conditions.isEmpty()) {
-            EmptyConditions()
+            EmptyConditions(detail = fallbackTexts.empty)
         } else {
             MatchForm(draft = draft, onMatch = onMatch)
             draft.conditions.forEachIndexed { index, condition ->
@@ -88,7 +110,7 @@ internal fun ConditionStep(
         }
         if (draft.conditions.isEmpty()) {
             SectionLabel(title = stringResource(R.string.builder_section_or))
-            FallbackOffer(onChoose = onFallback)
+            FallbackOffer(texts = fallbackTexts, onChoose = onFallback)
         }
     }
 }
@@ -126,43 +148,43 @@ private fun ConditionRowItem(
 }
 
 @Composable
-private fun EmptyConditions(modifier: Modifier = Modifier) {
+private fun EmptyConditions(@StringRes detail: Int, modifier: Modifier = Modifier) {
     TonalRow(onClick = null, modifier = modifier) {
         RowText(
             title = stringResource(R.string.builder_conditions_empty_title),
             modifier = Modifier.weight(1f),
-            detail = stringResource(R.string.builder_conditions_empty_detail),
+            detail = stringResource(detail),
         )
     }
 }
 
 @Composable
-private fun FallbackOffer(onChoose: () -> Unit, modifier: Modifier = Modifier) {
+private fun FallbackOffer(texts: FallbackTexts, onChoose: () -> Unit, modifier: Modifier = Modifier) {
     TonalRow(onClick = onChoose, modifier = modifier) {
         RowText(
-            title = stringResource(R.string.builder_fallback_title),
+            title = stringResource(texts.title),
             modifier = Modifier.weight(1f),
-            detail = stringResource(R.string.builder_fallback_detail),
+            detail = stringResource(texts.detail),
         )
         GlyphIcon(name = GLYPH_CHEVRON, tint = LocalContentColor.current)
     }
 }
 
 @Composable
-private fun FallbackChosen(onToggle: () -> Unit, modifier: Modifier = Modifier) {
+private fun FallbackChosen(texts: FallbackTexts, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Tokens.Scenarios.rowGap),
     ) {
         TonalRow(onClick = onToggle, selected = true) {
             RowText(
-                title = stringResource(R.string.builder_fallback_title),
+                title = stringResource(texts.title),
                 modifier = Modifier.weight(1f),
-                detail = stringResource(R.string.builder_fallback_detail_long),
+                detail = stringResource(texts.detailLong),
             )
         }
         Note(
-            text = stringResource(R.string.builder_fallback_note),
+            text = stringResource(texts.note),
             modifier = Modifier.padding(horizontal = Tokens.Settings.screenPadding),
         )
     }

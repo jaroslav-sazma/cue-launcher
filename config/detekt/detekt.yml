@@ -14,7 +14,7 @@ style:
 naming:
   FunctionNaming:
     ignoreAnnotated: ['Composable'] # composable functions are named in PascalCase
-    excludes: ['**/test/**', '**/testDebug/**', '**/androidTest/**'] # this project's test sets, debug-only tests included
+    excludes: ['**/test/**', '**/testDebug/**', '**/testFixtures/**', '**/androidTest/**'] # this project's test sets, debug-only tests and :engine's shared fixtures included
   TopLevelPropertyNaming:
     ignoreAnnotated: ['Composable']
 
@@ -23,4 +23,4 @@ complexity:
     ignoreAnnotated: ['Composable'] # a composable API typically has many parameters with defaults
   TooManyFunctions:
     ignoreAnnotated: ['DependencyGraph'] # the dependency graph is a list of bindings, not a class with behaviour
-    excludes: ['**/test/**', '**/testDebug/**', '**/androidTest/**'] # this project's test sets, debug-only tests included
+    excludes: ['**/test/**', '**/testDebug/**', '**/testFixtures/**', '**/androidTest/**'] # this project's test sets, debug-only tests and :engine's shared fixtures included

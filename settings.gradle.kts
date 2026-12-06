@@ -1,4 +1,7 @@
 pluginManagement {
+    // The convention plugins the modules share: cue.detekt, cue.junit5, cue.jvm-target and
+    // cue.manifest-verify.
+    includeBuild("build-logic")
     repositories {
         google()
         mavenCentral()
@@ -26,6 +29,16 @@ rootProject.name = "Cue"
 
 include(":app")
 
+// The platform-neutral design system core, shared with the TV module.
+include(":designsystem")
+
+// The scenario engine and the scenario model it evaluates: plain Kotlin on the JVM, no Android SDK.
+include(":engine")
+
+// The TV launcher: its own APK under the same applicationId, minSdk 34 for Android TV 14.
+include(":tv")
+
 // Macrobenchmark and baseline profile generator. Purely a test module: it links into no :app
 // variant, it only measures :app and produces the profile for it.
 include(":baselineprofile")
+include(":tvbaselineprofile")

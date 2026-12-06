@@ -1,0 +1,17 @@
+{
+  "changes": [
+    {
+      "changeType": "new",
+      "itemType": "show",
+      "showId": "99",
+      "showType": "movie",
+      "service": {"id": "netflix"},
+      "streamingOptionType": "subscription",
+      "timestamp": 1764500000
+    }
+  ],
+  "shows": {
+    "99": {"id": "99", "showType": "movie", "title": "Bez obrázků", "somethingNew": {"nested": true}}
+  },
+  "hasMore": false
+}

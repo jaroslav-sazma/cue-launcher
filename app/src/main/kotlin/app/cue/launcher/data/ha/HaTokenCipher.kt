@@ -6,6 +6,7 @@ import android.util.Log
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.ProviderException
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -22,6 +23,9 @@ object HaTokenCipher {
     } catch (cause: GeneralSecurityException) {
         Log.w(TAG, "Failed to encrypt token (${cause::class.java.simpleName})")
         null
+    } catch (cause: ProviderException) {
+        Log.w(TAG, "Failed to encrypt token (${cause::class.java.simpleName})")
+        null
     } catch (cause: IOException) {
 
         Log.w(TAG, "KeyStore unavailable (${cause::class.java.simpleName})")
@@ -35,6 +39,9 @@ object HaTokenCipher {
     } catch (cause: GeneralSecurityException) {
         Log.w(TAG, "Failed to decrypt token — user will re-enter it (${cause::class.java.simpleName})")
         null
+    } catch (cause: ProviderException) {
+        Log.w(TAG, "Failed to decrypt token — user will re-enter it (${cause::class.java.simpleName})")
+        null
     } catch (cause: IllegalArgumentException) {
 
         Log.w(TAG, "Stored token is unreadable (${cause::class.java.simpleName})")
@@ -44,6 +51,9 @@ object HaTokenCipher {
         null
     }
 
+    // Two saves racing on Dispatchers.IO would each generate a key under the alias, and the second
+    // would orphan what the first sealed.
+    @Synchronized
     private fun key(): SecretKey {
         val store = KeyStore.getInstance(PROVIDER).apply { load(null) }
         (store.getEntry(ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }

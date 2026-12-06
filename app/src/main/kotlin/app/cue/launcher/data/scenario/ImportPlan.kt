@@ -10,6 +10,9 @@ data class ImportPlan(
     val config: LauncherConfig? = null,
 
     val skipped: Int = 0,
+
+    // Scenes have no tile; the phone keeps scenarios for its own screen only, so they stay out.
+    val tvScenes: Int = 0,
 ) {
 
     val hasConfig: Boolean get() = config != null
@@ -50,6 +53,7 @@ fun importPlanOf(read: ScenarioRead.Ok, existingIds: Set<String>): ImportPlan {
         rejected = read.rejected,
         config = read.config,
         skipped = read.skipped,
+        tvScenes = read.scenes.size,
     )
 }
 

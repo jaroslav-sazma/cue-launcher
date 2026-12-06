@@ -27,10 +27,17 @@ class ScenarioFixturesTest {
 
             val ok = read as ScenarioRead.Ok
             assertTrue(ok.rejected.isEmpty()) { "${file.name}: ${ok.rejected}" }
-            assertTrue(ok.accepted.isNotEmpty()) { "${file.name}: no scenario" }
+            // A fixture is a TV scene only when its name says so; everything else must stay an
+            // accepted tile, so a format change cannot silently reclassify the old fixtures.
+            if (file.name.startsWith("tv-scene-")) {
+                assertTrue(ok.scenes.isNotEmpty()) { "${file.name}: no scene" }
+            } else {
+                assertTrue(ok.accepted.isNotEmpty()) { "${file.name}: no scenario" }
+            }
             ok.accepted.forEach { imported ->
                 assertEquals(emptyList<ScenarioDefect>(), validateScenario(imported.scenario))
             }
+            ok.scenes.forEach { scene -> assertEquals(emptyList<ScenarioDefect>(), validateScene(scene)) }
         }
     }
 
@@ -45,7 +52,21 @@ class ScenarioFixturesTest {
             }
 
             assertEquals(original, scenariosOf(reencoded))
+            (ScenarioFormat.read(file.readText()) as ScenarioRead.Ok).scenes.forEach { scene ->
+                val again = ScenarioFormat.read(ScenarioFormat.encodeScene(scene)) as ScenarioRead.Ok
+                assertEquals(listOf(scene), again.scenes)
+            }
         }
+    }
+
+    @Test
+    fun `the TV scene fixture is a scene, which the phone leaves out of its import`() {
+        val read = ScenarioFormat.read(File(FIXTURE_DIR, FixtureFile.TV_SCENE).readText()) as ScenarioRead.Ok
+        val plan = importPlanOf(read, existingIds = emptySet())
+
+        assertEquals(listOf("tv-evening"), read.scenes.map { it.id })
+        assertTrue(plan.entries.isEmpty())
+        assertEquals(1, plan.tvScenes)
     }
 
     @Test
@@ -299,6 +320,7 @@ class ScenarioFixturesTest {
     }
 
     private object FixtureFile {
+        const val TV_SCENE = "tv-scene-evening.json"
         const val DND_PAIR = "dnd-pair.json"
         const val FALLBACK_1X1 = "fallback-1x1-set.json"
         const val FALLBACK_2X2_STACK = "fallback-2x2-stack.json"

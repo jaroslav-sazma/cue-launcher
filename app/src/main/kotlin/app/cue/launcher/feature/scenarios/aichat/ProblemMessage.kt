@@ -2,6 +2,7 @@ package app.cue.launcher.feature.scenarios.aichat
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.cue.launcher.R
 import app.cue.launcher.data.aichat.CandidateProblem
@@ -17,6 +18,8 @@ internal data class ProblemMessage(@param:StringRes val text: Int, val first: An
 internal fun problemText(problem: CandidateProblem): String {
     val message = problemMessage(problem)
     return when {
+        problem is CandidateProblem.TvScenes ->
+            pluralStringResource(R.plurals.import_tv_scenes, problem.count, problem.count)
         message == null && problem is CandidateProblem.Defect -> defectText(problem.defect)
         message == null -> ""
         message.first == null -> stringResource(message.text)
@@ -28,6 +31,9 @@ internal fun problemText(problem: CandidateProblem): String {
 internal fun problemMessage(problem: CandidateProblem): ProblemMessage? = when (problem) {
     is CandidateProblem.Defect -> pastedDefectMessage(problem.defect)
     is CandidateProblem.ScenarioCount -> ProblemMessage(R.string.ai_chat_problem_count, problem.count)
+
+    // A plural, which problemText words itself.
+    is CandidateProblem.TvScenes -> null
     is CandidateProblem.Ungrounded -> groundingMessage(problem.problem)
 }
 

@@ -85,8 +85,6 @@ fun selectedSupportingInk(): Color =
 
 val LocalSupportingGround = staticCompositionLocalOf { Color.Unspecified }
 
-val LocalRaisedContrast = staticCompositionLocalOf { false }
-
 // A translucent ground cannot be measured without what lies under it, so its ink is left unshaded.
 internal fun lightestShade(ink: Color, ground: Color): Color {
     val groundLuminance = ground.luminance().toDouble()

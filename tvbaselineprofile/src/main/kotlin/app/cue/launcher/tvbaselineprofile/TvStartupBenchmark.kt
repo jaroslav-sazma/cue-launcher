@@ -1,0 +1,35 @@
+package app.cue.launcher.tvbaselineprofile
+
+import androidx.benchmark.macro.StartupMode
+import androidx.benchmark.macro.StartupTimingMetric
+import androidx.benchmark.macro.junit4.MacrobenchmarkRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class TvStartupBenchmark {
+
+    @get:Rule
+    val rule = MacrobenchmarkRule()
+
+    private val device: UiDevice
+        get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
+    @Test
+    fun coldStartup() = rule.measureRepeated(
+        packageName = TV_PACKAGE,
+        metrics = listOf(StartupTimingMetric()),
+        iterations = ITERATIONS,
+        startupMode = StartupMode.COLD,
+    ) {
+        device.pressHome()
+        startActivityAndWait(tvHomeIntent())
+        device.awaitCue()
+    }
+}
+
+private const val ITERATIONS = 10

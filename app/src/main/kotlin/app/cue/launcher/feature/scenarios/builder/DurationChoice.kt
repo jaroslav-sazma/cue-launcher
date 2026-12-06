@@ -99,7 +99,7 @@ fun withEnding(condition: Condition, seconds: Int?, until: EndEvent?): Condition
         is Condition.HaEvent -> condition.copy(durationSec = seconds)
         is Condition.NotificationEnded -> condition.copy(durationSec = seconds)
         is Condition.PlaceSaved -> condition.copy(durationSec = seconds)
-        is Condition.StateCondition -> return condition
+        is Condition.StateCondition, Condition.Manual -> return condition
     }
     return timed.withUntil(until)
 }

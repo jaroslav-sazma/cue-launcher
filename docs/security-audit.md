@@ -6,7 +6,10 @@ build and CI configuration, the resolved release dependencies and the repository
 conclusions pinned down by unit tests and the import preview checked on an emulator. The Mac bridge
 (section 12), which came after 1.0.0, was reviewed within the reviews of its development phases,
 2026-10-12 to 2026-10-14, by the same method, against `docs/bridge-protocol.md`, and so was the
-vault (section 13), in 2026-11, against `docs/vault-format.md`.
+vault (section 13), in 2026-11, against `docs/vault-format.md`. The TV launcher (section 14), the
+`:tv` module, was reviewed on 2026-12-06 by the same method, with its background behaviour and its
+traffic checked on a TV emulator, and so was the phone's side of managing a TV (section 15), on the
+same day, between a phone and a TV emulator.
 
 **Result: no open findings.** Every area below is described as it stands today; the residual risks
 that remain are listed explicitly at the end, as are the things this review did not cover.
@@ -294,7 +297,7 @@ Android 12 or newer that attribute does not stop a device-to-device transfer, so
 `android:dataExtractionRules` excludes every storage domain, credential- and device-protected alike,
 from both cloud backup and device transfer. Nothing — the sealed credential, the pairing secret, the
 event log, stored notification text, the launch history, the home networks, the Mac bridge's
-pairing, the vault's sealed key — moves to another phone.
+pairing, the vault's sealed key, the TV pairings — moves to another phone.
 
 What is stored, and for how long:
 
@@ -312,6 +315,7 @@ What is stored, and for how long:
 | settings, vault (`safe.json`, a file of its own) | the chosen file's URI, with its persisted read grant, and name, the `written_at` of the last unlock, the automatic lock and the file-manager switch; once a key is kept, the CEK sealed with the vault's Keystore key, its GCM IV, and the file's `vault_id` and `key_id` | the file and the key until another file is chosen or the vault is forgotten, which releases the grant and deletes the sealed key and the Keystore key |
 | Android Keystore, vault | the AES-256 key that seals the CEK, usable only after an authentication for each use (section 13) | until the vault is forgotten or the screen lock is removed |
 | vault copy (`no_backup/safe/`) | the chosen vault file as its provider served it, still encrypted; its name is removed as soon as its room is reserved, so only the open descriptor keeps it | from the unlock to the lock, the automatic lock, a failed unlock or the end of the process; a leftover of a process that died before removing the name is deleted at the next start of the process |
+| TV pairings (`tv-manage.json`, a file of its own) | per paired TV profile its address and names, the TV's last state and configuration, the edits not yet sent, the pair key and a waiting News key sealed with an AES-GCM Keystore key (section 15) | until the profile is unpaired or removed on the phone; the last one gone deletes the Keystore key |
 | AI chat description, in the app's cache | the scenario format and the inventory described in section 11 | one file, overwritten by the next send |
 
 Contacts, calendar entries, media metadata and covers, notification badge state, the reply text,
@@ -369,10 +373,12 @@ Keystore key — and for the Mac bridge `REQUEST_OBSERVE_COMPANION_DEVICE_PRESEN
 `REQUEST_COMPANION_RUN_IN_BACKGROUND` and `REQUEST_COMPANION_USE_DATA_IN_BACKGROUND`, which act only
 for an association the user created in the system's own dialog; the system, not the launcher, scans
 for the paired Mac. The bridge's runtime permissions are `BLUETOOTH_CONNECT` (*nearby devices*,
-usually granted inside that dialog) and `ACCESS_LOCAL_NETWORK`, both requested while pairing. The
-vault needs none: it reads only the file the user picks, through the grant the picker hands over.
-`RECEIVE_BOOT_COMPLETED` is declared only with `tools:node="remove"`, so no library can make the
-launcher start at boot; none asks for it today.
+usually granted inside that dialog) and `ACCESS_LOCAL_NETWORK`, both requested while pairing; the TV
+screen requests `ACCESS_LOCAL_NETWORK` too, and `CAMERA` only from the button that scans a TV's
+pairing code, whose refusal leaves the code to be typed in. The vault needs none: it reads only the
+file the user picks, through the grant the picker hands over. `RECEIVE_BOOT_COMPLETED` is declared
+only with `tools:node="remove"`, so no library can make the launcher start at boot; none asks for it
+today.
 
 ### 8. Dangerous API classes
 
@@ -829,6 +835,227 @@ cue-vault, keeps a byte-identical copy of.
   failed to open — opens the vault's settings screen in the launcher, which is where the password is
   typed.
 
+### 14. TV launcher
+
+The TV launcher is the `:tv` module: a separate APK under the same application id, for Google TV and
+Android TV from Android 14, sharing `:designsystem`, and the scenario model, format and engine of
+`:engine`, with the phone. It has no Home Assistant, Mac bridge or vault. Its source, its merged
+manifest and its resolved release dependencies were read, and its background behaviour was checked
+on a TV emulator with `scripts/background-audit.sh --tv`, with a key and without one. The module
+carries the phone's build checks: lint with the same security checks promoted to errors and no
+baseline, the dependency license check against the same allowlist, and its own
+`verifyDebugMergedManifest`, which fails on a provider or startup initializer outside the allowlist,
+a boot receiver not declared disabled, or a component exported without a permission other than
+`HomeActivity`; `TvManifestTest` holds the source manifest's removals and the listener's
+declaration.
+
+| Surface | What a foreign app can do | Control |
+|---|---|---|
+| `HomeActivity` `HOME` / `MAIN` / `LEANBACK_LAUNCHER` filters | start the launcher | only the action is read: any `MAIN` counts as a press of Home, which brings the screen back to its start or, twice within 450 ms, starts the last title or app again; background-start limits apply to the sender |
+| `TvNotificationListener` (exported service) | nothing | guarded by `BIND_NOTIFICATION_LISTENER_SERVICE`, which only the system holds; the system's own binding of it is turned off, see below |
+| `SystemJobService` (exported, from `androidx.work`) | nothing | guarded by `BIND_JOB_SERVICE`, which only the system holds; it runs the News job and nothing else |
+| `DiagnosticsReceiver` (exported, from `androidx.work`), `ProfileInstallReceiver` (exported, from `androidx.profileinstaller`) | nothing | guarded by `android.permission.DUMP`, which only the shell and the system hold |
+| `RescheduleReceiver` (from `androidx.work`) | nothing | not exported; declared disabled, and enabled by WorkManager only while the News job exists, to schedule it again after a boot |
+| `ForceStopRunnable$BroadcastReceiver`, `SystemForegroundService`, `MultiInstanceInvalidationService`, `InitializationProvider` | nothing | not exported |
+
+- **Nothing in the background but the News job.** The minute receivers of the clock and of the
+  scenes, the package receiver behind the app list, the Watch Next content observer and, while the
+  Inputs row is turned on, the TV input callback are flows the screen collects through
+  `collectAsStateWithLifecycle`, so they exist only from `onStart` to `onStop`; reduced motion is
+  read once at each start, without an observer. The input callback has one exception the platform
+  imposes: the first `TvInputManager` a process fetches registers a callback of its own with the
+  system, which no API removes, so from the row's first real read until the process ends the system
+  tells the process of input changes and the manager notes them, with nothing of the launcher's
+  attached; the row is off by default, and the manager is not fetched before it is on and the screen
+  started. The notification listener is bound through `ShadeLink` only while the screen is started
+  (see *Notifications*). WorkManager's startup initializer is removed, so it starts only when there
+  is a job to schedule, run or drop. The News job is a daily periodic one under a network
+  constraint, first run a day after it is enqueued, plus a one-time refresh when a key is saved,
+  when another catalogue country is chosen, or when the screen finds a cache that was never filled
+  for the country that applies, at most once an hour. It exists only while a key is stored that the
+  API has not turned down: removing the key cancels it, the screen cancels it when it sees a
+  turned-down or unreadable key, and a run that finds no usable key cancels it itself — the case of
+  a key that went without the screen seeing it. WorkManager enables its boot receiver only while
+  unfinished work exists. On the emulator, `background-audit.sh --tv` passes with a key — one
+  registered job and the boot receiver enabled — and without one — no job, the boot receiver
+  disabled; both runs find no observer, receiver, binding or alarm after the screen is left, the
+  listener released, and a few CPU ticks a minute. A run with a key and the Inputs row turned on,
+  over the debug build's fake inputs, passes the same way: one job, nothing left behind, 12 CPU
+  ticks in the minute away. The phone listener closes with the screen as well, see *Manage from
+  phone*.
+- **Scenes.** A scene is a scenario document kept per profile in `files/scenes/`, out of every other
+  app's reach; nothing in the release writes there but the launcher's own store, a paired phone's
+  scenes included, and every document is read through the import gate of section 2 — the 4 MB cap,
+  the nesting limit, the length caps and the validator — so a file that is not exactly one valid
+  scene is skipped. A scene changes only the look: which of the installed apps the dock shows, which
+  rows Home shows, the News genre and the accent. It carries no action, and an app it puts in the
+  dock starts only on the user's OK, as any dock app does. Which scene is in force is worked out
+  only while the screen is started, on the minute ticks of a receiver registered meanwhile; a scene
+  switched on by hand stores its end as a moment that the next start reads, so scenes set no alarm
+  and leave nothing behind when the screen is left, and `background-audit.sh --tv` passes with one
+  switched on for an hour.
+- **Manage from phone.** The one thing in the TV launcher that listens: a plain TCP listener of
+  [the TV configuration protocol](tv-config-protocol.md), run by `ManageServer` from the screen's
+  `onStart` to its `onStop` (`ManageEffect`), and only while a phone is paired with the profile or
+  the code page is open. It binds every interface on the port it had last, admits four connections
+  at a time, holds each to one deadline of 20 seconds from its accept — until a session's `hello` is
+  answered, and a pairing connection for its whole life — that no trickle of bytes extends, as every
+  read waits only for what is left of it and never more than 15 seconds, gives a session 60 seconds
+  between requests, and its stop closes the listener, every connection and the DNS-SD advertisement,
+  and wipes the pair keys it opened. A connection is authenticated by the bridge's L2CAP
+  construction: an ephemeral X25519 exchange whose record keys mix a key the two sides already share
+  into the HKDF salt, then ChaCha20-Poly1305 records under per-direction counters. That key is the
+  code's pairing secret — 32 random bytes, drawn when the code page opens and again after each
+  pairing, gone when the page closes or the screen stops, good for one pairing, and not used up by a
+  profile that already has 8 phones and turns the phone away — or a phone's pair key, derived from
+  the pairing's own exchange and sealed with AES-256-GCM under the Keystore alias
+  `cue.tv.manage.pairs`. The TV tries its at most 8 pair keys and the secret on the phone's first
+  record and closes a connection whose record opens under none without a word, the copies of the
+  keys it tried wiped once the handshake is done and the secret once the pairing is; nothing
+  identifies the TV's profile or a phone before that record, and the advertisement carries only the
+  TV's device name and the protocol version. A paired phone reads the configuration — scenes, base
+  dock, accent, the Inputs row, the News genre and country, and whether a key is set, never the key
+  — and writes it whole, with a version the TV checks in the same transaction. A written scene
+  passes the import gate of section 2 like a file, the dock takes package names of the right shape
+  only, the accent one of the palette's, the genre and the country their shapes, and a phone's name
+  is shown only as text, stripped of control characters and cut at 40. A new News key arrives in
+  plain text inside the channel, at most 200 characters without whitespace, and is sealed on
+  arrival, as one typed in; the refresh marking a key turned down is no edit and leaves the version
+  as it is. The code carries an IPv4 address of a private or link-local range only, the ranges the
+  phone accepts; a TV with none shows no code. In a child's profile the code page asks for a parent
+  PIN first, unless a parent turned that off on the page: the PIN is kept as an HMAC-SHA256 over a
+  random salt under the Keystore alias `cue.tv.manage.pin`, so the file alone cannot be tried, and
+  five wrong tries lock it for 30 seconds, twice as long with every further one up to 15 minutes, a
+  count the store keeps across restarts. Only the debug build writes the code's URI into
+  `files/manage-pairing.txt` while the page is open, for a development client. On the emulator,
+  `background-audit.sh --tv` passes with a phone paired: after the screen is left no TCP socket of
+  the package listens and none of the listener's threads is left, which the script checks.
+- **Network.** There are two clients: Ktor over OkHttp for the API, built for one run and closed
+  after it, and Coil over OkHttp for pictures. Nothing else in the release runtime classpath makes a
+  call of its own — no Play services, no Firebase, no analytics, crash reporting or update check.
+  OkHttp's startup initializer is removed, as on the phone, so its TLS platform is not loaded at
+  every process start; the API client and the image loader hand it the context before their first
+  client. The release build has no network security configuration, so with target SDK 37 cleartext
+  is refused everywhere; the debug build allows it to `10.0.2.2` alone, for the API mock, and only
+  the debug source set reads `files/news-host.txt` to send the refresh there, and
+  `files/fake-inputs.txt` to stand in for the TV's inputs. A key that starts with `motn-key-` goes
+  to `api.movieofthenight.com` in `X-API-Key`, any other to `streaming-availability.p.rapidapi.com`
+  in `X-RapidAPI-Key`; a key is trimmed and refused with whitespace inside, so it cannot inject a
+  header. The first run for a key asks `/countries`, carrying only the key, and the answer is kept
+  with the key until another is saved; saving the same key again keeps it. A run asks again, once,
+  when the list is two weeks old or after a request for changes was refused with a 400, and an
+  answer that covers no country is never stored. A request for changes carries the catalogue country
+  — the one chosen in the settings, else the region of the system locale, and only one the API's
+  list covers — the subscription catalogues of the mapped services whose apps are installed and
+  which that country has, the start of its window, the output language and a cursor. On the
+  emulator, browsing every page without a key opened no socket and sent the API mock nothing.
+- **Watch Next.** Rows are read in full, without a selection, which the provider refuses without a
+  signature permission, and filtered in code; an app may write anything into its own rows, so a row
+  is untrusted input. A row needs an id and a package to exist, a repeated key is dropped rather
+  than allowed to crash the lazy row, and the title is only shown as text. Its `intent_uri` goes
+  through `Intent.parseUri`, then has its selector dropped and its URI grant flags cleared, and is
+  refused when it points at the launcher's own package; whatever it throws, in parsing or starting,
+  is caught, the writing app's own launch intent is tried next, and a toast says when nothing
+  started. Its artwork is taken only from an `https:`, `http:`, `content:` or `android.resource:`
+  address, so the image loader never opens a `file:` path inside the launcher.
+- **News answers.** The API is a third party. Its pages are decoded into typed classes with unknown
+  fields ignored; a title's link is followed only when it is `https:`, as a `BROWSABLE` view
+  addressed to the service app's own package, with that app's launch intent as the fallback; a
+  poster or backdrop is kept only when it is an `http(s):` address.
+- **Notifications.** `TvNotifications` binds the listener when the home screen starts and releases
+  it when the screen stops, with `requestRebind` and `requestUnbind`; the manifest sets
+  `default_autobind_listenerservice` to false, so the system binds it neither at boot nor when
+  access is granted, and a binding that arrives while no screen is started — the system binds a
+  released listener again after its process died — is released at once and reads nothing. While
+  bound, each notification's key, package, title, text, time and a few flags are held in memory,
+  read through typed getters, and one whose extras cannot be read is left out; leaving the screen
+  clears them. A notification is dismissed with `cancelNotifications` or opened by sending its
+  `contentIntent`, lending the launcher's background-start allowance as the system's panel does,
+  only on the user's OK.
+- **The key.** It is sealed with AES-256-GCM under the Keystore alias `cue.tv.news.key`, per Android
+  user and without user authentication, since the daily job opens it unattended. A key a paired
+  phone sends is sealed the same way on arrival, and no answer of the phone channel carries it, only
+  whether one is set. A key the API refuses with 401 or 403 is marked turned down and its job
+  dropped; a key the Keystore cannot open counts as unreadable and drops the job as well. The log
+  lines around it name only exception classes.
+- **Data at rest.** `allowBackup="false"`, and the data extraction rules exclude every domain from
+  cloud backup and from device transfer. The stores are `tv_settings.json` (dock, accent, the News
+  genre and filter, whether the listings permission was declined once, the sealed key and whether it
+  was turned down, the configuration's version count), `continue.db` (the hidden Continue titles
+  with their last engagement), `tv_manage.json` (the phones paired with the profile, each with its
+  name, the day it paired and its pair key sealed under the Keystore, the parent PIN's salt and
+  HMAC, the count of wrong tries and the lock they set, and the listener's last port), `news.db`
+  (the News cache of public catalogue data, the hidden News titles and when each service was last
+  fetched), WorkManager's own database once a key was set, and the picture cache under
+  `cache/artwork`, at most 100 MB. No identifier is read or made: no Android ID, advertising ID or
+  generated install id.
+- **Logs.** No notification text or title, no Watch Next title and nothing of the key, the pair
+  keys, the pairing secret or the PIN reaches logcat; the phone listener's lines name its port and
+  why a connection ended. The launcher's lines name packages, counts, routes and exception classes;
+  WorkManager's name its worker class; Coil, Ktor and OkHttp log nothing as configured — no logger,
+  no logging plugin, no interceptor.
+
+### 15. Managing a TV from the phone
+
+The phone's side of [the TV configuration protocol](tv-config-protocol.md) is the TV screen under
+*Launcher settings → Scenarios → ⋮ → TVs* (`feature/settings/tv/`, `system/tvmanage/`,
+`data/tv/`). Its handshake, records and frames are the very code the TV runs, shared in `:engine`'s
+`system.tvmanage`, so the review of section 14 holds for the wire; what follows is the phone's own.
+
+- **Only on screen.** Every contact — the sync when the list opens, *Save to TV*, *Sync*, a switch
+  by hand, *Unpair*, pairing — runs in a scope that `LifecycleStartEffect` cancels on `onStop`, and
+  `TvManagement` closes a contact's sockets the moment its coroutine is cancelled, since a blocking
+  socket ignores cancellation. Nothing is scheduled, no receiver or service exists for it, and the
+  search for a TV that moved is one `NsdManager` discovery of at most three seconds whose resolvers
+  and discovery stop with it. Edits made while no TV answers wait in the phone's store until the
+  next contact the user starts; there is no background sync.
+- **The code is untrusted input.** `PairingOffer.parse` takes only a whole `cuetv:pair` URI of
+  version 1, at most 2 048 characters, each field once, with valid escapes; the port as up to five
+  digits in 1–65 535; the secret as base64url of exactly 32 bytes; the host only as an IPv4 dotted
+  quad without leading zeros in a private (`10/8`, `172.16/12`, `192.168/16`) or link-local
+  (`169.254/16`) range, never a host name, so a forged code cannot send the phone — and the News key
+  it carries on the next put — to a host on the internet; and the names stripped of control and
+  format characters and cut at 64. Pairing connects only once such a code is complete, and only to
+  its host; a TV found on the network by its service is tried only at an address of the same ranges.
+  The code's text is held in memory only, never in the screen's saved state, since it carries the
+  secret.
+- **The camera.** `CAMERA` is requested from the scanner's button only, and a refusal leaves the
+  typed code, which pairs the same way. CameraX is bound from the screen's `onStart` to its
+  `onStop`; each frame's luminance plane is read by ZXing on one worker thread and dropped, and only
+  the text of a code found leaves it; whatever a frame throws there skips the frame rather than end
+  the process. `android.hardware.camera` and its autofocus are declared not required, so devices
+  without a camera keep the launcher.
+- **What a TV answers is untrusted too.** Frames are capped at 4 MiB by the shared framing; an
+  answer must carry the id of its request; `TvStateCodec` and `TvConfigCodec` take each member only
+  in its type and leave out the rest, cap lists at 1 000 entries and texts at 200 characters, accept
+  accents as `#RRGGBB` and countries as two letters, and the names a TV gives are stripped of
+  control and format characters; a pairing id is taken only as 16 hex digits, and a `hello` of
+  another version is a mismatch. A scene the TV sends is read through `readSceneDocument`, the
+  import gate of section 2; one this phone cannot read is kept as it came and offered for deletion
+  only. Everything a TV said is shown as text.
+- **What the phone sends.** A put carries the whole configuration over the version it was edited on;
+  a scene the phone made passes the same `readSceneDocument` before it is stored, its conditions
+  limited to `TV_CONDITION_CATALOG`; the dock, the accent and the genre are offered only from what
+  the TV's state listed, and `TvConfigChecks` holds a put to the TV's limits — scenes, ids, dock,
+  accent — before it is sent: one that fails is not sent and its edits stay, with what is wrong
+  shown. A conflict is not merged: the phone's edits are dropped, the TV's configuration read again,
+  and the screen says so. A News key typed on the phone is sealed at once and sent only inside a
+  put, only while it waits, and wiped once the TV took it; `removeKey` is never sent together with a
+  key.
+- **Keys at rest.** `tv-manage.json`, a DataStore of its own, holds per paired profile its address,
+  names, the TV's last state and configuration, the edits not yet sent, and the pair key and a
+  waiting News key sealed with AES-256-GCM under the Keystore alias `cue.tv.pairs`; an unreadable
+  file reads as no TV paired. Unpairing removes the entry, and the last entry gone deletes the
+  Keystore key. A pair key is opened for one contact and wiped after it.
+- **Unpairing both ways.** *Unpair* sends `unpair` and removes the entry only once the TV answered
+  `ok`; when the TV cannot be reached the screen offers to remove it from the phone only, and says
+  that the TV keeps listing the phone. A TV that removed the phone closes the phone's next
+  connection after its first record; the phone marks the entry *This TV no longer knows this
+  phone* and keeps the edits. A TV that removed its last phone and has its code page closed no
+  longer listens, so the phone then sees it as unreachable, not as forgotten.
+- **Local network.** On Android 17 every contact needs `ACCESS_LOCAL_NETWORK`, requested on the TV
+  screen beside the reason; without it no connection is attempted and the edits stay queued.
+
 ## Residual risks
 
 These are known, accepted and unfixed, because fixing them would cost more than the risk they carry.
@@ -958,6 +1185,38 @@ These are known, accepted and unfixed, because fixing them would cost more than 
 - **The vault is readable with root.** While the vault is unlocked its CEK sits in the launcher's
   process beside the encrypted copy in its private storage, so root or a debugger attached to the
   process can read the whole vault; that is the rooted-device case the threat model leaves out.
+- **A Watch Next row may open another app's activity.** A row's link is confined — no selector, no
+  URI grants, nothing inside the launcher — but not narrowed to the package that wrote the row, so
+  it can open any activity another app exports, as the writing app could itself while on screen. The
+  card names the writing app wherever the launcher can see it. Narrowing the link to that package
+  stays open until it is known that real services' rows always point into their own package.
+- **Pictures tell their servers when a row is shown.** The Continue row loads artwork from whatever
+  address the writing app put in Watch Next, so an app on the TV can learn, from its own server,
+  when the launcher first showed its row; the picture cache serves it afterwards. The app already
+  runs on the TV and can reach its server anyway.
+- **The News cache outlives the key.** Removing the key drops the job but keeps `news.db` — public
+  catalogue data, the hidden News titles and when each service was last fetched — until the
+  launcher's storage is cleared. Nothing reads it meanwhile, and a key entered again starts from it.
+- **Whoever sees the code can pair.** The pairing code is the whole of the authentication: anyone
+  who scans or photographs it while it is on screen, and reaches the TV's network before someone
+  else uses it, pairs a phone with the profile and can rewrite its configuration. The code is good
+  for one pairing and only while the page is open, a paired phone is listed by name on the same
+  page, and removing it ends its access at once; in a child's profile the parent PIN keeps the page
+  closed. A pairing adds no confirmation on the TV, since the person holding the remote opened the
+  code to pair.
+- **Clearing the launcher's storage resets the PIN.** The PIN lives in the profile's app data, so
+  whoever can clear the launcher's storage in the TV's settings removes the PIN and every pairing
+  with it; a supervised profile usually cannot reach that screen. The same reset is the way back for
+  a parent who forgot the PIN.
+- **Whoever opens the page first chooses the PIN.** A child's profile has no PIN until the code page
+  is first opened in it, and whoever does that sets it; a child who gets there first locks the
+  parent out until the storage is cleared. Opening the page once when the profile is set up closes
+  that gap.
+- **A device on the network can hold the phone channel's slots.** The listener admits four
+  connections at a time and gives each 20 seconds in all to authenticate, however slowly its bytes
+  come, so a device on the same network that keeps opening connections can keep a phone out while
+  the screen is on. It learns nothing and changes nothing; the TV's own settings stay usable, and
+  the listener runs only while the screen is started and a phone is paired.
 
 ## What this review did not cover
 
@@ -973,10 +1232,10 @@ These are known, accepted and unfixed, because fixing them would cost more than 
 - **Nothing on the Home Assistant side.** The blueprint was reviewed as the launcher's contract.
   Hardening an HA instance is out of scope.
 - **No cryptographic review.** The constructions used are standard ones (AES-GCM with a Keystore
-  key, the platform's TLS stack, for the Mac bridge X25519, HKDF-SHA256, HMAC-SHA256 and
-  ChaCha20-Poly1305 checked against known-answer vectors, and for the vault PBKDF2-HMAC-SHA256 and
-  AES-256-GCM in segments, checked against the shared vectors); they received no independent
-  cryptanalysis.
+  key, the platform's TLS stack, for the Mac bridge and the TV's phone channel X25519, HKDF-SHA256,
+  HMAC-SHA256 and ChaCha20-Poly1305 checked against known-answer vectors, and for the vault
+  PBKDF2-HMAC-SHA256 and AES-256-GCM in segments, checked against the shared vectors); they received
+  no independent cryptanalysis.
 - **The bridge's macOS app.** What the Mac side of the bridge stores, how it is signed and bound to
   its Mac, and its own residual risks are described in the Bridge repository's
   [`docs/security.md`](https://github.com/jaroslav-sazma/cue-bridge/blob/main/docs/security.md), the
@@ -986,6 +1245,12 @@ These are known, accepted and unfixed, because fixing them would cost more than 
   signed and how it keeps the vault and its own disk are described in its repository's
   [`docs/security.md`](https://github.com/jaroslav-sazma/cue-vault/blob/main/docs/security.md); here
   the Mac appears only as the writer of the file the format describes.
+- **The TV launcher on a real TV.** Its background behaviour and traffic were checked on a TV
+  emulator, over Watch Next rows and notifications from placeholder apps and against a local mock of
+  the Streaming Availability API; the rows real streaming apps write, a vendor's own Watch Next
+  provider and the live API were not examined. The phone channel was exercised between two
+  emulators, the phone's side pairing over `adb forward` and the emulator's `10.0.2.2`, not yet
+  between a phone and a TV on a real home network.
 
 ## Tests that hold this in place
 
@@ -1056,6 +1321,10 @@ The properties above are not left to a future reader's memory:
   actions is a Home Assistant action marked for it, and the builder's test of a marked action sends
   nothing until the prompt passes.
 - `BootManifestTest` — no boot permission and no boot receiver survive the manifest merge.
+- `TvManifestTest` — the TV launcher's manifest removes the WorkManager, OkHttp and EmojiCompat
+  initializers, exports only `HomeActivity` and the notification listener, keeps the listener behind
+  `BIND_NOTIFICATION_LISTENER_SERVICE` with the system's own binding of it turned off, and gives
+  nothing of its own a boot action; `verifyDebugMergedManifest` checks what the merge then adds.
 - `BluetoothDisconnectManifestTest` — the disconnect receiver listens for `ACL_DISCONNECTED` alone,
   stays exported so the Bluetooth module can reach it, and asks its sender for no permission.
 - `LauncherConfigTest` — an exported configuration is the same, byte for byte, with the AI chat
@@ -1228,5 +1497,42 @@ The properties above are not left to a future reader's memory:
   path runs from the root through every directory above it, and a read never runs past the end of
   its file: one at or past it, however far, or of no bytes returns nothing without touching the
   content, and a negative offset or size is refused.
+- `ShadeLinkTest` — the TV's notification listener is bound only while a screen is started and
+  released when the last one stops, a binding nobody wants is released at once and reads nothing, a
+  callback after the release or from another instance is ignored, and revoked access clears the
+  list.
+- `ManageChannelTest`, `ManageConnectionTest`, `TvConfigTest`, `PinGateTest`, `PairingOfferTest` —
+  the phone channel opens only under a paired phone's key or the code's secret, each in its own kind
+  of connection, and both sides derive one pair key; its salt and records are byte for byte those of
+  the bridge's L2CAP vectors, and its record and pair keys match known answers worked out apart from
+  this code for its own labels; a handshake trickled in a byte at a time is cut off at its deadline
+  while a session past its `hello` is not; a tampered or reordered record and a malformed frame end
+  the connection; the code's secret pairs once, a full profile turns a phone away without using the
+  code up, and a phone removed on the TV is refused from then on; a write over an older version, or
+  with a member of the wrong type, an accent off the palette or a scene the validator turns down, or
+  a key over 200 characters, changes nothing and says why; a key arrives sealed and is never read
+  back, and its rejection by the API moves no version; the PIN is salted, five wrong tries lock it
+  with a growing wait, and a lost Keystore key reads as unreadable, not as wrong; and the code's URI
+  and its QR code read back whole.
+- `PairingOfferTest` (phone), `TvLinkTest`, `TvSyncFlowTest`, `TvStateCodecTest`,
+  `TvSceneDraftTest`, `QrDecoderTest` — a code of another scheme, version, port or secret, a host
+  name or an address outside the private and link-local ranges, a field given twice, a broken escape
+  or an oversized code is refused, and its names lose control and direction characters; the phone
+  pairs and opens sessions against a TV built from the shared handshake over loopback, derives the
+  TV's pair key, and reads a TV that knows none of its keys as rejected, another version — its `bye`
+  or its `hello` — as a mismatch and a closed port as unreachable; its first bytes and its first
+  record are those of the bridge's L2CAP vectors; one contact puts the edits over the version they
+  were made on, with a waiting key only, a conflict or a refusal drops them and reads the TV again,
+  and edits the phone's own check turns down are never sent and stay; a TV's state of the wrong
+  shape is left out rather than thrown; a scene made in the editor passes the shared scene reader,
+  and one with a condition a TV cannot measure is no scene; a camera frame with the code reads back
+  as the offer, and one of impossible geometry as nothing.
+- `WatchNextRowsTest`, `ContinueLaunchTest` — a Watch Next row's artwork is kept only as a server or
+  provider address, rows repeating a key collapse into one, and a link that does not parse or start,
+  a `file:` one included, falls back to the app or is reported, never thrown.
+- `NewsApiTest`, `NewsRefreshTest`, `NewsTextTest`, `NewsKeyTest` — the key goes to its provider's
+  host in its own header with the documented parameters, error statuses map to what they mean for
+  the refresh, a show's pictures are kept only as web addresses, a title's link is followed only
+  when it is `https:`, and a key with whitespace inside is no key.
 
 Run them with `./gradlew test detekt`; CI runs them together with the release build and lint.

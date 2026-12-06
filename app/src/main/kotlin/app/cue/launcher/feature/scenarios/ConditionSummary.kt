@@ -90,6 +90,7 @@ enum class PhraseKey {
     HA_EVENT,
     NOTIFICATION_ENDED,
     PLACE_SAVED,
+    MANUAL,
 }
 
 sealed interface DaysPhrase {
@@ -196,6 +197,8 @@ private fun triggerPhrase(condition: Condition): ConditionPhrase = when (conditi
     is Condition.NotificationEnded -> ConditionPhrase(PhraseKey.NOTIFICATION_ENDED, condition.packageName)
 
     is Condition.PlaceSaved -> ConditionPhrase(PhraseKey.PLACE_SAVED)
+
+    Condition.Manual -> ConditionPhrase(PhraseKey.MANUAL)
 }
 
 private fun pick(negate: Boolean, plain: PhraseKey, negated: PhraseKey): PhraseKey = if (negate) negated else plain

@@ -47,6 +47,8 @@ import app.cue.launcher.feature.scenarios.builder.LocalActiveNotifications
 import app.cue.launcher.feature.scenarios.builder.activeNotificationsOf
 import app.cue.launcher.feature.settings.bridge.BridgeServices
 import app.cue.launcher.feature.settings.bridge.LocalBridgeServices
+import app.cue.launcher.feature.settings.tv.LocalTvManagement
+import app.cue.launcher.system.tvmanage.TvManagement
 import app.cue.launcher.feature.settings.ha.HaServices
 import app.cue.launcher.feature.settings.ha.HaSetup
 import app.cue.launcher.feature.settings.safe.LocalSafeVault
@@ -98,6 +100,8 @@ class MainActivity : ComponentActivity() {
 
     private val safeVault: () -> SafeVault = { graph.safeVault }
 
+    private val tvManagement: () -> TvManagement = { graph.tvManagement }
+
     private val homeRoleRequest = registerForActivityResult(StartActivityForResult()) {
 
     }
@@ -145,6 +149,7 @@ class MainActivity : ComponentActivity() {
                     LocalActiveNotifications provides remember { activeNotificationsOf(graph.notificationListener) },
                     LocalAiChatInventory provides graph.aiChatInventory,
                     LocalBridgeServices provides bridgeServices,
+                    LocalTvManagement provides tvManagement,
                     LocalMediaFeed provides rememberMediaFeed(
                         players = graph.mediaPlayers,
                         settings = settingsRepository,

@@ -60,6 +60,7 @@ anyone can join
 - [Home Assistant](#home-assistant)
 - [Mac bridge](#mac-bridge)
 - [Vault](#vault)
+- [TVs](#tvs)
 - [Example scenarios](#example-scenarios)
 - [Creating scenarios in an AI chat](#creating-scenarios-in-an-ai-chat)
 
@@ -70,6 +71,7 @@ anyone can join
 - [Permissions](#permissions)
 - [Battery and background](#battery-and-background)
 - [Privacy and security](#privacy-and-security)
+- [On a TV](#on-a-tv)
 
 **The project**
 
@@ -273,10 +275,10 @@ Long-press an empty spot on the home screen → **Launcher settings**. There are
 | **Lock the layout** | icons, folders and widgets can no longer be moved, added or removed. |
 | **Create scenarios in an AI chat** | experimental, off by default — see [Creating scenarios in an AI chat](#creating-scenarios-in-an-ai-chat). |
 
-There is no font setting on purpose: Cue: React & Act draws its text in the phone's own typeface —
-on a Pixel that is Google Sans Flex, with the bolder text rounded the way the system rounds it,
-elsewhere the system font — and follows the system font size; above 120 % the icon labels step aside
-rather than crowd the grid. Cue: React & Act speaks English and Czech. It takes whichever of the two
+There is no font setting on purpose: Cue: React & Act draws its text in Google Sans Flex — a
+Pixel's own cut, with the bolder text rounded the way the system rounds it, the bundled copy of
+the same font on any other phone — and follows the system font size; above 120 % the icon labels
+step aside rather than crowd the grid. Cue: React & Act speaks English and Czech. It takes whichever of the two
 comes first in the phone's list of languages, and English when neither is there; to use the other
 one for Cue: React & Act alone, pick it in *Settings → System → Languages → App languages*.
 
@@ -435,6 +437,9 @@ A few of them need a word more:
   changes with it, and away from them a scenario that checks it from then on sees it locked, even
   before the vault itself has locked. With no vault set up the condition never holds — and turned
   around, as *Vault locked*, it always does. Unlike *Mac locked* it is always listed in the builder.
+- **Switched on by hand** belongs to the [scenes](#scenes) of the TV launcher. The builder does not
+  offer it; a scenario from a file that carries it imports as usual, but on the phone the condition
+  never fires.
 
 **An event's tile ends** when its time runs out, when you close it (long-press → Close), when the
 event it waits for arrives, when the notification that brought it is dismissed — unless it waits
@@ -1347,6 +1352,90 @@ by step. The master password is the one thing nobody can replace.
 
 ---
 
+## TVs
+
+Cue: React & Act on the phone can look after Cue: React & Act on a TV ([On a TV](#on-a-tv)): the
+scenes of a TV profile, its dock, its accent colour, the Inputs row and the News settings. The TV
+keeps all of it and stays in charge; the phone edits a copy and carries it over, directly over your
+home network — no account, no server, no cloud. Open it under **Launcher settings → Scenarios → ⋮
+→ TVs**.
+
+### Adding a TV
+
+On the TV, open **Settings → Manage from phone**; it shows a code. On the phone, tap **Add a TV**,
+then **Scan the code** — the camera is asked for only now, runs only while that screen shows it, and
+keeps nothing it sees. If you allow it *Only this time*, Android takes the permission back a little
+after you leave Cue: React & Act and restarts the launcher to do it, so the home screen loads once
+more; *While using the app* avoids that. Without a camera, or if you would rather not allow it,
+**Enter the code manually**: the TV shows the code only as a QR code, so read it with another QR
+reader — another phone's camera, for example — and paste the text it finds, which starts with
+`cuetv:pair`. Below the field the phone says whose code it is, or that it is not one; **Pair** pairs
+the phone with that profile and reads its settings at once. When a pairing fails, the scanner comes
+back for the next code. A code works once and only while it is on the TV's screen. Each profile
+pairs on its own, so a TV with a children's profile appears twice when you pair both.
+
+The phone needs **local network access** to reach the TV, asked for on the same screen. Without it
+your edits still wait on the phone, and the screen says what is missing.
+
+### Editing a profile
+
+Tap a TV in the list to edit its profile:
+
+- **Scenes** — each with its conditions, **+ New scene**, and a tap to edit or delete one.
+- **Dock** — the TV's apps in order, from the apps the TV reported, with their names.
+- **Look** — the accent colour, from the TV's own palette, and **Inputs row**.
+- **News** — the genre, from the TV's list, and the catalogue country. **API key** shows what the
+  TV says of its key — set and working, turned down, unreadable, or none — and takes a new one. The
+  key goes to the TV only, which seals it on arrival; it never comes back to the phone, which keeps
+  it sealed only until the TV has it.
+
+A scene is made in the phone's own scenario builder, narrowed to what a TV measures: a **Time
+window** and **Switched on by hand**, or no conditions at all for a look that applies when no other
+scene holds. Below the conditions and the priority, **What the scene changes** sets each part of the
+look — the dock, the rows on Home, the News genre and the accent — or leaves it as set on the TV.
+For example: a scene *Afternoon* from 15:00 to 17:00 that puts two kids' apps in the dock and turns
+the accent pink takes over the TV in that window, and the TV's own look comes back at five.
+
+### Saving to the TV
+
+Every change is kept on the phone at once, and the TV gets it with **Save to TV**, or the next time
+you open **TVs** while the TV answers; nothing syncs in the background. A TV answers only while it
+is on, shows the Cue: React & Act home screen and is on the same network as the phone. The chip next
+to each TV says where it stands:
+
+- **Synced** — the TV has everything edited here.
+- **Waiting for the TV** — your edits are on the phone and go over at the next contact.
+- **Conflict – reloaded from the TV** — the settings changed on the TV, or from another phone, after
+  you started editing. The TV wins: your edits are dropped and what the TV holds now is loaded, so
+  you make them again if you still want them. Nothing is merged behind your back.
+- **This TV no longer knows this phone** — the phone was removed on the TV. Your edits stay; to
+  manage the profile again, pair once more from the TV.
+
+A TV that removed its last phone and has its code page closed no longer listens at all, so the phone
+then sees it only as not reachable. The same goes while the TV shows another of its profiles: that
+profile listens apart, on a port of its own, so the one you paired with is simply not reachable
+until it is back on the screen.
+
+Before it sends anything, the phone checks your edits against what the TV takes — at most 64
+scenes, a dock of at most 40 apps without one twice, an accent from the TV's palette. Edits that
+fail are not sent: they stay on the phone, and **Save to TV** says what to fix.
+
+### Switching a scene by hand
+
+A scene with **Switched on by hand** that is already on the TV offers **Switch on at** *the TV*:
+for an hour, for three hours, until midnight or until switched off. This goes to the TV at once and
+never waits in the queue — when the TV cannot be reached, nothing is switched and the phone says so.
+While it is on, **Switch off** ends it.
+
+### Unpairing
+
+**Unpair** at the bottom of a profile removes the phone from the TV and the TV from the phone;
+edits that did not reach the TV are lost. When the TV cannot be reached, the phone offers **Remove
+from this phone** instead, and the TV keeps listing the phone until you remove it there too, under
+**Settings → Manage from phone**.
+
+---
+
 ## Example scenarios
 
 From one condition to small chains. [`fixtures/scenarios/`](fixtures/scenarios/) holds about thirty
@@ -1463,8 +1552,10 @@ for the chat, hands it to an app on your phone, and checks what comes back like 
    the builder's summary, and nothing is saved until you save it there. A scenario with a
    placeholder or an unbound widget is saved switched off.
 
-One answer holds exactly one scenario; for several tiles, finish one and ask for the next. The
-switch, your choice of what to share and the card stay on the phone and are never part of a backup.
+One answer holds exactly one scenario; for several tiles, finish one and ask for the next. A TV
+scene in the answer is left out, as an import leaves it, and the check says so; an answer that is
+only a scene does not pass. The switch, your choice of what to share and the card stay on the phone
+and are never part of a backup.
 
 ---
 
@@ -1514,7 +1605,9 @@ app.
 Every file is plain JSON in one format, `schemaVersion 1` — the same for a backup, a shared scenario
 and the examples in [`fixtures/scenarios/`](fixtures/scenarios/), so a file can also be written or
 edited by hand. The format, with every condition, content and action, and the checks an import runs,
-is described in [docs/scenario-format.md](docs/scenario-format.md).
+is described in [docs/scenario-format.md](docs/scenario-format.md). The same format describes the
+[scenes](#scenes) of the TV launcher; a phone leaves the scenes in a file out of its import and says
+how many it left.
 
 ---
 
@@ -1525,8 +1618,9 @@ that needs it — and never before the launcher has said what it reads and what 
 button that asks, or in a short dialog with **Allow** (or a button to the settings screen it needs)
 and **Not now**. *Not now* leaves that feature off and does not ask again until you reach for it
 again. Nothing leaves the phone except the calls to your own Home Assistant, what the Mac bridge
-sends to your own paired Mac ([PRIVACY.md](PRIVACY.md) lists what both carry) and what you hand to
-another app yourself — a shared scenario, an exported file, the description for an AI chat.
+sends to your own paired Mac, what the TV screen sends to your own paired TVs
+([PRIVACY.md](PRIVACY.md) lists what each carries) and what you hand to another app yourself — a
+shared scenario, an exported file, the description for an AI chat.
 
 Some access has no dialog at all — notification access, Do Not Disturb access, location services —
 only a screen in the system settings. Wherever Cue: React & Act finds such access missing, it offers
@@ -1548,8 +1642,9 @@ launcher picks it up the next time you return to the home screen.
 | **Notification access** | you add a *Notification from an app*, *Notification ended* or *Something is playing* condition or a tile that ends when a notification arrives, put the media widget in a tile, tap a media widget without access, switch on notification count badges, or pair a Mac (the Mac bridge screen offers it) | those conditions never fire, a tile waiting for a notification stays until its limit or until you close it, icons carry no badges, and the media widget says it has no access, with its buttons greyed out. A sample notification for pulling a value can still be typed by hand. The Mac shows none of the phone's notifications. Home Assistant events are not affected |
 | **Do Not Disturb access** | you pick *Turn Do Not Disturb on* or *off* in the builder, or tap a tile whose sound action was refused for it | that action explains what is missing and offers the settings screen; the other actions on the same tile still run |
 | **Default home app** (a role, not a permission) | never — you choose it at the first start or in the system settings | Android lets only the current home app read app shortcuts, so those sections of the action sheet stay empty with a note, and long-pressing an icon offers no shortcuts. Everything else works |
-| **Local network** | your Home Assistant address is a local one and you did not pick the instance in *Find my Home Assistant*, or you pair a Mac | since Android 17 a local address cannot be reached without it: everything goes to the away address, and the launcher says why. Picking the instance in the system picker needs no permission. A Nabu Casa or other public address is unaffected. The Mac bridge cannot pair; a paired phone reaches the Mac over Bluetooth only, and the bridge screen says why when that does not work either |
-| **Internet** | never — granted at install, no dialog | used only to talk to Home Assistant and to your paired Mac. Without an address and a sign-in, Home Assistant actions and states do not work; events still do, since they do not use it |
+| **Local network** | your Home Assistant address is a local one and you did not pick the instance in *Find my Home Assistant*, you pair a Mac, or you open [TVs](#tvs) | since Android 17 a local address cannot be reached without it: everything goes to the away address, and the launcher says why. Picking the instance in the system picker needs no permission. A Nabu Casa or other public address is unaffected. The Mac bridge cannot pair; a paired phone reaches the Mac over Bluetooth only, and the bridge screen says why when that does not work either. A TV can be neither paired nor reached; edits to a paired one wait on the phone |
+| **Camera** | you tap *Scan the code* while adding a [TV](#tvs) | the TV's code is typed in instead, which pairs the same way |
+| **Internet** | never — granted at install, no dialog | used only to talk to Home Assistant, to your paired Mac and to your paired TVs. Without an address and a sign-in, Home Assistant actions and states do not work; events still do, since they do not use it |
 
 No permission is needed for the launcher itself, the static area, the app search, app widgets, the
 next alarm on the clock, or for the time, alarm, charging, headphones and ringer conditions, nor for
@@ -1605,6 +1700,10 @@ the home screen or an app reaches into the vault. While it is unlocked, Android 
 when the file manager or a file picker shows the vault or opens a file from it, and only then.
 Locked, or never set up, the vault is switched off, and Android does not even list it.
 
+[TVs](#tvs) add nothing in the background either: the phone talks to a TV only while you have the
+TVs screen open, and closes the connection as soon as you leave it; edits wait on the phone until
+you open it again.
+
 Android's battery screen can still list **background** time for Cue: React & Act in two cases,
 neither of which costs anything by itself: the time the screen is off counts as background use of
 whatever was on screen when it went dark, so locking the phone on the home screen adds to it for any
@@ -1618,7 +1717,8 @@ with the phone, which keeps one connected for its notification dots.
 ## Privacy and security
 
 - [PRIVACY.md](PRIVACY.md) is the privacy policy: what the app reads, what it stores on the phone,
-  and the only places it sends anything to — your own Home Assistant and your own paired Mac.
+  and the only places it sends anything to — your own Home Assistant, your own paired Mac and your
+  own paired TVs.
 - [SECURITY.md](SECURITY.md) explains how to report a vulnerability privately and the threat model
   the launcher is built against. Please do not report a vulnerability in a public issue.
 - [docs/security-audit.md](docs/security-audit.md) records what a security review covered and the
@@ -1629,12 +1729,275 @@ with the phone, which keeps one connected for its notification dots.
 
 ---
 
+## On a TV
+
+Cue: React & Act also comes as a launcher for Google TV and Android TV, for TVs with Android TV 14
+or newer, in English and Czech. It is a separate app from the same repository, with the same look:
+its banner on the TV carries the Cue: mark, and the label under it reads **Cue:**. Besides that look
+it shares only the scenario format with the phone, in which a TV reads [scenes](#scenes); no phone
+scenario runs on it, and it has no Home Assistant, no Mac bridge and no vault. It is built for the
+remote: Home and OK take you back to what you were watching, and nothing on the screen moves unless
+you move it.
+
+It installs from Google Play or from the signed APK under the releases;
+[Install on a TV](#install-on-a-tv) walks through that, and through making it the TV's own home
+screen.
+
+### The home screen
+
+From the top, the home screen has the header, the detail of whatever has focus,
+**Continue watching**, the dock, **News** and, once you turn it on, **Inputs**.
+
+- **The header** holds your profile, **Search**, the sections **Home**, **Discover** and **Apps**,
+  the gear of the launcher's **Settings**, the notification bell, and the clock; a Home Assistant
+  button arrives with the Home Assistant integration. ↑ from the rows lands on the section you are
+  in, ← and → walk along the bar, and nothing on the page changes until you press OK. ↓ or Back
+  takes you back to the card you came from, which stays outlined while you are up there.
+  **Search** opens Google TV's own search.
+- **Continue watching** is what the TV itself knows you have in progress: the list behind Google
+  TV's own row of that name, newest first. Apps such as Netflix, Disney+, SkyShowtime or Jellyfin
+  can fill the row in; which ones do depends on the app and the TV. Each card carries the service's
+  name and a bar for how far you got, and the detail above says the rest — *Season 2 · Episode 5 ·
+  19 min left*. OK, or Play/Pause, opens the title in its app where the app's link points, usually
+  right where you stopped. An app that does not report what you watch there does not show up in the
+  row. The first time, the row is a single card, *Allow access to what you're watching*: OK on it
+  brings Android's question, and saying no leaves just this row without titles.
+- **The dock** below is your apps in your order, icons only, and the last item, **All apps**, opens
+  the Apps section. The launcher never reorders it. Hold OK on an icon for **Move** (← and → shift
+  it, OK saves, Back puts it back), **Remove from the dock** and **Add an app…**.
+- **News** shows the titles added in the last month to the catalogues of one country — the TV's own
+  unless you pick another under **Settings → Catalogue country**, so the Czech ones on a Czech TV —
+  from the streaming services the launcher knows — Netflix, Disney+, HBO Max, Prime Video, Apple TV
+  and SkyShowtime — as far as their apps are on the TV and the service is offered in that country,
+  in one genre: *News · Comedy* until you pick another. A service the launcher does not know stays
+  out of the row. It needs a key of your own, see [News and Discover](#news-and-discover). On a
+  poster the row stays where it is and the title's detail opens above it; after a short pause its
+  description and its picture fade in behind it. OK opens the title in its service's app — Netflix
+  starts playing it, the only link its TV app follows — or the app itself where no link can reach
+  the title, as on SkyShowtime, whose TV app takes none. ↑ brings the dock back.
+- **Inputs** is a row of the TV's inputs — its HDMI ports and its other sockets, and the TV's own
+  tuner — which stays off until you turn on **Settings → Inputs row**. Each tile carries the input's
+  name, the one you gave it in the TV's settings where you did, and the detail above says what kind
+  of input it is and whether anything is plugged in: *HDMI · Connected*. OK switches the TV to it,
+  the way the TV's own list of inputs does. Inputs you hid in the TV's settings stay out, and so do
+  the apps that bring channels of their own as inputs, which are among your apps anyway. A TV that
+  reports no inputs has no row, and the setting says so: *On · the TV reports no inputs*.
+
+**Home** always brings you to the first card of Continue watching, so Home and OK pick up the last
+thing you watched. **Home twice in quick succession** starts the last title, app or search you
+opened from the launcher again, the way switching back to the last app works on a computer. **Back**
+steps back towards the start: it closes a panel, then goes to the first card of a row, then to the
+start of the section, then to Home, and never leaves the launcher.
+
+### Discover and Apps
+
+**Discover** is the News row widened into rows of their own: *Newly added · all*, then one row each
+for comedy, drama, crime, animation and documentary, as far as there are new titles in them. A title
+works as in News; hold OK on it to **Hide this title**.
+
+**Apps** lists every TV app in alphabetical order, six to a row. ↑ and ↓ keep to the column, an *in
+dock* badge marks what is in the dock, and holding OK offers **Add to the dock** or
+**Remove from the dock**. **Search apps and games** under the grid opens the search of Google Play.
+
+### Filters and hiding
+
+Continue watching and News each start with a slim filter card, left of the first card, which shows
+only while you are in that row: the row moves aside to make room for it as you enter and closes up
+again as you leave. ← from the first card gets there, and OK opens the filter. ↑ and ↓ change the
+row as you move, → or OK go back to the filtered row, and Back undoes the change. Continue watching
+filters by service, listing only those that are in the row, and by how much time you have: **Up to
+30 minutes**, **Series** or **Movies**. News filters by genre. Say it is late and you have half an
+hour: **Up to 30 minutes** leaves only the titles with 30 minutes or less to go.
+
+A card with a filter on is tinted with the accent and shows how many titles are left. Back on it
+clears the filter, and Home always clears the one on Continue watching; the genre of News stays,
+since it is your profile's choice. Holding OK on a card offers **Only Netflix (filter)**, or
+whichever service it is, as a shortcut.
+
+Holding OK on a card of Continue watching also offers **Hide from Continue watching**. That hides it
+in the launcher only, since the app keeps listing it, and the title comes back once you watch it
+again. A title hidden from News or Discover stays hidden.
+
+### The notification bell
+
+The bell at the right of the header lists the TV's notifications, with a badge counting the new
+ones. Only notifications you could also dismiss are listed: what reports a state that cannot be
+put away — playback, a download, the system's own permanent notices, of which a TV sheds a few —
+stays out, so **Clear all** really empties the panel. OK opens a notification, holding OK offers
+**Open** and **Dismiss notification**. The launcher reads notifications only while its home screen
+is on the screen, and keeps none of them.
+
+The bell needs notification access. Where the TV has a screen for it, the bell's **Allow access**
+opens it. Many Google TVs have none, though; the bell then says so and shows the command that
+grants access once, from a computer with `adb` connected to the TV, as
+[Install on a TV](#install-on-a-tv) connects one:
+
+```
+adb shell cmd notification allow_listener app.cue.launcher/app.cue.launcher.tv.notifications.TvNotificationListener
+```
+
+### Settings
+
+The gear in the header opens the launcher's settings: **System settings** (the TV's own, for
+network, display, apps and more), **News and Discover** for the key, **Default genre** for the News
+row and **Catalogue country** for whose catalogues it shows, both once a key is in, **Inputs row**,
+off to begin with, **Scenes**, **Manage from phone**, **Accent colour** with eight colours, warm
+white to begin with, **Open-source licenses** to read the license texts the launcher carries, and
+**Close**.
+
+### Scenes
+
+A scene switches the launcher's look: which apps the dock shows, whether Continue watching, News and
+Inputs are on Home, the default genre of News and the accent colour. It switches on at its time —
+*Friday and Saturday 20:00–23:30* — or by hand, and with several on at once the one with the highest
+priority wins; with none on, the launcher wears the look you set. A movie evening, say, can bring a
+dock of the film services, a thriller row and a darker blue on Friday nights, while a scene switched
+on by hand for the children leaves YouTube alone in the dock and hides Continue watching. Scenes are
+made on the phone and carried to the TV by it — see [Manage from phone](#manage-from-phone) and, on
+the phone, [TVs](#tvs). The format of a scene is in
+[docs/scenario-format.md](docs/scenario-format.md#tv-scenes).
+
+**Settings → Scenes** lists the profile's scenes, each with when it switches on. The one in force is
+marked *In force*; another one that is on, but outranked, is marked *Active*. OK on a scene that can
+be switched on by hand asks for how long — **For 1 hour**, **For 3 hours**, **Until midnight** or
+**Until I switch it off** — and OK on it again switches it off. A scene switched on by hand stays on
+when the TV restarts, until its time is up. When the scene also has a time — *Friday 20:00–23:30 and
+switched on by hand* — it can be switched on only within that time and goes off when the time is
+over, whatever was chosen: switched on one Friday until you switch it off, it goes off at 23:30 and
+stays off the next Friday until you switch it on again. OK on a scene that switches on by its
+conditions alone, or on one that applies when no other does, just says so. Holding OK offers
+**Delete the scene**. Without any scene the page says *No scenes yet · you'll create them on your
+phone*.
+
+While a scene sets the dock, holding OK on an icon says whose dock it is and offers
+**Edit the base dock**: your own dock then takes its place, with its usual options, until you leave
+the dock — for a row, the header or a panel — and your changes show once the scene ends. When the
+scene's dock is empty, holding OK on **All apps** offers the same. A move you are making in your own
+dock is cancelled when a scene's dock takes its place. Adding and removing apps in the Apps section
+changes your own dock as well. While a scene sets the accent or the genre, the settings say so under
+**Accent colour** and **Default genre**, and what you choose there applies once the scene ends. The
+News row shows the scene's genre in the meantime: a genre you picked on the row before comes back
+when the scene ends, and one you pick on the row while the scene is on lasts only as long as the
+scene. A scene that hides Continue watching lets the dock and News move up into its place. A scene
+can hide Inputs too, but it cannot bring the row while it is off in the settings.
+
+### Manage from phone
+
+A phone can look after a TV profile: its scenes, the dock, the accent colour, the Inputs row and the
+News settings, the key included. The TV keeps all of it and stays in charge; the phone only edits it
+and carries it over, directly over your home network, with nothing in between — no account, no
+server, no cloud. [TVs](#tvs) describes the phone's side.
+
+**Settings → Manage from phone** shows a code for this profile. Scanning it with Cue: React & Act on
+the phone pairs the two; the code works once, and while the page stays open it shows a new one for
+the next phone. It is gone as soon as you leave the page. Below the code the page lists the phones
+paired with the profile, each under the name it gave and with the day it paired, and OK on one
+offers **Remove**, which ends its access at once. A profile takes up to eight phones. Each profile
+pairs on its own: a phone paired with *Main profile* cannot touch the children's.
+
+The phone reaches the TV only while the TV is on its home screen and on the same network, and only
+while a phone is paired with that profile or the code is on screen; the moment you open an app, the
+TV stops listening. A change made on the TV and one made on the phone never overwrite each other
+unseen: when the TV's settings changed since the phone last read them, the phone is told to read
+them again before it saves.
+
+In a child's profile — one where accounts cannot be added — the page first asks for a parent PIN of
+4 to 8 digits, chosen the first time and typed twice. Whoever opens the page first in that profile
+chooses it, so open it yourself when you set the profile up, before a child can. After five wrong
+tries it locks for half a minute, and for longer with every further wrong try. **Parent PIN for the
+code** on the page turns that off, for a household where a PIN gets in the way. A forgotten PIN is
+reset by clearing the launcher's storage in the TV's settings, which also removes that profile's
+paired phones and the rest of its settings.
+
+### News and Discover
+
+News and Discover come from the Streaming Availability API, which needs a key of your own: from
+Movie of the Night's developer platform or from RapidAPI. Enter it under **Settings →
+News and Discover**: type or paste it and choose **Save key**. It stays in the profile it was
+entered in, encrypted, and **Remove key** turns News and Discover off again. Without a key there is
+no News row, and Discover says it needs one.
+
+With a key, the launcher asks the API once a day what is new on the services whose apps are on the
+TV, and right after you save the key or choose another country; everything else on the screen comes
+from what it stored, so the home screen never waits for the network. Those requests, and the
+pictures for the cards, are the only things the TV launcher fetches from the internet. The API has
+no Czech, so titles and descriptions come in English, while the genres are named in the launcher's
+language. A key the API turns down shows as *Off · key rejected* in the settings; enter it again.
+
+The catalogues are those of the TV's own country, as its system language names it — Czechia on a TV
+set to Czech (Czechia) — as long as the API covers that country with at least one of the services
+the launcher knows. When it does not, or the TV's language names no country, News stays empty and
+Discover and **Settings → Catalogue country** ask you to choose one. The list there is every country
+the API covers with those services, asked for when you save a key and again every two weeks, and the
+TV's own country, where it is covered, heads it as *By the TV*. Choosing another country replaces
+what News held with that country's new titles, fetched right away.
+
+### Profiles
+
+Every Google TV profile is a user of its own on the TV, and the launcher runs separately in each:
+its own dock, filters, genre, accent, scenes, key and paired phones, and Continue watching shows
+that profile's progress only. The profile button opens *Who's watching?*: **Switch profile…** opens
+Google TV's own chooser where the TV has it, and **Manage profiles…** the TV's settings for them;
+the launcher never switches profiles by itself. In a child's profile — one where accounts cannot be
+added, as in a restricted profile — the News row starts on *Family*, and the Apps section shows only
+the apps that profile is allowed. Whether Google TV's own kids profile lets another launcher run is
+not known yet.
+
+### Install on a TV
+
+On the TV, install **Cue: React & Act** from Google Play — it is the TV side of the same listing,
+so the [closed test](#download-and-install) covers it too. Or sideload the signed TV APK attached
+to every [release](https://github.com/jaroslav-sazma/cue-launcher/releases): turn on the
+developer options on the TV and in them **USB debugging**, connect from a computer on the same
+network with `adb connect <ip>:5555` — the IP address is in the TV's network settings; allow the
+connection when the TV asks — and run `adb install` with the APK. Either way **Cue:** then
+appears among the TV's apps, and opening it from there is enough to look around: the TV's own
+home screen stays as it was until you take the step below.
+
+### Making it the TV's home
+
+Google TV keeps its own home screen, and the Home button goes there. To have the TV boot into
+Cue: React & Act and the Home button open it, hand it the home role and switch Google's home
+screen off — three commands from a computer with `adb` connected as above, undone at any time by
+the two `pm enable` lines below:
+
+```
+adb shell cmd package set-home-activity app.cue.launcher/app.cue.launcher.tv.HomeActivity
+adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
+adb shell pm disable-user --user 0 com.google.android.tungsten.setupwraith
+```
+
+The first names Cue: React & Act the TV's home app, the second switches off the Google TV home
+screen for the main profile, and the third switches off the setup wizard, whose protected
+recovery screen would otherwise catch the Home button. Worth knowing before: links from Google's
+search results and the Assistant to Google TV's own title pages stop opening while its home
+screen is off, a big system update may switch both packages back on (the same commands then apply
+again), and a kids profile keeps Google's home screen — the commands act on the main profile
+only. Everything comes back with the two lines below; the home role may stay with the launcher,
+but once Google's home screen is on again the system prefers it for the Home button and the boot
+either way:
+
+```
+adb shell pm enable com.google.android.apps.tv.launcherx
+adb shell pm enable com.google.android.tungsten.setupwraith
+```
+
+**Tip:** to keep Google's home screen untouched, you can instead reach for a tool such as
+[Button Mapper](https://play.google.com/store/apps/details?id=flar2.homebutton) or anything
+similar that can remap the Home button, and point its single press at the app **Cue:** — leave
+the double press alone, the launcher counts two Home presses itself. This path is not something
+this project has tried; the TV then still boots into Google's home screen, and one press of Home
+leads away from it.
+
+---
+
 ## Download and install
 
 **Requirements.** A phone with **Android 17 or newer**. Older versions cannot install
 Cue: React & Act — there is no build for them and none is planned. It is made for phones: the home
 screen is locked to portrait and the app requires telephony hardware, so tablets, TVs and
-Chromebooks are excluded.
+Chromebooks are excluded. For a TV, Cue: React & Act comes as a separate launcher under the same
+listing; see [On a TV](#on-a-tv).
 
 **Google Play.** Cue: React & Act is in a closed test that anyone can join: first the
 [testers group](https://groups.google.com/g/cue-launcher-testers), then the
@@ -1644,9 +2007,10 @@ stayed in its test for 14 days, so joining helps it get there. The Play copy is 
 key as the APKs here, so either updates the other.
 
 **GitHub Releases.** Every [release](https://github.com/jaroslav-sazma/cue-launcher/releases) has
-the signed APK attached, together with its SHA-256 checksum. Download the APK on the phone, open it
-and allow the installation when Android asks. Then make Cue: React & Act the default home app when
-it offers to, or later in *Settings → Apps → Default apps → Home app*.
+the signed APKs attached — the phone's and the TV's — each with its SHA-256 checksum. Download
+the phone APK on the phone, open it and allow the installation when Android asks. Then make
+Cue: React & Act the default home app when it offers to, or later in
+*Settings → Apps → Default apps → Home app*.
 
 **Updates.** A newer APK installs over the old one and keeps all its data. Cue: React & Act does not
 check for updates itself — it connects to nothing but your own Home Assistant and Mac — so install
@@ -1702,9 +2066,10 @@ down so it does not have to be worked out again.
 - The vault: an encrypted file of your own on Google Drive, opened read-only on the phone with the
   fingerprint or the screen lock and shown in the file manager, locked again by itself, with the Mac
   app in its own repository, [cue-vault](https://github.com/jaroslav-sazma/cue-vault).
+- The TV launcher, described under [On a TV](#on-a-tv), with its [scenes](#scenes) and their
+  editor on the phone under [TVs](#tvs).
 
 ### v2
-
 - **Overlay tiles and collapse-to-chip.** The fourth size renders over the whole home screen
   (blurred backdrop, one-gesture dismiss, optional timeout) and collapses into a maximum-priority
   1×1 chip that reopens it. The size already exists in the format and is rejected on import with a
@@ -1762,8 +2127,9 @@ License, or (at your option) any later version (SPDX: `GPL-3.0-or-later`). The f
 marked as different from the original, for example with its own name and application ID, and **the
 GPL grants no trademark rights to the names "Cue:" and "Cue: React & Act" or to the Cue: icon and
 logo**. `NOTICE` also lists the third-party material the app bundles, such as the Material Design
-Icons font by Pictogrammers; their license texts are in [`LICENSES/`](LICENSES/), and the app shows
-all of them too (*Launcher settings → Scenarios → ⋮ → About → Open-source licenses*).
+Icons font by Pictogrammers; their license texts are in [`LICENSES/`](LICENSES/), and both launchers
+show all of them too (on the phone *Launcher settings → Scenarios → ⋮ → About → Open-source
+licenses*, on the TV *Settings → Open-source licenses*).
 
 Some parts are not under the GPL: the Mac bridge's protocol,
 [`docs/bridge-protocol.md`](docs/bridge-protocol.md), and its test vectors in

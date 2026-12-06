@@ -47,7 +47,7 @@ class MdiIndexAssetTest {
         val PRIVATE_USE_A = 0xF0000..0xFFFFD
 
         val INDEX: File = generateSequence(File("").absoluteFile) { it.parentFile }
-            .map { File(it, "app/src/main/assets/$MDI_INDEX_ASSET") }
+            .map { File(it, "designsystem/src/main/assets/$MDI_INDEX_ASSET") }
             .first { it.isFile }
 
         val glyphs: MdiGlyphs = INDEX.useLines { parseMdiGlyphs(it) }

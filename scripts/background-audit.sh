@@ -7,7 +7,11 @@
 # launcher stored says so — and the process is then in the bound-service state, otherwise in the
 # home state. Reading the stored need takes a debug build.
 #
-#   scripts/background-audit.sh [seconds] [--with-listener] [--vault-unlocked]
+#   scripts/background-audit.sh [seconds] [--with-listener] [--vault-unlocked] [--serial=SERIAL]
+#   scripts/background-audit.sh --tv [seconds] [--with-listener] [--serial=SERIAL]
+#
+# --serial picks the device when more than one is connected, a phone and a TV emulator side by side;
+# ANDROID_SERIAL does the same, and with neither set the run stops rather than guess.
 #
 # --with-listener grants notification access for the run and takes it away again afterwards. The
 # listener binds only while badges are on or a scenario watches notifications, so that is what makes
@@ -17,16 +21,23 @@
 # --vault-unlocked says the vault was unlocked on the emulator before the run, with an automatic lock
 # longer than the run. Its documents provider and the provider's reading thread exist only from an
 # unlock to the lock: without the flag both must be absent, with it both present.
+#
+# --tv audits the TV launcher's debug build on a TV emulator instead: it is opened, then left with
+# Home (Settings when it holds the Home role itself). Its listener is bound only while its screen is
+# started, so it must be gone, and so must every observer and receiver. The one thing allowed to stay
+# is the daily News job, and only while a key is stored that was not turned down: then exactly one
+# job of the package is registered and WorkManager's boot receiver is enabled, otherwise neither.
+# Manage from phone listens only while the screen is started as well: no TCP socket of the package
+# may be listening, and none of its threads may be left. With a phone paired the run exercises it.
+#
+# On the phone the TV screen connects to paired TVs only while it is shown: after the run no socket of
+# the package may reach the port of a TV it knows, and the code scanner's thread must be gone.
 set -euo pipefail
 
-# The debug build, which run-as needs, carries the .debug suffix; its class names do not.
-PACKAGE=app.cue.launcher.debug
-LISTENER=$PACKAGE/app.cue.launcher.system.notifications.CueNotificationListener
-VAULT_PROVIDER=app.cue.launcher.system.safe.SafeDocumentsProvider
-VAULT_READS_THREAD=CueSafeReads
 SECONDS_AWAY=60
 WITH_LISTENER=false
 VAULT_UNLOCKED=false
+TV=false
 # 100 Hz clock ticks; a launcher at rest costs well under a tick per second.
 TICKS_PER_MINUTE=30
 
@@ -34,14 +45,40 @@ for arg in "$@"; do
     case $arg in
         --with-listener) WITH_LISTENER=true ;;
         --vault-unlocked) VAULT_UNLOCKED=true ;;
+        --tv) TV=true ;;
+        --serial=*) export ANDROID_SERIAL=${arg#--serial=} ;;
+        --*)
+            echo "Unknown option $arg (the serial is given as --serial=SERIAL)" >&2
+            echo "Usage: $0 [--tv] [seconds] [--with-listener] [--vault-unlocked] [--serial=SERIAL]" >&2
+            exit 2
+            ;;
         *) SECONDS_AWAY=$arg ;;
     esac
 done
+
+# The debug builds, which run-as needs, carry a suffix; their class names do not.
+if $TV; then
+    PACKAGE=app.cue.launcher.tv.debug
+    LISTENER_CLASS=TvNotificationListener
+    LISTENER=$PACKAGE/app.cue.launcher.tv.notifications.$LISTENER_CLASS
+    HOME_ACTIVITY=$PACKAGE/app.cue.launcher.tv.HomeActivity
+    BOOT_RECEIVER=androidx.work.impl.background.systemalarm.RescheduleReceiver
+else
+    PACKAGE=app.cue.launcher.debug
+    LISTENER_CLASS=CueNotificationListener
+    LISTENER=$PACKAGE/app.cue.launcher.system.notifications.$LISTENER_CLASS
+fi
+VAULT_PROVIDER=app.cue.launcher.system.safe.SafeDocumentsProvider
+VAULT_READS_THREAD=CueSafeReads
 
 fail=0
 report() { printf '%-28s %s\n' "$1" "$2"; }
 problem() { report "$1" "FAIL  $2"; fail=1; }
 
+if [ -z "${ANDROID_SERIAL:-}" ] && [ "$(adb devices | grep -c $'\tdevice$')" -gt 1 ]; then
+    echo "More than one device is connected; choose one with --serial=SERIAL or ANDROID_SERIAL"
+    exit 2
+fi
 adb get-state >/dev/null
 adb shell pm path "$PACKAGE" >/dev/null || { echo "$PACKAGE is not installed"; exit 2; }
 
@@ -57,10 +94,26 @@ restore() {
 }
 trap restore EXIT
 
-adb shell input keyevent KEYCODE_HOME
-sleep 4
-adb shell am start -a android.settings.SETTINGS >/dev/null
-sleep 6
+if $TV; then
+    # The TV launcher on screen first, so its listener binds when access was granted.
+    adb shell am start -a android.intent.action.MAIN -n "$HOME_ACTIVITY" >/dev/null 2>&1
+    sleep 6
+    if $WITH_LISTENER; then
+        live=$(adb shell dumpsys notification | awk '/Live notification listeners/,/^ *$/' | grep -c "$LISTENER_CLASS" || true)
+        if [ "$live" -gt 0 ]; then report "listener on screen" "ok    bound"; else problem "listener on screen" "not bound"; fi
+    fi
+    if adb shell cmd role get-role-holders android.app.role.HOME | tr -d '\r' | grep -qx "$PACKAGE"; then
+        adb shell am start -a android.settings.SETTINGS >/dev/null
+    else
+        adb shell input keyevent KEYCODE_HOME
+    fi
+    sleep 6
+else
+    adb shell input keyevent KEYCODE_HOME
+    sleep 4
+    adb shell am start -a android.settings.SETTINGS >/dev/null
+    sleep 6
+fi
 
 pid=$(adb shell pidof "$PACKAGE" | tr -d '\r' || true)
 [ -n "$pid" ] || { echo "$PACKAGE is not running"; exit 2; }
@@ -85,9 +138,13 @@ spent=$(( $(ticks "$pid") - start ))
 
 services=$(adb shell dumpsys activity services "$PACKAGE")
 process=$(adb shell dumpsys activity p "$PACKAGE")
-listener_bound=$(echo "$services" | grep 'ConnectionRecord{' | grep -c 'CueNotificationListener' || true)
-needed=$(adb shell run-as "$PACKAGE" cat shared_prefs/notification_listener.xml 2>/dev/null \
-    | grep -c 'name="needed" value="true"' || true)
+listener_bound=$(echo "$services" | grep 'ConnectionRecord{' | grep -c "$LISTENER_CLASS" || true)
+# The TV's listener has no background need to store: it is wanted only while its screen is started.
+needed=0
+if ! $TV; then
+    needed=$(adb shell run-as "$PACKAGE" cat shared_prefs/notification_listener.xml 2>/dev/null \
+        | grep -c 'name="needed" value="true"' || true)
+fi
 state=$(echo "$process" | awk '/state: cur=/ { sub("cur=", "", $2); print $2; exit }')
 if [ "$listener_bound" -gt 0 ] && [ "$needed" = 0 ]; then
     problem "notification listener" "bound although nothing needs it"
@@ -153,20 +210,80 @@ else
     problem "registered receivers" "$(echo "$receivers" | awk '{ printf "[%s] ", $0 }')"
 fi
 
-bindings=$(echo "$services" | grep 'ConnectionRecord{' | grep -vc 'CueNotificationListener' || true)
+bindings=$(echo "$services" | grep 'ConnectionRecord{' | grep -vc "$LISTENER_CLASS" || true)
 if [ "$bindings" = 0 ]; then report "other service bindings" "ok    none"; else problem "other service bindings" "$bindings"; fi
 
 # Bindings the launcher holds to other apps' services are listed with its process, not its services.
 outgoing=$(echo "$process" | awk '/^    Connections:/ { on = 1; next } on && /^    [A-Za-z]/ { on = 0 } on && /ConnectionRecord/' | wc -l | tr -d ' ')
 if [ "$outgoing" = 0 ]; then report "bindings to other apps" "ok    none"; else problem "bindings to other apps" "$outgoing"; fi
 
-# The provider is declared disabled, so it shows among the user's enabledComponents only while the
-# launcher switched it on; the class name also appears in the provider tables, hence the section.
-vault_enabled=$(adb shell dumpsys package "$PACKAGE" | awk -v provider="$VAULT_PROVIDER" '
-    /enabledComponents:/ { on = 1; indent = match($0, /[^ ]/); next }
-    on && match($0, /[^ ]/) <= indent { on = 0 }
-    on && $1 == provider { n++ }
-    END { print n + 0 }')
+# A component the manifest declares disabled shows among the user's enabledComponents only while the
+# app switched it on; class names also appear in the component tables, hence the section.
+enabled() {
+    adb shell dumpsys package "$PACKAGE" | awk -v component="$1" '
+        /enabledComponents:/ { on = 1; indent = match($0, /[^ ]/); next }
+        on && match($0, /[^ ]/) <= indent { on = 0 }
+        on && $1 == component { n++ }
+        END { print n + 0 }'
+}
+
+if $TV; then
+    # A usable key is one stored and not turned down; whether the Keystore still opens it is the
+    # screen's to find out, which then drops the job, and so does the job's next run.
+    stored=$(adb shell run-as "$PACKAGE" cat files/datastore/tv_settings.json 2>/dev/null || true)
+    if echo "$stored" | grep -q '"newsKey":{' && ! echo "$stored" | grep -q '"newsKeyRejected":true'; then
+        key="a usable key"; expected_jobs=1
+    else
+        key="no usable key"; expected_jobs=0
+    fi
+    jobs=$(adb shell dumpsys jobscheduler | grep '^  JOB ' | grep -cF "$PACKAGE/" || true)
+    if [ "$jobs" = "$expected_jobs" ]; then
+        report "scheduled jobs" "ok    $jobs ($key)"
+    else
+        problem "scheduled jobs" "$jobs (expected $expected_jobs with $key)"
+    fi
+    # WorkManager enables its boot receiver while unfinished work exists and disables it after.
+    boot=$(enabled "$BOOT_RECEIVER")
+    if [ "$boot" = "$expected_jobs" ]; then
+        report "boot receiver" "ok    $([ "$boot" = 1 ] && echo "enabled for the job" || echo disabled)"
+    else
+        problem "boot receiver" "enabled $boot (expected $expected_jobs with $key)"
+    fi
+    alarms=$(adb shell dumpsys alarm | grep 'Alarm{' | grep -cF " $PACKAGE}" || true)
+    if [ "$alarms" = 0 ]; then report "alarms" "ok    none"; else problem "alarms" "$alarms"; fi
+    # A listening socket is state 0A in /proc/net/tcp and tcp6, its owner the uid in column 8.
+    uid=$(adb shell pm list packages -U "$PACKAGE" | tr -d '\r' | sed -n "s/^package:$PACKAGE uid://p")
+    paired=$(adb shell run-as "$PACKAGE" cat files/datastore/tv_manage.json 2>/dev/null | grep -c '"phones":\[{' || true)
+    listening=$(adb shell cat /proc/net/tcp /proc/net/tcp6 | awk -v uid="$uid" '$4 == "0A" && $8 == uid' | wc -l | tr -d ' ')
+    manage_threads=$(adb shell "cat /proc/$pid/task/*/comm" | tr -d '\r' | grep -c '^CueTvManage' || true)
+    phones=$([ "$paired" = 1 ] && echo "a phone paired" || echo "no phone paired")
+    if [ -n "$uid" ] && [ "$listening" = 0 ] && [ "$manage_threads" = 0 ]; then
+        report "phone listener" "ok    closed ($phones)"
+    else
+        problem "phone listener" "uid ${uid:-unknown}: $listening listening, $manage_threads threads ($phones)"
+    fi
+    exit $fail
+fi
+
+# The TV screen talks to a paired TV only while it is shown: after it, no socket of the launcher's
+# may still reach a TV's port, and the code scanner's frame thread must be gone with the camera.
+uid=$(adb shell pm list packages -U "$PACKAGE" | tr -d '\r' | sed -n "s/^package:$PACKAGE uid://p")
+tv_ports=$(adb shell run-as "$PACKAGE" cat files/datastore/tv-manage.json 2>/dev/null | grep -o '"port":[0-9]*' | cut -d: -f2 | sort -u || true)
+tv_sockets=0
+for port in $tv_ports; do
+    hex=$(printf ':%04X' "$port")
+    n=$(adb shell cat /proc/net/tcp /proc/net/tcp6 | awk -v uid="$uid" -v port="$hex" '$8 == uid && substr($3, length($3) - 4) == port' | wc -l | tr -d ' ')
+    tv_sockets=$((tv_sockets + n))
+done
+scanner=$(adb shell "cat /proc/$pid/task/*/comm" | tr -d '\r' | grep -c '^CueTvScanner' || true)
+tvs=$(printf '%s' "$tv_ports" | grep -c . || true)
+if [ -n "$uid" ] && [ "$tv_sockets" = 0 ] && [ "$scanner" = 0 ]; then
+    report "TV connections" "ok    none ($tvs TV ports known)"
+else
+    problem "TV connections" "uid ${uid:-unknown}: $tv_sockets sockets to a TV, $scanner scanner threads"
+fi
+
+vault_enabled=$(enabled "$VAULT_PROVIDER")
 vault_reads=$(adb shell "cat /proc/$pid/task/*/comm" | tr -d '\r' | grep -cx "$VAULT_READS_THREAD" || true)
 if $VAULT_UNLOCKED; then
     if [ "$vault_enabled" -gt 0 ] && [ "$vault_reads" = 1 ]; then

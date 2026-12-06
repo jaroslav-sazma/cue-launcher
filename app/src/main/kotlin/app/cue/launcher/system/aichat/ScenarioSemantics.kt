@@ -76,7 +76,12 @@ internal fun ConditionType.meaning(): String = when (this) {
         "Fires when a tile's remember_place action saves where the phone is. Its tile holds that place: " +
             "show_place opens it, `{place:lat}` and `{place:lng}` read it, and it is forgotten when the tile " +
             "goes. remember_place saves nothing unless a scenario with this condition waits for it."
+    ConditionType.MANUAL -> MANUAL_MEANING
 }
+
+private const val MANUAL_MEANING =
+    "Switched on by hand, for a time chosen then. Only the TV launcher offers the switch, for its scenes " +
+        "(scenarios with `tv`); on the phone it never fires, so a phone scenario has no use for it."
 
 private const val MAC_LOCKED_MEANING =
     "Holds while the user's Mac is nearby and reports its screen locked; negated, nearby and reporting it " +
@@ -225,6 +230,7 @@ private val FIELD_NOTES: Map<String, String> = mapOf(
     "match" to "\"all\" (default): every condition must hold; \"any\": one is enough",
     "conditions" to "an empty array makes a tile that always shows",
     "content" to "exactly one",
+    "tv" to "leave it out: it is the look of a TV scene, which the TV launcher reads and the phone ignores",
     "negate" to "default false; true turns the condition around",
     "durationSec" to
         "how many seconds the tile stays after the event, more than 0. Left out, it is " +

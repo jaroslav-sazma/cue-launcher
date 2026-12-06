@@ -14,9 +14,10 @@ import org.junit.jupiter.api.Test
 class ConditionCatalogTest {
 
     @Test
-    fun `the catalog contains every condition type exactly once except the set time`() {
-        assertEquals(ConditionType.entries.toSet() - ConditionType.TIME_INSTANT, CONDITION_CATALOG.toSet())
-        assertEquals(ConditionType.entries.size - 1, CONDITION_CATALOG.size)
+    fun `the catalog contains every condition type exactly once except the set time and the manual switch`() {
+        val offered = ConditionType.entries.toSet() - ConditionType.TIME_INSTANT - ConditionType.MANUAL
+        assertEquals(offered, CONDITION_CATALOG.toSet())
+        assertEquals(ConditionType.entries.size - 2, CONDITION_CATALOG.size)
     }
 
     @Test

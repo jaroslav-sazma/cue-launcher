@@ -442,6 +442,7 @@
     <string name="phrase_ha_event">událost „%1$s“</string>
     <string name="phrase_notification_ended">notifikace od %1$s skončila</string>
     <string name="phrase_place_saved">místo zapamatováno</string>
+    <string name="phrase_manual">zapnuto ručně</string>
     <string name="phrase_with_until">%1$s, %2$s</string>
     <string name="phrase_until_time">do %1$s</string>
     <string name="phrase_until_time_days">do %1$s (%2$s)</string>
@@ -655,6 +656,7 @@
     <string name="condition_ha_event">Home Assistant — událost</string>
     <string name="condition_notification_ended">Notifikace skončila</string>
     <string name="condition_place_saved">Místo je zapamatované</string>
+    <string name="condition_manual">Zapnutí ručně</string>
 
     <string name="condition_example_time_window">18–23, po–ne, večer, ráno, noc</string>
     <string name="condition_example_bt_connected">auto, sluchátka, handsfree, reproduktor</string>
@@ -674,6 +676,7 @@
     <string name="condition_example_ha_event">zvonek, brána, chytrá domácnost, automatizace</string>
     <string name="condition_example_notification_ended">konec navigace, dojel jsem, parkování, konec jízdy, doběhl časovač</string>
     <string name="condition_example_place_saved">kde parkuju, najdi auto, hotel</string>
+    <string name="condition_example_manual">filmový večer na televizi na 3 hodiny</string>
 
     <string name="builder_condition_confirm">Přidat podmínku</string>
     <string name="builder_condition_save">Uložit podmínku</string>
@@ -1000,8 +1003,12 @@
     <string name="licenses_gpl_covers">Samotné Cue:, verze 3 nebo kterákoli pozdější</string>
     <string name="licenses_pictogrammers_title">Pictogrammers Free License</string>
     <string name="licenses_pictogrammers_covers">Material Design Icons</string>
+    <string name="licenses_ofl_title">SIL Open Font License 1.1</string>
+    <string name="licenses_ofl_covers">Google Sans Flex</string>
     <string name="licenses_apache_title">Apache License 2.0</string>
-    <string name="licenses_apache_covers">Font ikon, AndroidX, Compose, Kotlin, Ktor, OkHttp, Metro</string>
+    <string name="licenses_apache_covers">Font ikon, AndroidX s CameraX, Compose, Kotlin, Ktor, OkHttp, Metro, ZXing</string>
+    <string name="licenses_bsd_title">BSD 3-Clause License</string>
+    <string name="licenses_bsd_covers">libyuv uvnitř CameraX</string>
     <string name="licenses_mit_title">MIT License</string>
     <string name="licenses_mit_covers">Rejstřík glyfů Material Design Icons, SLF4J</string>
     <string name="licenses_mpl_title">Mozilla Public License 2.0</string>
@@ -1067,6 +1074,12 @@
         <item quantity="few">%1$d další scénáře v souboru se přeskočily — jeden soubor jich přinese nejvýš %2$d.</item>
         <item quantity="many">%1$d dalšího scénáře v souboru se přeskočilo — jeden soubor jich přinese nejvýš %2$d.</item>
         <item quantity="other">%1$d dalších scénářů v souboru se přeskočilo — jeden soubor jich přinese nejvýš %2$d.</item>
+    </plurals>
+    <plurals name="import_tv_scenes">
+        <item quantity="one">%1$d scéna pro televizi v souboru zůstala stranou — scény patří televizi, ne tomuto telefonu.</item>
+        <item quantity="few">%1$d scény pro televizi v souboru zůstaly stranou — scény patří televizi, ne tomuto telefonu.</item>
+        <item quantity="many">%1$d scény pro televizi v souboru zůstalo stranou — scény patří televizi, ne tomuto telefonu.</item>
+        <item quantity="other">%1$d scén pro televizi v souboru zůstalo stranou — scény patří televizi, ne tomuto telefonu.</item>
     </plurals>
     <plurals name="import_config_hidden_apps">
         <item quantity="one">%1$d aplikace se skryje ve vyhledávání i v seznamu aplikací</item>
@@ -1512,4 +1525,167 @@
     <string name="action_system_vault_lock_detail">trezor hned zamkne a zavře jeho soubory</string>
     <string name="action_system_vault_toggle">Odemknout / zamknout trezor</string>
     <string name="action_system_vault_toggle_detail">přepínač — odemkne trezor jako „Odemknout trezor“, druhé ťuknutí ho zamkne</string>
+
+    <!-- Televize: správa Cue: React & Act na televizi z telefonu -->
+    <string name="scenarios_menu_tv">Televize</string>
+    <string name="tv_title">Televize</string>
+    <string name="tv_intro">Tady upravíš scény, dok, Novinky a vzhled Cue: React &amp; Act na televizi. Nastavení drží televize: co tu upravíš, počká v telefonu, dokud si to televize nepřevezme.</string>
+    <string name="tv_section_paired">Spárované televize</string>
+    <string name="tv_none">Zatím není spárovaná žádná televize. Na televizi otevři Nastavení → Správa z telefonu a pak ji přidej tady.</string>
+    <string name="tv_add">Přidat televizi</string>
+    <string name="tv_sync">Synchronizovat</string>
+    <string name="tv_save">Uložit do televize</string>
+    <string name="tv_reach_note">Televize odpovídá, jen když je zapnutá, ukazuje plochu Cue: React &amp; Act a je ve stejné síti jako telefon. Na pozadí se nic nesynchronizuje, jen dokud je tahle obrazovka otevřená.</string>
+    <string name="tv_where">%1$s · %2$s</string>
+    <string name="tv_kid_detail">Dětský profil · %1$s</string>
+    <string name="tv_local_network_note">Aby se telefon dostal k televizi, potřebuje Cue: přístup k zařízením v místní síti. Používá ho jen tahle obrazovka.</string>
+    <string name="tv_local_network_denied">Bez přístupu k místní síti se telefon k televizi nedostane. Úpravy zůstanou v telefonu a všechno ostatní v Cue: funguje dál.</string>
+    <string name="tv_local_network_grant">Povolit přístup k místní síti</string>
+    <string name="tv_cancel">Zrušit</string>
+
+    <string name="tv_chip_synced">Synchronizováno</string>
+    <string name="tv_chip_pending">Čeká na televizi</string>
+    <string name="tv_chip_conflict">Konflikt – načteno znovu z televize</string>
+    <string name="tv_chip_refused">Nepřijato – načteno znovu z televize</string>
+    <string name="tv_chip_forgotten">Televize tenhle telefon už nezná</string>
+    <string name="tv_status_synced">Televize má všechno, co se tu upravilo.</string>
+    <string name="tv_status_pending">Úpravy jsou uložené v telefonu. Do televize odejdou tlačítkem Uložit do televize, nebo až se příště otevře seznam televizí a televize odpoví.</string>
+    <string name="tv_status_never">Z televize se zatím nic nenačetlo. Ukaž na ní plochu a ťukni na Synchronizovat.</string>
+    <string name="tv_status_conflict">Nastavení se mezitím změnilo na televizi nebo z jiného telefonu. Platí televize: tvoje úpravy se zahodily a načetlo se, co je v televizi teď. Pokud je pořád chceš, udělej je znovu.</string>
+    <string name="tv_status_refused">Televize úpravy nepřijala a nechala si svoje nastavení; načetlo se, co v ní je teď. Udělej je znovu, nebo se podívej na televizi.</string>
+    <string name="tv_status_forgotten">Telefon byl na televizi odebrán. Úpravy tu zůstávají. Pro další správu otevři na televizi Nastavení → Správa z telefonu a spáruj ji znovu.</string>
+    <string name="tv_reach_checking">Připojuji…</string>
+    <string name="tv_reach_reachable">Právě spojeno</string>
+    <string name="tv_reach_unreachable">Nedostupná – je zapnutá, na své ploše a ve stejné síti?</string>
+    <string name="tv_reach_mismatch">Televize má jinou verzi – aktualizuj obě strany</string>
+    <string name="tv_reach_no_network">Přístup k místní síti je vypnutý</string>
+    <string name="tv_last_contact">Naposledy spojeno %1$s</string>
+    <string name="tv_never_contact">Zatím nespojeno</string>
+    <string name="tv_sync_applied">Uloženo do televize</string>
+    <string name="tv_sync_synced">Shoduje se s televizí</string>
+    <string name="tv_sync_unreachable">Televize není k zastižení. Úpravy počkají v telefonu.</string>
+    <string name="tv_sync_invalid">Neodesláno – televize by tohle nepřijala: %1$s. Úpravy zůstávají v telefonu; oprav je a ulož znovu.</string>
+
+    <string name="tv_pair_title">Přidat televizi</string>
+    <string name="tv_pair_intro">Na televizi otevři Nastavení → Správa z telefonu. Naskenuj kód, který ukáže, nebo ho zadej.</string>
+    <string name="tv_pair_scan">Naskenovat kód</string>
+    <string name="tv_pair_camera_note">Fotoaparát běží, jen dokud ho tahle obrazovka ukazuje; nic z toho, co vidí, se neukládá.</string>
+    <string name="tv_pair_camera_denied">Bez fotoaparátu zadej kód ručně níže.</string>
+    <string name="tv_pair_camera_grant">Povolit fotoaparát</string>
+    <string name="tv_pair_camera_unavailable">Fotoaparát teď nejde použít. Zadej kód ručně níže.</string>
+    <string name="tv_pair_manual">Zadat kód ručně</string>
+    <string name="tv_pair_manual_label">Kód pro spárování</string>
+    <string name="tv_pair_manual_hint">Text, který začíná cuetv:pair – vlož ho sem.</string>
+    <string name="tv_pair_invalid">Tohle není kód pro spárování televize s Cue: React &amp; Act.</string>
+    <string name="tv_pair_found">Kód televize %1$s · %2$s</string>
+    <string name="tv_pair_button">Spárovat</string>
+    <string name="tv_pair_working">Páruji…</string>
+    <string name="tv_pair_expired">Kód už neplatí: zmizel z obrazovky televize, nebo ho použil jiný telefon. Ukaž ho znovu a použij nový.</string>
+    <string name="tv_pair_full">Tenhle profil televize už má spárovaných 8 telefonů. Nejdřív jeden na televizi odeber.</string>
+    <string name="tv_pair_failed">Televize spárování nedokončila. Zkus to znovu.</string>
+    <string name="tv_pair_unreachable">Televize neodpověděla. Musí být zapnutá, ukazovat kód a být ve stejné síti jako telefon.</string>
+    <string name="tv_pair_mismatch">Televize má jinou verzi Cue: React &amp; Act. Aktualizuj obě strany.</string>
+    <string name="tv_pair_not_sealed">Telefon nedokázal klíč spárování bezpečně uložit. Zkus to znovu.</string>
+
+    <string name="tv_section_scenes">Scény</string>
+    <string name="tv_scenes_none">Tenhle profil televize nemá žádné scény.</string>
+    <string name="tv_scene_new">+ Nová scéna</string>
+    <string name="tv_scene_unreadable">Scéna, kterou telefon neumí přečíst – zůstane, jak je</string>
+    <string name="tv_scene_not_on_tv">V televizi zatím není</string>
+    <string name="tv_scene_activate">Aktivovat na %1$s</string>
+    <string name="tv_scene_switch_off">Vypnout</string>
+    <string name="tv_scene_on">Zapnuto ručně</string>
+    <string name="tv_scene_on_until">Zapnuto ručně do %1$s</string>
+    <string name="tv_activate_title">Zapnout %1$s</string>
+    <string name="tv_activate_hour">Na hodinu</string>
+    <string name="tv_activate_three">Na tři hodiny</string>
+    <string name="tv_activate_midnight">Do půlnoci</string>
+    <string name="tv_activate_off">Dokud se nevypne</string>
+    <string name="tv_activate_note">Tohle jde do televize hned a nikdy nečeká ve frontě: televize musí být k zastižení.</string>
+    <string name="tv_call_done_on">Zapnuto</string>
+    <string name="tv_call_done_off">Vypnuto</string>
+    <string name="tv_call_unreachable">Televize není k zastižení, nic se nepřepnulo.</string>
+    <string name="tv_call_unknown_scene">Televize tuhle scénu ještě nemá. Nejdřív ji ulož do televize.</string>
+    <string name="tv_call_not_switchable">Tuhle scénu teď nejde zapnout ručně.</string>
+    <string name="tv_call_failed">Televize to neudělala.</string>
+
+    <string name="tv_section_dock">Dok</string>
+    <string name="tv_dock_note">Aplikace v doku tohoto profilu, v pořadí.</string>
+    <string name="tv_dock_unset">Na televizi zatím nenastavený; dokud sem nepřidáš aplikace, ukazuje výchozí dok.</string>
+    <string name="tv_dock_empty">Dok je prázdný.</string>
+    <string name="tv_dock_add">+ Přidat aplikaci</string>
+    <string name="tv_dock_missing">Na televizi není nainstalovaná</string>
+    <string name="tv_dock_up">Posunout nahoru</string>
+    <string name="tv_dock_down">Posunout dolů</string>
+    <string name="tv_dock_remove">Odebrat</string>
+    <string name="tv_apps_title">Aplikace na televizi</string>
+    <string name="tv_apps_none">Žádné další aplikace k přidání.</string>
+
+    <string name="tv_section_look">Vzhled</string>
+    <string name="tv_accent_swatch">Barva %1$s</string>
+    <string name="tv_rows_inputs">Řádek Vstupy</string>
+    <string name="tv_rows_inputs_detail">Vstupy televize, třeba HDMI, na její ploše</string>
+
+    <string name="tv_section_news">Novinky</string>
+    <string name="tv_news_genre">Žánr</string>
+    <string name="tv_news_genre_default">Výchozí pro profil</string>
+    <string name="tv_news_genre_all">Všechny žánry</string>
+    <string name="tv_news_country">Země katalogu</string>
+    <string name="tv_news_country_tv">Podle televize (%1$s)</string>
+    <string name="tv_news_country_tv_unknown">Podle televize</string>
+    <string name="tv_news_country_applied">Na televizi platí: %1$s</string>
+    <string name="tv_news_key">Klíč API</string>
+    <string name="tv_news_key_unset">Na televizi není klíč – Novinky nic neukazují</string>
+    <string name="tv_news_key_usable">Na televizi je klíč a funguje</string>
+    <string name="tv_news_key_rejected">Služba klíč na televizi odmítla</string>
+    <string name="tv_news_key_unreadable">Televize už svůj klíč nepřečte – zadej ho znovu</string>
+    <string name="tv_news_key_pending">Nový klíč čeká na odeslání do televize</string>
+    <string name="tv_news_key_remove_pending">Klíč se z televize odebere</string>
+    <string name="tv_news_key_field">Nový klíč</string>
+    <string name="tv_news_key_note">Klíč jde jen do televize, která ho při příjmu zapečetí, a nikdy se nevrací. Dokud ho televize nemá, drží ho zapečetěný i telefon.</string>
+    <string name="tv_news_key_set">Nastavit klíč</string>
+    <string name="tv_news_key_remove">Odebrat klíč</string>
+    <string name="tv_news_key_failed">Klíč se v telefonu nepodařilo uložit. Zkus to znovu.</string>
+
+    <string name="tv_section_pairing">Spárování</string>
+    <string name="tv_unpair">Odpárovat</string>
+    <string name="tv_unpair_note">Odpárování odebere telefon z profilu televize a televizi z telefonu.</string>
+    <string name="tv_unpair_title">Odpárovat %1$s?</string>
+    <string name="tv_unpair_detail">Telefon přestane profil spravovat a úpravy, které se do televize nedostaly, se ztratí.</string>
+    <string name="tv_forget_title">Televize není k zastižení</string>
+    <string name="tv_forget_detail">Odebrat %1$s jen z telefonu? Televize bude telefon dál uvádět, dokud ho neodebereš i na ní v Nastavení → Správa z telefonu.</string>
+    <string name="tv_forget">Odebrat z telefonu</string>
+
+    <string name="tv_scene_title_new">Nová scéna</string>
+    <string name="tv_scene_title_edit">Upravit scénu</string>
+    <string name="tv_scene_name">Název</string>
+    <string name="tv_scene_enabled">Zapnutá</string>
+    <string name="tv_scene_enabled_detail">Vypnutá scéna se na televizi nikdy neuplatní</string>
+    <string name="tv_scene_conditions_note">Televize měří jen čas: časové okno, nebo ruční zapnutí.</string>
+    <string name="tv_scene_conditions_empty">Scéna se na televizi uplatní, až budou její podmínky platit.</string>
+    <string name="tv_scene_fallback_title">Bez podmínek — stálý vzhled televize</string>
+    <string name="tv_scene_fallback_detail">platí, když neplatí žádná scéna s podmínkami</string>
+    <string name="tv_scene_fallback_note">Takových scén můžeš mít víc. Mezi nimi rozhodne priorita níže.</string>
+    <string name="tv_scene_fallback_name">Stálý vzhled</string>
+    <string name="tv_scene_priority">Priorita</string>
+    <string name="tv_scene_priority_note">Z platných scén vyhraje ta s nejvyšším číslem.</string>
+    <string name="tv_scene_section_look">Co scéna změní</string>
+    <string name="tv_look_leave">Nechat</string>
+    <string name="tv_look_set">Změnit</string>
+    <string name="tv_look_dock">Dok</string>
+    <string name="tv_look_rows">Řádky na ploše</string>
+    <string name="tv_look_genre">Žánr Novinek</string>
+    <string name="tv_look_accent">Barva zvýraznění</string>
+    <string name="tv_row_continue">Pokračovat ve sledování</string>
+    <string name="tv_row_news">Novinky</string>
+    <string name="tv_row_inputs">Vstupy</string>
+    <string name="tv_scene_save">Uložit scénu</string>
+    <string name="tv_scene_incomplete">Dej scéně podmínku, nebo zvol bez podmínek, a prioritu 0 nebo víc.</string>
+    <string name="tv_scene_delete">Smazat scénu</string>
+    <string name="tv_scene_delete_detail">%1$s zmizí z kopie profilu v telefonu a z televize s dalším Uložit do televize.</string>
+    <string name="tv_scene_saved_note">Scéna se uloží v telefonu. Do televize ji pošle Uložit do televize.</string>
+
+    <string name="permission_camera_rationale">Naskenování kódu televize potřebuje fotoaparát. Snímky se čtou jen v telefonu a nikam se neukládají; kód jde zadat i ručně.</string>
+    <string name="permission_camera_denied">Bez fotoaparátu zadej kód televize ručně.</string>
+    <string name="permission_camera_label">Přístup k fotoaparátu</string>
 </resources>

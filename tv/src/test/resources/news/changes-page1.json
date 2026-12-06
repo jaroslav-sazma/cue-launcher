@@ -1,0 +1,89 @@
+{
+  "changes": [
+    {
+      "changeType": "new",
+      "itemType": "show",
+      "showId": "82",
+      "showType": "movie",
+      "service": {"id": "netflix", "name": "Netflix", "homePage": "https://www.netflix.com/", "themeColorCode": "#E50914"},
+      "streamingOptionType": "subscription",
+      "timestamp": 1764720000,
+      "link": "https://www.netflix.com/title/80000001/"
+    },
+    {
+      "changeType": "new",
+      "itemType": "show",
+      "showId": "1500",
+      "showType": "series",
+      "service": {"id": "disney", "name": "Disney+"},
+      "streamingOptionType": "subscription",
+      "addon": null,
+      "season": null,
+      "episode": null,
+      "timestamp": null,
+      "link": null
+    },
+    {
+      "changeType": "new",
+      "itemType": "show",
+      "showId": "77",
+      "showType": "movie",
+      "service": {"id": "mubi", "name": "MUBI"},
+      "streamingOptionType": "subscription",
+      "timestamp": 1764720000,
+      "link": "https://mubi.com/films/x"
+    }
+  ],
+  "shows": {
+    "82": {
+      "itemType": "show",
+      "showType": "movie",
+      "id": "82",
+      "imdbId": "tt0000082",
+      "tmdbId": "movie/82",
+      "title": "Svatební komedie",
+      "overview": "Dvě rodiny, jeden víkend na venkově.",
+      "releaseYear": 2026,
+      "originalTitle": "Wedding Comedy",
+      "genres": [{"id": "comedy", "name": "Komedie"}, {"id": "romance", "name": "Romantický"}],
+      "directors": ["Someone"],
+      "cast": ["A", "B"],
+      "rating": 71,
+      "runtime": 104,
+      "imageSet": {
+        "verticalPoster": {"w240": "https://img/p82-240.jpg", "w360": "https://img/p82-360.jpg"},
+        "verticalBackdrop": {"w240": "https://img/vb82.jpg"},
+        "horizontalPoster": {"w360": "https://img/hp82.jpg"},
+        "horizontalBackdrop": {"w720": "https://img/b82-720.jpg", "w1080": "https://img/b82-1080.jpg", "w1440": "https://img/b82-1440.jpg"}
+      },
+      "streamingOptions": {
+        "cz": [
+          {"service": {"id": "netflix", "name": "Netflix"}, "type": "subscription", "link": "https://www.netflix.com/title/80000001/", "availableSince": 1764700000, "expiresSoon": false, "audios": [], "subtitles": []}
+        ]
+      }
+    },
+    "1500": {
+      "itemType": "show",
+      "showType": "series",
+      "id": "1500",
+      "title": "Severské krimi",
+      "firstAirYear": 2025,
+      "lastAirYear": 2025,
+      "genres": [{"id": "crime", "name": "Krimi"}, {"id": "drama", "name": "Drama"}],
+      "rating": 79,
+      "seasonCount": 1,
+      "episodeCount": 6,
+      "imageSet": {
+        "verticalPoster": {"w480": "https://img/p1500-480.jpg"}
+      },
+      "streamingOptions": {
+        "cz": [
+          {"service": {"id": "disney", "name": "Disney+"}, "type": "subscription", "link": "https://www.disneyplus.com/series/x/1500", "availableSince": 1764600000}
+        ]
+      }
+    },
+    "77": {"id": "77", "title": "Elsewhere", "showType": "movie", "genres": []}
+  },
+  "hasMore": true,
+  "nextCursor": "1764600000:1500"
+}
