@@ -1,0 +1,1 @@
+The first release of Cue: React & Act for Google TV: the Continue watching row from the TV's own Watch Next, an icon dock, News and Discover with your own Streaming Availability key, an optional Inputs row, scenes, profiles and a notification bell — fast, local, nothing running in the background.

@@ -1,0 +1,1 @@
+Cue: React & Act reaches the TV: a launcher for Google TV ships alongside, and the phone gains a TVs section — pair a TV with its QR code, edit its scenes, dock, News and accent, and hand it the API key. The phone now draws its text in Google Sans Flex on every phone, not only on a Pixel.

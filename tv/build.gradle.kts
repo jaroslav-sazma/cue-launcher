@@ -30,7 +30,7 @@ android {
         // Play requires unique version codes across every artifact of app.cue.launcher; the phone
         // counts from 1, the TV module owns the 100000 range.
         versionCode = 100001
-        versionName = "0.1.0"
+        versionName = "1.0.0"
     }
 
     buildFeatures {

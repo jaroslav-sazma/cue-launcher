@@ -1739,6 +1739,8 @@ scenario runs on it, and it has no Home Assistant, no Mac bridge and no vault. I
 remote: Home and OK take you back to what you were watching, and nothing on the screen moves unless
 you move it.
 
+![The TV home screen: the header, the detail of the focused title, Continue watching, the dock and News.](fastlane/metadata/android/en-US/images/tvScreenshots/1.png)
+
 It installs from Google Play or from the signed APK under the releases;
 [Install on a TV](#install-on-a-tv) walks through that, and through making it the TV's own home
 screen.
