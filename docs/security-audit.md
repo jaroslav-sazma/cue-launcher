@@ -432,8 +432,11 @@ passwords; none was ever committed. The fixtures contain no real addresses or ne
 The release runtime has no analytics, crash reporting or advertising code, which the R8 mapping of a
 release build confirms, and the resolved release dependencies hold no Play Services or Firebase
 library. The app's network library is Ktor over OkHttp, used by the Home Assistant code alone. The
-Compose UI and Material 3 libraries ship as alpha releases, a deliberate choice for the Material 3
-Expressive components; they run no network code.
+Compose UI and Material 3 libraries come from the stable Compose BOM and run no network code. Guava
+arrives only through CameraX, and R8 keeps nothing of it but `ListenableFuture`; a dependency
+constraint in `app/build.gradle.kts` still holds it past GHSA-xxph-c9ww-hj94, a memory exhaustion
+in the Java deserialization of its collections. The app deserializes no Java object from outside
+data in any case (section 1).
 
 A library's own `<provider>` or `androidx.startup` initializer would run in every process before
 any app code, so a Gradle task wired into `check`, `verifyDebugMergedManifest`, fails the build when
