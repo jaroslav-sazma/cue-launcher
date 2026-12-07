@@ -17,6 +17,11 @@
       "enabled": false
     },
     {
+      "description": "The Kotlin plugins and kotlin-gradle-plugin share the catalog's kotlin version; without one group Renovate opens a pull request for the plugins and another for the library, both making the same change.",
+      "matchPackageNames": ["org.jetbrains.kotlin:*", "org.jetbrains.kotlin.*"],
+      "groupName": "kotlin"
+    },
+    {
       "description": "The validation API shares its catalog version with the screenshot Gradle plugin but is often published first; only the plugin moves that version, or the build asks for a plugin that does not exist.",
       "matchPackageNames": ["com.android.tools.screenshot:screenshot-validation-api"],
       "enabled": false
