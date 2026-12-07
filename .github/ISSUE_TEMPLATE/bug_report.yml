@@ -11,6 +11,14 @@ body:
         Opened from the app — long-press the home screen → Launcher settings → Scenarios → ⋮ →
         About → *Report a bug* — the form comes with the device, the Android build and the Cue:
         version already filled in.
+  - type: checkboxes
+    id: supported
+    attributes:
+      label: Supported version
+      description: "Cue: React & Act does not install on older versions, and no build for them is planned."
+      options:
+        - label: My phone runs Android 17 or newer (a TV Android TV 14 or newer).
+          required: true
   - type: input
     id: device
     attributes:

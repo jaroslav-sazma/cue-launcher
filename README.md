@@ -24,7 +24,11 @@ drawer with search.
   and saying no turns off just that one thing.
 - **One file for everything.** Your setup, scenarios included, exports to a single file — a backup,
   or a scenario to share with someone else.
-- **Phones with Android 17 or newer.** In English and Czech. Free software under GPL-3.0-or-later.
+- **Open source.** Free software under GPL-3.0-or-later, in English and Czech.
+
+> [!IMPORTANT]
+> **Phones need Android 17 or newer, TVs Android TV 14 or newer.** Older versions cannot install
+> Cue: React & Act, and no build for them is planned.
 
 **[More screenshots](fastlane/metadata/android/en-US/images/phoneScreenshots/) ·
 [Download](#download-and-install)** · on Google Play as "Cue: React & Act" in a closed test
