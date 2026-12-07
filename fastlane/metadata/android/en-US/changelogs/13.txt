@@ -1,0 +1,1 @@
+Library updates across the launcher. On the TV side, 1.0.1 hides the Discover tab until a usable API key is in and keeps the header's focus pill inside its glass group.
