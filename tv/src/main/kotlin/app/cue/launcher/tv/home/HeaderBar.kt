@@ -178,10 +178,10 @@ private fun HeaderSurface(
             pressedContainerColor = TvTokens.Focus.Control.fill,
             pressedContentColor = TvTokens.Focus.Control.content,
         ),
-        scale = ClickableSurfaceDefaults.scale(
-            focusedScale = TvTokens.Focus.Control.SCALE,
-            pressedScale = TvTokens.Focus.Control.SCALE,
-        ),
+        // No focus growth: the pill sits in a glass group with HeaderGroup.padding around it, and
+        // on a wide label even Control.SCALE breaks out of the glass (seen on a TCL); in the
+        // header, focus is the fill alone.
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f, pressedScale = 1f),
         interactionSource = interactionSource,
         content = content,
     )
