@@ -10,7 +10,7 @@ agp = "9.5.2"
 # After a bump, check that foundation's ContentInViewNode still reads the deprecated
 # BringIntoViewSpec.scrollAnimationSpec: the TV rows' held-arrow jump (PinnedLeftSpec) lives in it,
 # and once it is no longer read the rows silently glide on every press.
-composeBom = "2026.11.01"
+composeBom = "2026.12.00"
 navigation3 = "1.2.2"
 metro = "1.6.0"
 room = "2.8.5"
