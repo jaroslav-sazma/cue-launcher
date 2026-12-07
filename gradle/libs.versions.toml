@@ -4,13 +4,13 @@ kotlin = "2.5.0"             # Metro is a compiler plugin with an adapter for ea
                              # together with a Metro that has its adapter, after CI has run both.
 agp = "9.5.3"
 # The BOM is used instead of pinning by hand: it holds material3 1.5.0 together with the whole
-# Compose UI 1.13.0 stack, so the stack is consistent by definition. The expressive components
+# Compose UI 1.13.1 stack, so the stack is consistent by definition. The expressive components
 # are stable from material3 1.5.0 on; the alpha BOM is not needed for them and would move to the
 # next prerelease train (Compose 1.14 alphas, which ask for a newer compileSdk).
 # After a bump, check that foundation's ContentInViewNode still reads the deprecated
 # BringIntoViewSpec.scrollAnimationSpec: the TV rows' held-arrow jump (PinnedLeftSpec) lives in it,
 # and once it is no longer read the rows silently glide on every press.
-composeBom = "2026.11.01"
+composeBom = "2026.12.00"
 navigation3 = "1.2.2"
 metro = "1.6.1"
 room = "2.8.5"
