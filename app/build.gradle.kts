@@ -14,6 +14,7 @@ plugins {
     id("cue.junit5")
     id("cue.manifest-verify")
     id("cue.license-assets")
+    id("cue.dependency-floors")
 }
 
 android {
@@ -196,6 +197,13 @@ androidComponents {
     }
 }
 
+// Each floor stays only until verifyReleaseDependencyFloors reports that the libraries bringing the
+// module ask for its fixed release themselves.
+dependencyFloors {
+    // From CameraX. R8 keeps only its ListenableFuture, so the affected collections never shipped.
+    floor("com.google.guava:guava", "33.7.2-android", because = "GHSA-xxph-c9ww-hj94")
+}
+
 dependencies {
     implementation(project(":designsystem"))
     implementation(project(":engine"))
@@ -223,14 +231,6 @@ dependencies {
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.compose)
     implementation(libs.zxing.core)
-    constraints {
-        // CameraX 1.7.0 brings Guava 33.2.1, which GHSA-xxph-c9ww-hj94 names. R8 keeps only its
-        // ListenableFuture, so the release APK never held the affected collections; the floor clears
-        // the alert and the debug build. Drop it once CameraX itself asks for 33.7.2 or newer.
-        implementation(libs.guava) {
-            because("GHSA-xxph-c9ww-hj94 is fixed in 33.7.2")
-        }
-    }
     // On devices without Play Store the profile is only converted to its AOT form by
     // ProfileInstaller on first start.
     implementation(libs.androidx.profileinstaller)

@@ -10,6 +10,10 @@ dependencies {
 
 gradlePlugin {
     plugins {
+        register("dependencyFloors") {
+            id = "cue.dependency-floors"
+            implementationClass = "app.cue.conventions.DependencyFloorsConventionPlugin"
+        }
         register("detekt") {
             id = "cue.detekt"
             implementationClass = "app.cue.conventions.DetektConventionPlugin"

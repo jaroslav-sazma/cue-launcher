@@ -438,14 +438,15 @@ The build needs JDK 21 — Gradle fetches it by itself through the toolchain res
 `build-tools;37.0.0`. Android Studio writes the SDK's location into `local.properties` by itself; on
 the command line `ANDROID_HOME` does the same.
 
-What the modules' build scripts have in common lives in five convention plugins in `build-logic/`, a
+What the modules' build scripts have in common lives in six convention plugins in `build-logic/`, a
 build that `settings.gradle.kts` includes: `cue.jvm-target` sets the bytecode level of every module,
 `cue.detekt` applies detekt with `config/detekt/detekt.yml`, `cue.junit5` runs the unit tests on
 JUnit Jupiter and adds its libraries, `cue.manifest-verify` adds the merged manifest check of both
-apps, each keeping its allowlist in its own build script, and `cue.license-assets` packages
-`LICENSE`, `NOTICE` and `LICENSES/` into both apps' assets, where their lists of licenses read them.
-They take their versions from `gradle/libs.versions.toml`, as the modules do; whatever only one
-module needs stays in its build script.
+apps, each keeping its allowlist in its own build script, `cue.dependency-floors` turns an app's
+dependency floors into constraints and checks that each still raises something, and
+`cue.license-assets` packages `LICENSE`, `NOTICE` and `LICENSES/` into both apps' assets, where
+their lists of licenses read them. They take their versions from `gradle/libs.versions.toml`, as the
+modules do; whatever only one module needs stays in its build script.
 
 The debug build is the package `app.cue.launcher.debug`, labelled *Cue: debug*. It installs next to
 the release app instead of over it, with data of its own, so a phone that runs the release launcher
@@ -589,13 +590,14 @@ Disturb (Cue:)*.
 ## Tests and checks
 
 ```bash
-./gradlew test detekt                 # unit tests + static analysis
-./gradlew lintRelease                 # Android lint on the release variant, both apps
-./gradlew :engine:lint                # Android lint on the shared engine, a JVM module
-./gradlew verifyDebugMergedManifest   # no library starts code of its own, in either app
-./gradlew licensee                    # every library's license has its text in LICENSES/
-scripts/background-audit.sh           # on an emulator: nothing may run behind the home screen
-scripts/background-audit.sh --tv      # the same for the TV launcher, on a TV emulator
+./gradlew test detekt                     # unit tests + static analysis
+./gradlew lintRelease                     # Android lint on the release variant, both apps
+./gradlew :engine:lint                    # Android lint on the shared engine, a JVM module
+./gradlew verifyDebugMergedManifest       # no library starts code of its own, in either app
+./gradlew verifyReleaseDependencyFloors   # every dependency floor still raises something
+./gradlew licensee                        # every library's license has its text in LICENSES/
+scripts/background-audit.sh               # on an emulator: nothing may run behind the home screen
+scripts/background-audit.sh --tv          # the same for the TV launcher, on a TV emulator
 build/cuevault-venv/bin/python scripts/cuevault.py vectors --check fixtures/vault   # vault vectors
 ```
 
@@ -671,7 +673,7 @@ adb -e logcat -s CueBridge
 be checked by hand from the Actions tab (*Run workflow*):
 
 ```bash
-./gradlew assembleDebug assembleRelease lintRelease :engine:lint test detekt verifyDebugMergedManifest licensee
+./gradlew assembleDebug assembleRelease lintRelease :engine:lint test detekt verifyDebugMergedManifest verifyReleaseDependencyFloors licensee
 ```
 
 The release build is in there on purpose: R8 and resource shrinking only happen in release, and a
@@ -681,11 +683,15 @@ and goes nowhere — CI never publishes anything; a release is the separate, man
 brings a provider or startup initializer into the merged manifest outside the allowlist in
 `app/build.gradle.kts`; the TV launcher's own, in `tv/build.gradle.kts`, also fails on a boot
 receiver that is not declared disabled and on a component exported without a permission other than
-its home screen, and `TvManifestTest` holds what its source manifest removes. `licensee` (the
-Licensee plugin) reads the license every library in either app declares and fails on any outside the
-allowed list in the same files, which hold exactly the licenses whose texts are in `LICENSES/` — so
-a dependency update that switches license, or pulls in a library under a new one, cannot slip
-through. Both are named on their own because `check` would pull in the screenshot tests as well.
+its home screen, and `TvManifestTest` holds what its source manifest removes.
+`verifyReleaseDependencyFloors` fails when a floor in the `dependencyFloors` block of
+`app/build.gradle.kts` no longer raises anything, because the libraries that bring the module ask
+for that release themselves or no longer bring it, so a floor goes with the update that made it
+pointless. `licensee` (the Licensee plugin) reads the license every library in either app declares
+and fails on any outside the allowed list in the same files, which hold exactly the licenses whose
+texts are in `LICENSES/` — so a dependency update that switches license, or pulls in a library under
+a new one, cannot slip through. All three are named on their own because `check` would pull in the
+screenshot tests as well.
 Lint fails the build on any error in either app, and its security checks (unsafe intent launches,
 mutable pending intents, receivers without an export flag, trust-all TLS, backup rules, among
 others) are promoted to errors. The shared `:engine`, a JVM module without variants, has no
@@ -866,6 +872,7 @@ What has to follow a change to the build, and when:
 | Change | What has to follow |
 |---|---|
 | A dependency update — a Renovate pull request or by hand | CI green, release build included. After a Compose BOM, AGP, Kotlin or R8 update, also run the release APK on a device: a keep-rule problem can compile and only fail at runtime. Regenerate the baseline profile when Compose or anything on the startup path moved. After a Compose BOM update, check that foundation's `ContentInViewNode` still animates with `BringIntoViewSpec.scrollAnimationSpec`: the TV rows' held-arrow jump (`PinnedLeftSpec`) overrides that deprecated member, and once foundation stops reading it the rows glide on every press without any error. A Kotlin update goes in only together with a Metro release that has an adapter for that Kotlin version (Metro is a compiler plugin), and only once Room's codegen is seen to run under it with KSP: the `*Dao_Impl` classes have to be in the APK. |
+| An advisory on a library the app gets only through another | When the library that brings it has no release with the fix yet, a line `floor(module, first fixed version, because = advisory)` in the `dependencyFloors` block of `app/build.gradle.kts` raises it: the plugin `cue.dependency-floors` turns it into a dependency constraint, and `./gradlew :app:dependencyInsight --configuration releaseRuntimeClasspath --dependency <module>` shows the result. The floor names the first fixed release, not the newest, so nothing has to keep it current. Whether the release APK was exposed — R8 may have stripped the affected classes, the mapping in `app/build/outputs/mapping/release/` tells — goes into `docs/security-audit.md`. `verifyReleaseDependencyFloors` fails as soon as the libraries ask for that release themselves or stop bringing the module, typically on the Renovate pull request that updates them; the floor and the audit's note are removed then. |
 | A new library | `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` shows what it pulls in. Nothing that reports anywhere — analytics, crash reporting, ads, Play Services — belongs in the app. A provider or startup initializer such a library adds to start itself fails `check` until it is removed in the manifest or allowlisted, and no library may bring a boot receiver or the boot permission into the phone launcher, which `BootManifestTest` holds; in `:tv` a boot receiver a library brings has to stay declared disabled, which its `verifyDebugMergedManifest` holds. If it talks to the network, `PRIVACY.md`, `SECURITY.md` and the audit change with it. If it needs keep rules its own artifact does not ship, they go into `app/proguard-rules.pro` with the reason. Its license goes into `NOTICE`, and its license text into `LICENSES/` and both apps' lists of licenses (`LicenseNotice` in `:app` and in `:tv`, with its title and covers line in both languages) if it is not there yet; each app's `LicenseNoticesTest` keeps its list and `LICENSES/` in step. A license that is new to the project fails `licensee` until it is added to the `licensee` block in `app/build.gradle.kts` together with its text, and in `tv/build.gradle.kts` too when the TV launcher uses the library. |
 | `compileSdk`, `compileSdkMinor` or build-tools | The `packages:` line in **both** jobs of `ci.yml` installs the same platform and build-tools. |
 | The JDK | `./gradlew updateDaemonJvm --jvm-version=<n>`, `CUE_JVM_TARGET` in `build-logic/` — the bytecode level of every module and detekt's `jvmTarget` — and `java-version` in both CI jobs move together. detekt 1.23.8 cannot run on JVM 25 or newer. Renovate does not propose a new major JDK, so the move is always made by hand. |
@@ -1061,7 +1068,7 @@ adb uninstall app.cue.launcher && adb uninstall app.cue.launcher.baselineprofile
 | `scripts/background-audit.sh` | emulator check that nothing needless runs while the home screen is not shown |
 | `scripts/cuevault.py`, `scripts/cuevault-requirements.txt` | the vault format's reference implementation and recovery tool (`extract`, `create`, `vectors`), and its dependencies pinned with hashes; CC0-1.0, not GPL |
 | `gradle/libs.versions.toml` | version catalog |
-| `build-logic/` | the convention plugins the modules apply: `cue.jvm-target` (the bytecode level, `CUE_JVM_TARGET`), `cue.detekt` (detekt and its pinned `jvmTarget`), `cue.junit5` (JUnit Jupiter and its libraries), `cue.manifest-verify` (the merged manifest check, with each app's allowlist in its own build script) and `cue.license-assets` (`LICENSE`, `NOTICE` and `LICENSES/` packaged into an app's assets); an included build that reads the version catalog |
+| `build-logic/` | the convention plugins the modules apply: `cue.jvm-target` (the bytecode level, `CUE_JVM_TARGET`), `cue.detekt` (detekt and its pinned `jvmTarget`), `cue.junit5` (JUnit Jupiter and its libraries), `cue.manifest-verify` (the merged manifest check, with each app's allowlist in its own build script), `cue.dependency-floors` (dependency floors and the check that each is still needed) and `cue.license-assets` (`LICENSE`, `NOTICE` and `LICENSES/` packaged into an app's assets); an included build that reads the version catalog |
 | `keystore.example.properties` | the template for the gitignored `keystore.properties` that signs the release build |
 | `.github/workflows/ci.yml` | CI: build, lint, tests, detekt, merged manifest and license checks; the vault vectors; dependency graph for Dependabot |
 | `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md` | the forms for bug reports and feature requests, and the pull request checklist; *About → Report a bug* fills the bug form's `device`, `android` and `version` fields by their ids and opens it at `REPOSITORY_URL` (`feature/scenarios/AboutLinks.kt`), which a fork points at its own repository; `AboutLinksTest` fails if an id goes missing |
@@ -1078,8 +1085,9 @@ adb uninstall app.cue.launcher && adb uninstall app.cue.launcher.baselineprofile
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) and are in
   English: `feat: …`, `fix: …`, `docs: …`, `refactor: …`, `test: …`, `build: …`, `ci: …`.
 - Keep a pull request to one concern. Before opening it, run
-  `./gradlew test detekt lintRelease :engine:lint verifyDebugMergedManifest licensee`, check both
-  locales and review the README and this file as described under [Documentation](#documentation).
+  `./gradlew test detekt lintRelease :engine:lint verifyDebugMergedManifest licensee` (with
+  `verifyReleaseDependencyFloors` when a dependency changed), check both locales and review the
+  README and this file as described under [Documentation](#documentation).
 - A change to the scenario format, a permission or a data flow is worth an issue first, since it
   touches the public contract, `SECURITY.md` or `PRIVACY.md`.
 - Contributions are accepted under the project's license, GPL-3.0-or-later.

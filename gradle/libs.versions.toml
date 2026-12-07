@@ -43,7 +43,6 @@ work = "2.12.0"                  # the TV launcher's daily News refresh, :tv onl
 haze = "2.2.0"                   # the TV launcher's live glass blur, :tv only
 zxing = "3.5.4"                  # the pairing code of Manage from phone: drawn by :tv, read by :app
 camerax = "1.7.0"                # the phone's scanner of that code, :app only
-guava = "33.8.0-android"         # only a floor under CameraX's transitive Guava, see app/build.gradle.kts
 
 [libraries]
 # The BOM drives the version of every Compose artifact — none of them is pinned by hand.
@@ -108,8 +107,6 @@ zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" 
 camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
 camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
 camera-compose = { group = "androidx.camera", name = "camera-compose", version.ref = "camerax" }
-guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }
-
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }

@@ -433,8 +433,8 @@ The release runtime has no analytics, crash reporting or advertising code, which
 release build confirms, and the resolved release dependencies hold no Play Services or Firebase
 library. The app's network library is Ktor over OkHttp, used by the Home Assistant code alone. The
 Compose UI and Material 3 libraries come from the stable Compose BOM and run no network code. Guava
-arrives only through CameraX, and R8 keeps nothing of it but `ListenableFuture`; a dependency
-constraint in `app/build.gradle.kts` still holds it past GHSA-xxph-c9ww-hj94, a memory exhaustion
+arrives only through CameraX, and R8 keeps nothing of it but `ListenableFuture`; a dependency floor
+in `app/build.gradle.kts` still raises it to 33.7.2, past GHSA-xxph-c9ww-hj94, a memory exhaustion
 in the Java deserialization of its collections. The app deserializes no Java object from outside
 data in any case (section 1).
 
@@ -443,11 +443,18 @@ any app code, so a Gradle task wired into `check`, `verifyDebugMergedManifest`, 
 the merged manifest gains either outside a short allowlist; a dependency update cannot bring a
 self-starting entry in unnoticed.
 
+A library the app gets only through another, and that an advisory names before the other has a
+fixed release, is raised by a dependency floor: one line in the `dependencyFloors` block of
+`app/build.gradle.kts` that becomes a constraint on the module's first fixed release.
+`verifyReleaseDependencyFloors`, also wired into `check`, fails once the libraries ask for that
+release themselves or stop bringing the module, so no floor outlives its reason unnoticed.
+
 CI builds debug and release, runs Android lint with its security checks promoted to errors and no
-baseline, the unit tests, detekt, `verifyDebugMergedManifest` and the dependency license check. Its
-token is read-only, every action is pinned to a commit hash, and on `main` the resolved dependency
-graph is submitted to GitHub so that Dependabot alerts cover the Gradle dependencies; Renovate
-proposes updates and flags those an advisory names. The Gradle wrapper is pinned by checksum.
+baseline, the unit tests, detekt, `verifyDebugMergedManifest`, `verifyReleaseDependencyFloors` and
+the dependency license check. Its token is read-only, every action is pinned to a commit hash, and
+on `main` the resolved dependency graph is submitted to GitHub so that Dependabot alerts cover the
+Gradle dependencies; Renovate proposes updates and flags those an advisory names. The Gradle
+wrapper is pinned by checksum.
 
 ### 11. AI chat hand-off and pasted scenarios
 
