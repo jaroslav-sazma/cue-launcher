@@ -132,12 +132,11 @@ is specific to this project.
   profile) always prompt, because they reach the user's daily phone too. Install on the emulator
   with `adb -e install -r app/build/outputs/apk/debug/app-debug.apk`: `adb -e` runs without a
   prompt, anything aimed at the phone asks, and so do `adb pull`, `push`, `forward` and `reverse`.
-- Sandboxed commands cannot write what Gradle executes — `app/src`, `baselineprofile/src`,
+- Sandboxed commands cannot write what Gradle executes — `app/src`, `baselineprofile/`,
   `designsystem/src`, `engine/src`, `tv/src`, `build-logic/`, the `*.gradle.kts` files, `gradle/`,
   `gradle.properties`, `local.properties`, `.gradle/`, `config/` — so nothing can plant code that
-  the unsandboxed Gradle then runs. Change these files with
-  Edit/Write; a git command that rewrites them (`checkout`, `stash`, `rebase`) needs an unsandboxed
-  retry.
+  the unsandboxed Gradle then runs. Change these files with Edit/Write; a git command that rewrites
+  them (`checkout`, `stash`, `rebase`) needs an unsandboxed retry.
 - Inside the sandbox `keystore.properties` and the user's key directories are unreadable, and `ps`,
   `kill` and localhost connections are blocked.
 

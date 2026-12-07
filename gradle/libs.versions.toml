@@ -85,7 +85,7 @@ ksp-gradle-plugin = { group = "com.google.devtools.ksp", name = "symbol-processi
 # root build's classpath, which declares the plugins, so they never load a second copy.
 android-gradle-api = { group = "com.android.tools.build", name = "gradle-api", version.ref = "agp" }
 detekt-gradle-plugin = { group = "io.gitlab.arturbosch.detekt", name = "detekt-gradle-plugin", version.ref = "detekt" }
-# For the :baselineprofile module only — none of this reaches :app.
+# For the :baselineprofile modules only — none of this reaches :app or :tv.
 androidx-benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "benchmark" }
 androidx-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "uiautomator" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestJunit" }

@@ -236,7 +236,7 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     debugImplementation(libs.compose.ui.tooling)
 
-    baselineProfile(project(":baselineprofile"))
+    baselineProfile(project(":baselineprofile:app"))
 
     screenshotTestImplementation(platform(libs.compose.bom))
     screenshotTestImplementation(libs.compose.ui.tooling)

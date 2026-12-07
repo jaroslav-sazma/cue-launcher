@@ -38,7 +38,7 @@ include(":engine")
 // The TV launcher: its own APK under the same applicationId, minSdk 34 for Android TV 14.
 include(":tv")
 
-// Macrobenchmark and baseline profile generator. Purely a test module: it links into no :app
-// variant, it only measures :app and produces the profile for it.
-include(":baselineprofile")
-include(":tvbaselineprofile")
+// Macrobenchmark and baseline profile generators, one per launcher. Purely test modules: each links
+// into no variant of its launcher, it only measures it and produces the profile for it.
+include(":baselineprofile:app")
+include(":baselineprofile:tv")

@@ -954,8 +954,8 @@ the APK even for someone who never runs the benchmark. It is not rebuilt as part
 it is regenerated on demand, after changes that move startup or the first interactions:
 
 ```bash
-./gradlew :app:generateBaselineProfile                           # regenerate, writes into app/src/release/
-./gradlew :baselineprofile:connectedBenchmarkReleaseAndroidTest  # measure cold start
+./gradlew :app:generateBaselineProfile                               # regenerate, writes into app/src/release/
+./gradlew :baselineprofile:app:connectedBenchmarkReleaseAndroidTest  # measure cold start
 ```
 
 Both need a device or a running emulator — the module uses connected devices rather than a Gradle
@@ -988,16 +988,16 @@ cold, `pressHome()` in the benchmark's setup would start the measured app itself
 way back home relies on the measured app sitting in an ordinary task rather than in the one the
 system keeps for its home.
 
-`:baselineprofile:connectedNonMinifiedReleaseAndroidTest` only collects the raw profile into
-`baselineprofile/build/outputs/`; it is `:app:generateBaselineProfile` that merges it into the
+`:baselineprofile:app:connectedNonMinifiedReleaseAndroidTest` only collects the raw profile into
+`baselineprofile/app/build/outputs/`; it is `:app:generateBaselineProfile` that merges it into the
 committed files.
 
 The TV launcher has a profile of its own, in `tv/src/release/generated/baselineProfiles/`,
-generated the same way by `:tvbaselineprofile` against a TV emulator or device:
+generated the same way by `:baselineprofile:tv` against a TV emulator or device:
 
 ```bash
-./gradlew :tv:generateBaselineProfile                              # regenerate, writes into tv/src/release/
-./gradlew :tvbaselineprofile:connectedBenchmarkReleaseAndroidTest  # measure cold start
+./gradlew :tv:generateBaselineProfile                               # regenerate, writes into tv/src/release/
+./gradlew :baselineprofile:tv:connectedBenchmarkReleaseAndroidTest  # measure cold start
 ```
 
 With more than one device connected, `ANDROID_SERIAL=<serial>` in front of the command picks the
@@ -1018,8 +1018,8 @@ before/after comparisons do. Two things in the report mislead on first reading: 
 test classes the variant disables is reported as a `<failure>` with an
 `AssumptionViolatedException`, which is expected and does not fail the task, and the Gradle output
 names no cause when a test really fails — that is in
-`baselineprofile/build/outputs/androidTest-results/connected/<variant>/`, in `TEST-<device>.xml` and
-the `logcat-*.txt` next to it.
+`baselineprofile/app/build/outputs/androidTest-results/connected/<variant>/` (for the TV under
+`baselineprofile/tv/`), in `TEST-<device>.xml` and the `logcat-*.txt` next to it.
 
 If a run fails with `Target package app.cue.launcher is not running` and that logcat shows
 `Failed to mount /data_mirror/data_de/null/0/app.cue.launcher`, the emulator's storage mirror is
@@ -1048,7 +1048,7 @@ adb uninstall app.cue.launcher && adb uninstall app.cue.launcher.baselineprofile
 | `app/` | the phone launcher, Cue: React & Act |
 | `designsystem/` | the design system core shared by the phone and the TV launcher: tokens, contrast engine, type, motion, MDI glyphs, theme |
 | `engine/` | the scenario engine, the scenario model it evaluates and the scenario format, plain Kotlin on the JVM without the Android SDK, in the packages they had in the phone launcher: `engine` (the vault reader in `engine/safe/`), the model with the TV scenes' `Scene` and the format — `ScenarioFormat`, its reader, the validator and the length caps, the whole-configuration envelope — in `data.scenario`, and the few `data.calendar` and `data.ha` types it reads, the bridge's `X25519`, `Hkdf` and `ChaCha20Poly1305` in `system.bridge`, the license texts' `reflowLicense` in `system.licenses` (new with the TV launcher — the phone had it in `feature.settings`), and over them, in `system.tvmanage`, the wire of the TV configuration protocol both launchers speak — handshake, records, frames and the pairing code's `PairingOffer`; the phone launcher uses all of it, the TV launcher the model, the format and the evaluation rules for its scenes. Its tests' fakes, scenario builders and vault fixtures sit in `src/testFixtures/`, shared with the phone launcher's tests. The Compose compiler runs over it with `app/compose-stability.conf`, so the model's classes stay as stable in the phone launcher's composables as they were inside it |
-| `tv/` | the TV launcher, a separate APK under the same applicationId, minSdk 34; it follows `:app`'s Metro conventions — the singletons live in `di/TvGraph`, which `TvApplication` holds as `CueApplication` holds `AppGraph`, the home screen gets its sources as one unscoped `TvHomeServices`, and WorkManager builds the News worker through `TvWorkerFactory`, so the worker's class name is the job's stored key; `TvTokens` holds only the TV layer of the design system, `AccentRoles` derives the accent family from the accent each profile picks, and `TvTokensContractTest` keeps both to the design's `tokens.json` (the test resource `tv/src/test/resources/design/tokens.json`) — the derived family by feeding the design's accent through the derivation, and the few values the owner overrode by its list of overrides; `continuewatching/` reads Watch Next behind `ContinueWatchingSource` for the Continue row and keeps the titles hidden from it in a Room database of its own (schema in `tv/schemas/`), `apps/` lists the TV apps and holds the dock's order rules and the Apps grid's column rules, `settings/` is the per-profile store with the Streaming Availability key sealed under a Keystore key and the TV's `LicenseNotice` list, `news/` is the News data — the Streaming Availability client, the Room cache with the titles hidden from it (schema in `tv/schemas/`), the daily WorkManager refresh and the rules, applied at read, for which titles the row shows and in which genre, `system/` the system screens the header opens (search, Google TV's profile chooser, settings) in their order of fallbacks and the minute ticks, `scenes/` the scenes — `SceneStore` keeps the documents as files read through the shared format, `SceneRules` picks the scene in force with the engine's rules over the clock and the switch by hand stored in the settings, `TvScenes` works it out while the screen collects it, and `HomeRows` with its siblings turns the winner's look into the dock, the rows, the genre and the accent — `manage/` the management from a phone — `ManageServer` and `ManageConnection` the listener and one connection of `docs/tv-config-protocol.md` over the wire shared in `:engine`, `TvConfig` the configuration a phone reads and writes, `PinGate` the parent PIN of a child's profile and `TvManage` what ties them to the screen — `notifications/` the notification listener behind the header's bell (`ShadeLink` binds it only while the screen is started) with the access screens it tries in order, and `home/` is the screen: header, hero, Continue row, dock, News row with its detail, Apps grid, the Discover page, the rows' filter cards with the filter panel (`HomeFilters`, the News row's genres derived in `NewsFeed`) and the options, profile, settings and notification panels, with `TvHomeState` moving focus between them and keeping the anchor focus returns to from the header; the glass blurs live through Haze on the header, the dock's tray and the side panels only (`home/Glass.kt`, the backdrop and the scrolling content as its two sources), and `TvAppearance` turns it opaque and every move into a jump when the animator duration scale is zero, Android TV having no reduce-transparency switch; its baseline profile is generated into `tv/src/release/generated/baselineProfiles/` by `:tvbaselineprofile` |
+| `tv/` | the TV launcher, a separate APK under the same applicationId, minSdk 34; it follows `:app`'s Metro conventions — the singletons live in `di/TvGraph`, which `TvApplication` holds as `CueApplication` holds `AppGraph`, the home screen gets its sources as one unscoped `TvHomeServices`, and WorkManager builds the News worker through `TvWorkerFactory`, so the worker's class name is the job's stored key; `TvTokens` holds only the TV layer of the design system, `AccentRoles` derives the accent family from the accent each profile picks, and `TvTokensContractTest` keeps both to the design's `tokens.json` (the test resource `tv/src/test/resources/design/tokens.json`) — the derived family by feeding the design's accent through the derivation, and the few values the owner overrode by its list of overrides; `continuewatching/` reads Watch Next behind `ContinueWatchingSource` for the Continue row and keeps the titles hidden from it in a Room database of its own (schema in `tv/schemas/`), `apps/` lists the TV apps and holds the dock's order rules and the Apps grid's column rules, `settings/` is the per-profile store with the Streaming Availability key sealed under a Keystore key and the TV's `LicenseNotice` list, `news/` is the News data — the Streaming Availability client, the Room cache with the titles hidden from it (schema in `tv/schemas/`), the daily WorkManager refresh and the rules, applied at read, for which titles the row shows and in which genre, `system/` the system screens the header opens (search, Google TV's profile chooser, settings) in their order of fallbacks and the minute ticks, `scenes/` the scenes — `SceneStore` keeps the documents as files read through the shared format, `SceneRules` picks the scene in force with the engine's rules over the clock and the switch by hand stored in the settings, `TvScenes` works it out while the screen collects it, and `HomeRows` with its siblings turns the winner's look into the dock, the rows, the genre and the accent — `manage/` the management from a phone — `ManageServer` and `ManageConnection` the listener and one connection of `docs/tv-config-protocol.md` over the wire shared in `:engine`, `TvConfig` the configuration a phone reads and writes, `PinGate` the parent PIN of a child's profile and `TvManage` what ties them to the screen — `notifications/` the notification listener behind the header's bell (`ShadeLink` binds it only while the screen is started) with the access screens it tries in order, and `home/` is the screen: header, hero, Continue row, dock, News row with its detail, Apps grid, the Discover page, the rows' filter cards with the filter panel (`HomeFilters`, the News row's genres derived in `NewsFeed`) and the options, profile, settings and notification panels, with `TvHomeState` moving focus between them and keeping the anchor focus returns to from the header; the glass blurs live through Haze on the header, the dock's tray and the side panels only (`home/Glass.kt`, the backdrop and the scrolling content as its two sources), and `TvAppearance` turns it opaque and every move into a jump when the animator duration scale is zero, Android TV having no reduce-transparency switch; its baseline profile is generated into `tv/src/release/generated/baselineProfiles/` by `:baselineprofile:tv` |
 | `README.md` | the user documentation |
 | `CONTRIBUTING.md` | this file: the contributor documentation |
 | `docs/scenario-format.md` | the reference of the scenario JSON, `schemaVersion 1` |
@@ -1062,8 +1062,8 @@ adb uninstall app.cue.launcher && adb uninstall app.cue.launcher.baselineprofile
 | `fixtures/vault/` | the vault format's test vectors, `vectors.json` and the `*.cuevault` files, CC0-1.0 like the spec; the canonical copy, which Cue Vault's repository mirrors with its `tools/sync-vectors.sh` and checks byte for byte |
 | `fixtures/baselineprofile/` | the whole configuration the baseline profile journeys seed the measured app with; packaged into the test APK only, not an example to import |
 | `ha/launcher_event.yaml`, `ha/launcher_event.cs.yaml` | the Home Assistant blueprint in English and Czech, packaged into the APK straight from here |
-| `baselineprofile/` | baseline profile generator for the phone launcher |
-| `tvbaselineprofile/` | baseline profile generator for the TV launcher |
+| `baselineprofile/app/` | baseline profile generator for the phone launcher |
+| `baselineprofile/tv/` | baseline profile generator for the TV launcher |
 | `config/detekt/detekt.yml` | deviations from the default detekt config |
 | `scripts/background-audit.sh` | emulator check that nothing needless runs while the home screen is not shown |
 | `scripts/cuevault.py`, `scripts/cuevault-requirements.txt` | the vault format's reference implementation and recovery tool (`extract`, `create`, `vectors`), and its dependencies pinned with hashes; CC0-1.0, not GPL |

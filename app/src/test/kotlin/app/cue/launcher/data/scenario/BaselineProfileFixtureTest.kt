@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.File
 
-// The :baselineprofile journeys import this file into the measured app before they collect, and
+// The :baselineprofile:app journeys import this file into the measured app before they collect, and
 // look for the names below on its home screen, so a drift here would quietly profile a different
 // home screen — or fail the run on the device.
 class BaselineProfileFixtureTest {

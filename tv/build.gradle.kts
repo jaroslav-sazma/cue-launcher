@@ -199,5 +199,5 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.client.mock)
 
-    baselineProfile(project(":tvbaselineprofile"))
+    baselineProfile(project(":baselineprofile:tv"))
 }

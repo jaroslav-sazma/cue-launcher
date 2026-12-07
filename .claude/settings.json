@@ -28,8 +28,7 @@
       "denyWrite": [
         "app/src",
         "app/build.gradle.kts",
-        "baselineprofile/src",
-        "baselineprofile/build.gradle.kts",
+        "baselineprofile",
         "designsystem/src",
         "designsystem/build.gradle.kts",
         "engine/src",
