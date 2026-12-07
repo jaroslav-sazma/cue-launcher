@@ -8,11 +8,6 @@ import org.junit.jupiter.api.Test
 class SystemRoutesTest {
 
     @Test
-    fun `search tries Google TV's search, then the assistant, then web search`() {
-        assertEquals(listOf(SystemRoute.GlobalSearch, SystemRoute.Assist, SystemRoute.WebSearch), searchRoutes)
-    }
-
-    @Test
     fun `switching a profile tries Google TV's chooser before the settings`() {
         val settings = listOf(SystemRoute.ProfileSettings, SystemRoute.AccountSettings, SystemRoute.Settings)
 
@@ -24,13 +19,13 @@ class SystemRoutesTest {
     fun `the first route that starts wins and the rest are not tried`() {
         val tried = mutableListOf<SystemRoute>()
 
-        val opened = firstStarted(searchRoutes, { it }) { route ->
+        val opened = firstStarted(switchProfileRoutes, { it }) { route ->
             tried += route
-            if (route == SystemRoute.GlobalSearch) throw ActivityNotFoundException("no search")
+            if (route == SystemRoute.ProfileChooser) throw ActivityNotFoundException("no chooser")
         }
 
-        assertEquals(SystemRoute.Assist, opened)
-        assertEquals(listOf(SystemRoute.GlobalSearch, SystemRoute.Assist), tried)
+        assertEquals(SystemRoute.ProfileSettings, opened)
+        assertEquals(listOf(SystemRoute.ProfileChooser, SystemRoute.ProfileSettings), tried)
     }
 
     @Test
@@ -44,6 +39,6 @@ class SystemRoutesTest {
 
     @Test
     fun `nothing that starts is reported for the toast`() {
-        assertNull(firstStarted(searchRoutes, { it }) { throw ActivityNotFoundException("nothing") })
+        assertNull(firstStarted(switchProfileRoutes, { it }) { throw ActivityNotFoundException("nothing") })
     }
 }

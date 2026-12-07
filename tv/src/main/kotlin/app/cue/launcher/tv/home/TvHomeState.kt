@@ -40,7 +40,6 @@ import app.cue.launcher.tv.settings.normalizedNewsKey
 import app.cue.launcher.tv.system.ProfileInfo
 import app.cue.launcher.tv.system.SystemRoute
 import app.cue.launcher.tv.system.manageProfilesRoutes
-import app.cue.launcher.tv.system.searchRoutes
 import app.cue.launcher.tv.system.switchProfileRoutes
 
 enum class HomeArea { Continue, Dock, News, Inputs }
@@ -334,7 +333,7 @@ internal class TvHomeState(
     fun onHeaderOk(item: HeaderItem) {
         when (item) {
             HeaderItem.Profile -> panel = HeaderPanel.Profiles(profileEntries(actions.profile()))
-            HeaderItem.Search -> openSearch()
+            HeaderItem.Search -> openStoreSearch()
             is HeaderItem.Tab -> selectPage(item.page)
             HeaderItem.Settings -> openSettings(PanelReturn.Settings, SettingsPage.Main)
             HeaderItem.Notifications -> bell.open()
@@ -602,7 +601,6 @@ internal class TvHomeState(
             LaunchKind.Continue, LaunchKind.News -> R.string.tv_toast_open_failed
             LaunchKind.App -> R.string.tv_toast_app_failed
             LaunchKind.StoreSearch -> R.string.tv_toast_store_failed
-            LaunchKind.Search -> R.string.tv_toast_search_failed
             LaunchKind.Input -> R.string.tv_toast_input_failed
         }
         toast.show(actions.string(failed))
@@ -870,15 +868,6 @@ internal class TvHomeState(
     private fun openService(packageName: String) {
         if (!launches.record(LaunchKind.App, packageName, actions.launchApp(packageName))) {
             toast.show(actions.string(R.string.tv_toast_app_failed))
-        }
-    }
-
-    // The route that opened is the one 2× Home opens again.
-    private fun openSearch() {
-        val route = actions.open(searchRoutes)
-        val relaunch = route?.let { Relaunch { actions.open(listOf(it)) != null } }
-        if (!launches.record(LaunchKind.Search, LaunchKind.Search.name, relaunch)) {
-            toast.show(actions.string(R.string.tv_toast_search_failed))
         }
     }
 

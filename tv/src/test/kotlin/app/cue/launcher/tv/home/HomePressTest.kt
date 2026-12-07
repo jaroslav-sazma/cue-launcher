@@ -92,7 +92,6 @@ class HomePressTest {
             LaunchKind.News to "c1" to { home.state.openNews(home.news("c1")) },
             LaunchKind.App to YOUTUBE to { home.state.launch(home.app(YOUTUBE)) },
             LaunchKind.StoreSearch to LaunchKind.StoreSearch.name to { home.state.openStoreSearch() },
-            LaunchKind.Search to LaunchKind.Search.name to { home.state.onHeaderOk(HeaderItem.Search) },
         )
 
         launches.forEach { (expected, launch) ->
@@ -103,7 +102,7 @@ class HomePressTest {
         home.state.showDockOptions(home.app(NETFLIX))
         home.state.choose(requireNotNull(home.state.options), AppOption.Launch)
         assertEquals(NETFLIX, home.state.launches.last?.key)
-        assertEquals(listOf("j1", "c1", YOUTUBE, STORE, "GlobalSearch", NETFLIX), home.actions.launched)
+        assertEquals(listOf("j1", "c1", YOUTUBE, STORE, NETFLIX), home.actions.launched)
     }
 
     @Test

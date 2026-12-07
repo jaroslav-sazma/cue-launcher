@@ -3,7 +3,7 @@ package app.cue.launcher.tv.home
 import app.cue.launcher.tv.TvTokens
 import app.cue.launcher.tv.continuewatching.ContinueItem
 
-enum class LaunchKind { Continue, News, App, StoreSearch, Search, Input }
+enum class LaunchKind { Continue, News, App, StoreSearch, Input }
 
 enum class HomeOutcome { Reset, AlreadyAtStart, Relaunched }
 

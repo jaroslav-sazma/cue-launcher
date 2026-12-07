@@ -76,13 +76,12 @@
     <string name="tv_toast_no_options">No more options here – just press OK</string>
 
     <string name="tv_header_hint_profile">Switch profile</string>
-    <string name="tv_header_hint_search">Search Google TV</string>
+    <string name="tv_header_hint_search">Search apps and games on Google Play</string>
     <string name="tv_header_hint_top">To the start of this section</string>
     <string name="tv_header_hint_switch">Switch to %1$s</string>
     <string name="tv_header_hint_settings">Launcher settings</string>
     <string name="tv_hint_down" translatable="false">↓</string>
     <string name="tv_header_hint_anchor">Back to the outlined item</string>
-    <string name="tv_toast_search_failed">Search can\'t be opened</string>
     <string name="tv_profiles_kicker">Google TV</string>
     <string name="tv_profiles_title">Who\'s watching?</string>
     <string name="tv_profile_current">This profile · active</string>

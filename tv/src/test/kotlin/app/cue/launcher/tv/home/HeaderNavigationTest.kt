@@ -15,7 +15,6 @@ import app.cue.launcher.tv.settings.StoredDock
 import app.cue.launcher.tv.system.ProfileInfo
 import app.cue.launcher.tv.system.SystemRoute
 import app.cue.launcher.tv.system.manageProfilesRoutes
-import app.cue.launcher.tv.system.searchRoutes
 import app.cue.launcher.tv.system.switchProfileRoutes
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -272,23 +271,24 @@ class HeaderNavigationTest {
     }
 
     @Test
-    fun `OK on Search tries the search routes in order and says when none opened`() {
+    fun `OK on Search opens the search of Google Play, the one under the Apps grid`() {
         val home = Home()
-        home.actions.opens = null
 
         home.state.onHeaderOk(HeaderItem.Search)
 
-        assertEquals(listOf(searchRoutes), home.actions.opened)
-        assertEquals(home.actions.string(R.string.tv_toast_search_failed), home.state.toast.message?.text)
+        assertEquals(1, home.actions.storeSearches)
+        assertEquals(LaunchKind.StoreSearch, home.state.launches.last?.kind)
+        assertNull(home.state.toast.message)
     }
 
     @Test
-    fun `OK on Search that opens something says nothing`() {
+    fun `OK on Search says when Google Play cannot be opened`() {
         val home = Home()
+        home.actions.storeOpens = false
 
         home.state.onHeaderOk(HeaderItem.Search)
 
-        assertNull(home.state.toast.message)
+        assertEquals(home.actions.string(R.string.tv_toast_store_failed), home.state.toast.message?.text)
     }
 
     @Test
@@ -667,6 +667,8 @@ class HeaderNavigationTest {
         var opens: SystemRoute? = SystemRoute.Settings
         var sealWorks = true
         var clearWorks = true
+        var storeOpens = true
+        var storeSearches = 0
         val opened = mutableListOf<List<SystemRoute>>()
         val storedKeys = mutableListOf<String>()
         val accents = mutableListOf<Int>()
@@ -674,7 +676,10 @@ class HeaderNavigationTest {
 
         override fun launchApp(packageName: String): Relaunch? = started()
 
-        override fun openStoreSearch(): Relaunch? = started()
+        override fun openStoreSearch(): Relaunch? {
+            storeSearches++
+            return if (storeOpens) started() else null
+        }
 
         override fun editDock(edit: (List<String>) -> List<String>) = Unit
 

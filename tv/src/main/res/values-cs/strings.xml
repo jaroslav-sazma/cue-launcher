@@ -82,12 +82,11 @@
     <string name="tv_toast_no_options">Tady nejsou další volby – stačí OK</string>
 
     <string name="tv_header_hint_profile">Přepnout profil</string>
-    <string name="tv_header_hint_search">Hledat v Google TV</string>
+    <string name="tv_header_hint_search">Hledat aplikace a hry v Google Play</string>
     <string name="tv_header_hint_top">Na začátek sekce</string>
     <string name="tv_header_hint_switch">Přepnout na %1$s</string>
     <string name="tv_header_hint_settings">Nastavení launcheru</string>
     <string name="tv_header_hint_anchor">Zpět na orámovanou položku</string>
-    <string name="tv_toast_search_failed">Vyhledávání nejde otevřít</string>
     <string name="tv_profiles_kicker">Google TV</string>
     <string name="tv_profiles_title">Kdo se dívá?</string>
     <string name="tv_profile_current">Tento profil · aktivní</string>

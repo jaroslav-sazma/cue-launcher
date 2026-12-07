@@ -1759,7 +1759,8 @@ From the top, the home screen has the header, the detail of whatever has focus,
   button arrives with the Home Assistant integration. ↑ from the rows lands on the section you are
   in, ← and → walk along the bar, and nothing on the page changes until you press OK. ↓ or Back
   takes you back to the card you came from, which stays outlined while you are up there.
-  **Search** opens Google TV's own search.
+  **Search** opens the search of Google Play, the same as **Search apps and games** under the Apps
+  grid.
 - **Continue watching** is what the TV itself knows you have in progress: the list behind Google
   TV's own row of that name, newest first. Apps such as Netflix, Disney+, SkyShowtime or Jellyfin
   can fill the row in; which ones do depends on the app and the TV. Each card carries the service's
@@ -1975,13 +1976,14 @@ adb shell pm disable-user --user 0 com.google.android.tungsten.setupwraith
 
 The first names Cue: React & Act the TV's home app, the second switches off the Google TV home
 screen for the main profile, and the third switches off the setup wizard, whose protected
-recovery screen would otherwise catch the Home button. Worth knowing before: links from Google's
-search results and the Assistant to Google TV's own title pages stop opening while its home
-screen is off, a big system update may switch both packages back on (the same commands then apply
-again), and a kids profile keeps Google's home screen — the commands act on the main profile
-only. Everything comes back with the two lines below; the home role may stay with the launcher,
-but once Google's home screen is on again the system prefers it for the Home button and the boot
-either way:
+recovery screen would otherwise catch the Home button. Worth knowing before: the Google Assistant
+stops working altogether while Google's home screen is off — every request, spoken or typed, ends
+with an error that the Assistant is having trouble processing it — and Android does not let you
+switch off only the home screen and keep the rest. A big system update may also switch both
+packages back on (the same commands then apply again), and a kids profile keeps Google's home
+screen — the commands act on the main profile only. Everything comes back with the two lines
+below; the home role may stay with the launcher, but once Google's home screen is on again the
+system prefers it for the Home button and the boot either way:
 
 ```
 adb shell pm enable com.google.android.apps.tv.launcherx
@@ -1993,7 +1995,7 @@ adb shell pm enable com.google.android.tungsten.setupwraith
 similar that can remap the Home button, and point its single press at the app **Cue:** — leave
 the double press alone, the launcher counts two Home presses itself. This path is not something
 this project has tried; the TV then still boots into Google's home screen, and one press of Home
-leads away from it.
+leads away from it, but the Assistant keeps working.
 
 ---
 
