@@ -6,13 +6,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,8 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import app.cue.launcher.R
 import app.cue.launcher.data.scenario.Condition
@@ -251,7 +252,7 @@ private fun countryOptions(state: TvState?, chosen: String?, locale: java.util.L
 @Composable
 private fun TvNewsKey(tv: PairedTv, config: TvConfig, actions: TvProfileActions) {
     val scope = rememberCoroutineScope()
-    var key by remember { mutableStateOf("") }
+    val key = remember { TextFieldState() }
     var failed by remember { mutableStateOf(false) }
     val status = when {
         tv.newsKey != null -> stringResource(R.string.tv_news_key_pending)
@@ -259,16 +260,13 @@ private fun TvNewsKey(tv: PairedTv, config: TvConfig, actions: TvProfileActions)
         else -> stringResource(keyStatusText(config.keyStatus))
     }
     SettingsRow(label = stringResource(R.string.tv_news_key), detail = status)
-    OutlinedTextField(
-        value = key,
-        onValueChange = { key = it.filterNot(Char::isWhitespace).take(MAX_KEY_CHARS) },
+    OutlinedSecureTextField(
+        state = key,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = Tokens.Settings.surfacePadding),
         label = { Text(text = stringResource(R.string.tv_news_key_field)) },
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
-        singleLine = true,
+        inputTransformation = NewsKeyInput,
     )
     Note(text = stringResource(R.string.tv_news_key_note))
     if (failed) Message(text = stringResource(R.string.tv_news_key_failed))
@@ -278,14 +276,14 @@ private fun TvNewsKey(tv: PairedTv, config: TvConfig, actions: TvProfileActions)
     ) {
         FilledTonalButton(
             onClick = {
-                val typed = key
+                val typed = key.text.toString()
                 scope.launch {
                     failed = !actions.management.setNewsKey(actions.pairId, typed)
-                    if (!failed) key = ""
+                    if (!failed) key.clearText()
                 }
             },
             shapes = ButtonDefaults.shapes(),
-            enabled = key.isNotEmpty(),
+            enabled = key.text.isNotEmpty(),
         ) {
             Text(text = stringResource(R.string.tv_news_key_set))
         }
@@ -297,6 +295,14 @@ private fun TvNewsKey(tv: PairedTv, config: TvConfig, actions: TvProfileActions)
                 Text(text = stringResource(R.string.tv_news_key_remove))
             }
         }
+    }
+}
+
+private object NewsKeyInput : InputTransformation {
+    override fun TextFieldBuffer.transformInput() {
+        val typed = toString()
+        val cleaned = typed.filterNot(Char::isWhitespace).take(MAX_KEY_CHARS)
+        if (cleaned != typed) replace(0, typed.length, cleaned)
     }
 }
 
