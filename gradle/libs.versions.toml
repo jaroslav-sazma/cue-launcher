@@ -41,7 +41,7 @@ tvMaterial = "1.1.0"             # Compose for TV, for the :tv module only
 coil = "3.6.3"                   # images of the TV launcher's rows, :tv only
 work = "2.12.0"                  # the TV launcher's daily News refresh, :tv only
 haze = "2.2.0"                   # the TV launcher's live glass blur, :tv only
-zxing = "3.5.3"                  # the pairing code of Manage from phone: drawn by :tv, read by :app
+zxing = "3.5.4"                  # the pairing code of Manage from phone: drawn by :tv, read by :app
 camerax = "1.7.0"                # the phone's scanner of that code, :app only
 
 [libraries]
