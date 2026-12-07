@@ -98,6 +98,6 @@ internal class ProviderInputStream(input: InputStream) : FilterInputStream(input
     // A read-only stream that fails to close changes nothing about what was read, and an unlock that
     // already opened the vault must not turn into an error here.
     override fun close() {
-        runCatching { super.close() }
+        val _ = runCatching { super.close() }
     }
 }

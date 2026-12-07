@@ -72,7 +72,7 @@ internal fun HomeAssistantScreen(
     // Leaving while a save still ends the old session would cancel it with the screen's scope, and
     // the warning that it could not be ended would never be seen.
     val leave = { if (screen.saving) Unit else if (screen.dirty) leaving = true else onClose() }
-    val save = { scope.launch { saveConfig(screen, configs, setup, flash) } }
+    val save: () -> Unit = { scope.launch { saveConfig(screen, configs, setup, flash) } }
 
     BackHandler(enabled = screen.dirty || screen.saving) { leave() }
 

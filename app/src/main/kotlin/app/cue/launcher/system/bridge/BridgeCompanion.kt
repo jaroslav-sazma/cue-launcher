@@ -96,7 +96,7 @@ class BridgeCompanion(private val application: Application) {
         val manager = manager ?: return
         val associations = runCatching { manager.myAssociations }.getOrDefault(emptyList())
         associations.forEach { info ->
-            runCatching { manager.stopObservingDevicePresence(presenceRequest(info.id)) }
+            val _ = runCatching { manager.stopObservingDevicePresence(presenceRequest(info.id)) }
             runCatching { manager.disassociate(info.id) }
                 .onSuccess { BridgeLog.info("association ${info.id} removed") }
                 .onFailure { BridgeLog.info("association ${info.id} could not be removed: ${it.javaClass.simpleName}") }

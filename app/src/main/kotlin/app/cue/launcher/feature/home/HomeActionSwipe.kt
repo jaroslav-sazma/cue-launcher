@@ -65,7 +65,7 @@ fun Modifier.homeActionSwipe(enabled: () -> Boolean, onAction: () -> Unit): Modi
                 if (fired) change.consume()
                 true
             }
-            follow(last)
+            val _ = follow(last)
             followPointer(down.id, PointerEventPass.Initial, follow)
         }
     }

@@ -141,22 +141,24 @@ internal suspend fun connectL2cap(
         try {
             awaitCancellation()
         } finally {
-            opening.getAndSet(null)?.let { runCatching { it.close() } }
+            val _ = opening.getAndSet(null)?.let { runCatching { it.close() } }
         }
     }
     try {
         withContext(Dispatchers.IO) {
             val socket = route.open()
             opening.set(socket)
-            if (!dial.isActive) runCatching { socket.close() }
+            if (!dial.isActive) {
+                val _ = runCatching { socket.close() }
+            }
             try {
                 // The socket's connect takes no timeout of its own, so the deadline closes it instead.
-                ReadDeadline { runCatching { socket.close() } }
+                ReadDeadline { val _ = runCatching { socket.close() } }
                     .apply { millis = connectTimeoutMillis }
                     .guard { socket.connect() }
                 L2capChannel.connect(socket, L2capStreams(socket.input, socket.output), bleKey)
             } catch (failure: IOException) {
-                runCatching { socket.close() }
+                val _ = runCatching { socket.close() }
                 // The failure of a socket the watcher closed is the cancellation, not a carrier failure.
                 dial.ensureActive()
                 throw failure

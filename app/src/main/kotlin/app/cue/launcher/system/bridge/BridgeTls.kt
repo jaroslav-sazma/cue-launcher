@@ -133,7 +133,7 @@ internal open class BridgeConnection(
     }
 
     override fun close() {
-        runCatching { carrier.close() }
+        val _ = runCatching { carrier.close() }
     }
 }
 
@@ -203,14 +203,16 @@ class BridgeTlsClient(private val identity: BridgeIdentity) {
                 try {
                     awaitCancellation()
                 } finally {
-                    opening.getAndSet(null)?.let { runCatching { it.close() } }
+                    val _ = opening.getAndSet(null)?.let { runCatching { it.close() } }
                 }
             }
             try {
                 withContext(Dispatchers.IO) {
                     connectBlocking(host, port, expectedFingerprint) { socket ->
                         opening.set(socket)
-                        if (!dial.isActive) runCatching { socket.close() }
+                        if (!dial.isActive) {
+                            val _ = runCatching { socket.close() }
+                        }
                     }
                 }.also { opening.set(null) }
             } finally {
@@ -242,7 +244,7 @@ class BridgeTlsClient(private val identity: BridgeIdentity) {
             handshake(socket, trust)
             return TlsConnection(socket, peerLeaf(socket, expectedFingerprint))
         } catch (failure: IOException) {
-            runCatching { socket.close() }
+            val _ = runCatching { socket.close() }
             throw failure
         }
     }

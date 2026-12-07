@@ -98,7 +98,7 @@ class BridgePairing(
                 } finally {
                     val effects = synchronized(ceremony) { ceremony.cancel() }
                     effects.filterIsInstance<PairingEffect.Send>().forEach { send ->
-                        runCatching { connection.send(send.message) }
+                        val _ = runCatching { connection.send(send.message) }
                     }
                     connection.close()
                 }

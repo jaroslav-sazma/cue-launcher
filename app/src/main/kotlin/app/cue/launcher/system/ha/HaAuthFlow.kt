@@ -67,7 +67,7 @@ class HaAuthFlow(
                 else -> exchange(endpoint, answer[HA_CALLBACK_CODE], clientId)
             }
         } finally {
-            runCatching { server.close() }
+            val _ = runCatching { server.close() }
         }
     }
 

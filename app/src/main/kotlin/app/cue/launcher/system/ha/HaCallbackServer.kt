@@ -141,7 +141,7 @@ private class HaCallbackListener(
             .takeIf { haCallbackStateMatches(state, it[HA_CALLBACK_STATE]) }
             ?.also { respond(socket) }
     } finally {
-        runCatching { socket.close() }
+        val _ = runCatching { socket.close() }
     }
 
     // soTimeout bounds a single read only, so a caller dripping one byte at a time would keep it
@@ -194,14 +194,16 @@ private class HaCallbackSockets(val server: ServerSocket) {
     fun accept(): Socket {
         val socket = server.accept()
         current.set(socket)
-        if (closed) runCatching { socket.close() }
+        if (closed) {
+            val _ = runCatching { socket.close() }
+        }
         return socket
     }
 
     fun close() {
         closed = true
-        runCatching { server.close() }
-        current.getAndSet(null)?.let { runCatching { it.close() } }
+        val _ = runCatching { server.close() }
+        val _ = current.getAndSet(null)?.let { runCatching { it.close() } }
     }
 }
 

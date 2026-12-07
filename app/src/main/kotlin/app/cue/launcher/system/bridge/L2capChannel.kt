@@ -165,7 +165,9 @@ internal object L2capChannel {
             connection = BridgeConnection(streams.input, streams.output, carrier, activity)
             return connection
         } finally {
-            if (connection == null) runCatching { carrier.close() }
+            if (connection == null) {
+                val _ = runCatching { carrier.close() }
+            }
         }
     }
 
@@ -217,7 +219,7 @@ internal object L2capChannel {
 
 private class L2capCarrier(private val socket: Closeable) : BridgeCarrier {
 
-    val deadline = ReadDeadline { runCatching { socket.close() } }
+    val deadline = ReadDeadline { val _ = runCatching { socket.close() } }
 
     override fun setReadTimeout(millis: Int) {
         deadline.millis = millis

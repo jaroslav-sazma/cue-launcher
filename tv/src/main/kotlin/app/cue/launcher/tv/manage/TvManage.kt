@@ -288,7 +288,7 @@ class TvManage(
     private fun onBound(bound: Int?) {
         synchronized(lock) { port = bound }
         if (bound != null) {
-            runCatching { runBlocking { store.rememberPort(bound) } }
+            val _ = runCatching { runBlocking { store.rememberPort(bound) } }
             advertise(bound)
         } else {
             withdraw()
@@ -318,14 +318,14 @@ class TvManage(
             setAttribute("v", MANAGE_PROTOCOL_VERSION.toString())
         }
         val previous = synchronized(lock) { advertised.also { advertised = listener } }
-        previous?.let { runCatching { nsd?.unregisterService(it) } }
+        val _ = previous?.let { runCatching { nsd?.unregisterService(it) } }
         runCatching { nsd?.registerService(info, NsdManager.PROTOCOL_DNS_SD, direct, listener) }
             .onFailure { Log.w(TAG, "Not advertised", it) }
     }
 
     private fun withdraw() {
         val listener = synchronized(lock) { advertised.also { advertised = null } } ?: return
-        runCatching { nsd?.unregisterService(listener) }
+        val _ = runCatching { nsd?.unregisterService(listener) }
     }
 
     private fun publish() {

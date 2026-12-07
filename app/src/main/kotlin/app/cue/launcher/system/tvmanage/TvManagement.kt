@@ -326,7 +326,7 @@ class TvManagement(
         }
 
         fun closeAll() {
-            open.forEach { runCatching { it.close() } }
+            open.forEach { val _ = runCatching { it.close() } }
             open.clear()
         }
     }

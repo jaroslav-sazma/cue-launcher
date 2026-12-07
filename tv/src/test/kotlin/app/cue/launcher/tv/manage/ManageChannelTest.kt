@@ -205,7 +205,7 @@ class ManageChannelTest {
     }
 
     private fun refused(read: () -> Any?) {
-        assertThrows(ManageProtocolException::class.java) { read() }
+        assertThrows(ManageProtocolException::class.java) { val _ = read() }
     }
 
     private fun candidates() = listOf(

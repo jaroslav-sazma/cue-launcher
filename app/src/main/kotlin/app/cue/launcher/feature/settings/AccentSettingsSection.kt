@@ -52,7 +52,7 @@ internal fun AccentSettingsSection(
     val custom = stored.appearance.customAccent
     val scheme = MaterialTheme.colorScheme
     val shown = if (choice == AccentSource.TERTIARY) scheme.tertiary else scheme.primary
-    val choose = { wanted: AccentSource, rgb: Int? -> scope.launch { settings.setAccent(wanted, rgb) } }
+    val choose: (AccentSource, Int?) -> Unit = { wanted, rgb -> scope.launch { settings.setAccent(wanted, rgb) } }
 
     SettingsSection(title = stringResource(R.string.settings_accent_section), modifier = modifier) {
         Note(text = stringResource(R.string.settings_accent_hint))

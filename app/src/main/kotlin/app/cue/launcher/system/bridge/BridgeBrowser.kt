@@ -114,8 +114,10 @@ class BridgeBrowser(private val application: Application) {
                     discovering = false
                 }
             }
-            if (wasDiscovering) runCatching { manager.stopServiceDiscovery(discovery) }
-            callbacks.forEach { runCatching { manager.unregisterServiceInfoCallback(it) } }
+            if (wasDiscovering) {
+                val _ = runCatching { manager.stopServiceDiscovery(discovery) }
+            }
+            callbacks.forEach { val _ = runCatching { manager.unregisterServiceInfoCallback(it) } }
         }
 
         private fun resolve(service: NsdServiceInfo) {

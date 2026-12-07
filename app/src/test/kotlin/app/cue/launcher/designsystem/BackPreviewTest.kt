@@ -33,7 +33,7 @@ class BackPreviewTest {
     @Test
     fun `the preview grows with the drag`() {
         val steps = (0..10).map { step -> backPreviewTravel(step / 10f) }
-        steps.zipWithNext { previous, next ->
+        steps.zipWithNext().forEach { (previous, next) ->
             assertTrue(next > previous, "the preview must grow: $previous → $next")
         }
     }

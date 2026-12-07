@@ -165,7 +165,7 @@ class ManageConnectionTest {
             took.set((System.nanoTime() - started) / 1_000_000)
         }.use { link ->
             val output = link.socket.getOutputStream()
-            runCatching {
+            val _ = runCatching {
                 repeat(X25519_KEY_BYTES) {
                     output.write(1)
                     output.flush()
@@ -181,7 +181,7 @@ class ManageConnectionTest {
     @Test
     fun `a session past its hello is no longer held to the handshake's deadline`() {
         val host = FakeHost(dir).apply { phones["p1"] = KEY }
-        Loopback { socket -> runCatching { connection(host, DEADLINE_MS).serve(socket) } }.use { link ->
+        Loopback { socket -> val _ = runCatching { connection(host, DEADLINE_MS).serve(socket) } }.use { link ->
             val phone = link.phone(ChannelKind.Session, KEY)
             assertEquals("hello", phone.receive()?.type)
             Thread.sleep(DEADLINE_MS + 500)
@@ -203,7 +203,7 @@ class ManageConnectionTest {
         talk: (PhoneChannel) -> T,
     ): T =
         Loopback { socket ->
-            runCatching {
+            val _ = runCatching {
                 ManageConnection(host).run(socket.getInputStream(), socket.getOutputStream()) { socket.soTimeout = it }
             }
         }.use { link ->

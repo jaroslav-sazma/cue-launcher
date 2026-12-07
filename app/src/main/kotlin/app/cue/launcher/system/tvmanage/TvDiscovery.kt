@@ -83,8 +83,10 @@ class TvDiscovery(private val application: Application) {
             false
         }
         awaitClose {
-            resolving.values.forEach { runCatching { manager.unregisterServiceInfoCallback(it) } }
-            if (started) runCatching { manager.stopServiceDiscovery(discovery) }
+            resolving.values.forEach { val _ = runCatching { manager.unregisterServiceInfoCallback(it) } }
+            if (started) {
+                val _ = runCatching { manager.stopServiceDiscovery(discovery) }
+            }
         }
     }
 

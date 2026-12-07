@@ -113,7 +113,7 @@ class HaDiscovery(
                     }
             }
         } finally {
-            registered?.let { runCatching { manager.unregisterServiceInfoCallback(it) } }
+            val _ = registered?.let { runCatching { manager.unregisterServiceInfoCallback(it) } }
         }
     }
 

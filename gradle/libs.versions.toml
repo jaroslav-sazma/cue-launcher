@@ -1,7 +1,7 @@
 [versions]
-kotlin = "2.4.21"            # Metro is a compiler plugin built against one Kotlin release (1.6.0
-                             # against 2.4.20): a Kotlin bump is merged only after CI has run it
-                             # together with the current Metro.
+kotlin = "2.5.0"             # Metro is a compiler plugin with an adapter for each Kotlin release
+                             # (the one for 2.5.0 arrived in 1.6.1): a Kotlin bump is merged only
+                             # together with a Metro that has its adapter, after CI has run both.
 agp = "9.5.3"
 # The BOM is used instead of pinning by hand: it holds material3 1.5.0 together with the whole
 # Compose UI 1.13.0 stack, so the stack is consistent by definition. The expressive components
@@ -12,11 +12,11 @@ agp = "9.5.3"
 # and once it is no longer read the rows silently glide on every press.
 composeBom = "2026.11.01"
 navigation3 = "1.2.2"
-metro = "1.6.0"
+metro = "1.6.1"
 room = "2.8.5"
 ktor = "3.6.2"
-ksp = "2.3.14"               # KSP versions its own way since 2.3.0, and 2.3.14 is built
-                             # against Kotlin 2.3.20. The pairing with 2.4.21 is verified:
+ksp = "2.3.15"               # KSP versions its own way since 2.3.0, and 2.3.15 is built
+                             # against Kotlin 2.3.20. The pairing with 2.5.0 is verified:
                              # Room codegen runs and the *Dao_Impl classes land in the APK.
 coroutines = "1.11.0"
 serialization = "1.13.0"     # kotlinx-serialization-json

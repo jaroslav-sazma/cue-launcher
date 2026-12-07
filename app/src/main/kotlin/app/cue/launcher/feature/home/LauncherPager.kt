@@ -86,7 +86,7 @@ fun LauncherPager(
     val pageLabels = LauncherPage.entries.map { page -> stringResource(page.labelRes) }
     val state = rememberPagerState(initialPage = LauncherPage.HOME.index) { pageCount }
     val scope = rememberCoroutineScope()
-    val goToPage = { page: Int -> scope.launch { state.animateScrollToPage(page) } }
+    val goToPage: (Int) -> Unit = { page -> scope.launch { state.animateScrollToPage(page) } }
     val overlay = remember { HomeOverlayState() }
     val overlayProgress = rememberOverlayProgress(overlay)
 
