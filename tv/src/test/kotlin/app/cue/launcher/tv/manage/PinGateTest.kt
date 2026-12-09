@@ -46,28 +46,86 @@ class PinGateTest {
     fun `five wrong tries lock it, twice as long with every wrong try after, and a right one clears it`() {
         var state = ManageState(pin = gate.create("2468"))
         repeat(PinGate.FREE_TRIES - 1) { state = gate.after(state, gate.check(state, "0000")) }
-        assertEquals(0, state.pinLockedUntil)
+        assertEquals(0, state.pinLockMillis)
 
         state = gate.after(state, gate.check(state, "0000"))
-        assertEquals(now + PinGate.FIRST_LOCK_MILLIS, state.pinLockedUntil)
-        assertEquals(PinCheck.Locked(state.pinLockedUntil), gate.check(state, "2468"))
+        assertEquals(now to PinGate.FIRST_LOCK_MILLIS, state.pinLockStart to state.pinLockMillis)
+        assertEquals(PinCheck.Locked(PinGate.FIRST_LOCK_MILLIS), gate.check(state, "2468"))
 
-        now = state.pinLockedUntil
+        now += PinGate.FIRST_LOCK_MILLIS
         state = gate.after(state, gate.check(state, "0000"))
-        assertEquals(now + 2 * PinGate.FIRST_LOCK_MILLIS, state.pinLockedUntil)
+        assertEquals(now to 2 * PinGate.FIRST_LOCK_MILLIS, state.pinLockStart to state.pinLockMillis)
 
         repeat(20) {
-            now = state.pinLockedUntil
+            now += state.pinLockMillis
             state = gate.after(state, gate.check(state, "0000"))
         }
-        assertEquals(now + PinGate.MAX_LOCK_MILLIS, state.pinLockedUntil)
-        now = state.pinLockedUntil
+        assertEquals(PinGate.MAX_LOCK_MILLIS, state.pinLockMillis)
+        now += state.pinLockMillis
 
         val right = gate.check(state, "2468")
         assertEquals(PinCheck.Right, right)
         state = gate.after(state, right)
         assertEquals(0, state.pinFailures)
-        assertEquals(0, state.pinLockedUntil)
+        assertEquals(0L to 0L, state.pinLockStart to state.pinLockMillis)
+    }
+
+    // The gate is given no wall clock at all: setting the TV's date forward or back moves nothing.
+    @Test
+    fun `a lock runs on the time since boot, to the millisecond`() {
+        var state = locked()
+
+        now += PinGate.FIRST_LOCK_MILLIS - 1
+        assertEquals(PinCheck.Locked(1), gate.check(state, "2468"))
+        state = gate.after(state, gate.check(state, "2468"))
+
+        now += 1
+        assertEquals(PinCheck.Right, gate.check(state, "2468"))
+    }
+
+    @Test
+    fun `a reboot starts the lock over from the first look after it, and it then ends`() {
+        var state = locked()
+        now = 5_000
+
+        val check = gate.check(state, "2468")
+        assertEquals(PinCheck.Locked(PinGate.FIRST_LOCK_MILLIS), check)
+        state = gate.after(state, check)
+        assertEquals(5_000, state.pinLockStart)
+
+        now = 5_000 + PinGate.FIRST_LOCK_MILLIS - 1
+        assertEquals(PinCheck.Locked(1), gate.check(state, "2468"))
+        now = 5_000 + PinGate.FIRST_LOCK_MILLIS
+        assertEquals(PinCheck.Right, gate.check(state, "2468"))
+    }
+
+    @Test
+    fun `a reboot whose uptime has passed the lock's start keeps it until its end, never later`() {
+        val state = locked()
+        val start = state.pinLockStart
+
+        now = start + 1
+        assertEquals(PinCheck.Locked(PinGate.FIRST_LOCK_MILLIS - 1), gate.check(state, "2468"))
+        assertEquals(state, gate.after(state, gate.check(state, "2468")))
+        now = start + PinGate.FIRST_LOCK_MILLIS
+        assertEquals(PinCheck.Wrong, gate.check(state, "0000"))
+    }
+
+    @Test
+    fun `the longest lock found after a reboot is no longer than it was`() {
+        var state = locked().copy(pinLockMillis = PinGate.MAX_LOCK_MILLIS)
+        now = 0
+        state = gate.after(state, gate.check(state, "2468"))
+
+        now = PinGate.MAX_LOCK_MILLIS
+        assertEquals(PinCheck.Right, gate.check(state, "2468"))
+    }
+
+    private fun locked(): ManageState {
+        var state = ManageState(pin = gate.create("2468"))
+        repeat(PinGate.FREE_TRIES) { state = gate.after(state, gate.check(state, "0000")) }
+        assertEquals(PinCheck.Locked(PinGate.FIRST_LOCK_MILLIS), gate.check(state, "2468"))
+        return state
     }
 
     @Test

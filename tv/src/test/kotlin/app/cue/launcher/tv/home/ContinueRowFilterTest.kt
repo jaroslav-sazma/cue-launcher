@@ -1,6 +1,5 @@
 package app.cue.launcher.tv.home
 
-import app.cue.launcher.tv.continuewatching.ContinueState
 import app.cue.launcher.tv.home.RowFiltersTest.Companion.JELLYFIN
 import app.cue.launcher.tv.home.RowFiltersTest.Companion.NETFLIX
 import app.cue.launcher.tv.home.RowFiltersTest.Companion.continueItem
@@ -89,7 +88,7 @@ class ContinueRowFilterTest {
     fun `the hidden titles the store keeps stay out of a row read anew, as after a restart`() {
         val row = ContinueRowState()
 
-        row.accept(ContinueState.Items(titles()), permanentlyDenied = false, hidden = mapOf("n2" to 0L, "j1" to 0L))
+        row.accept(allRead(titles()), permanentlyDenied = false, hidden = mapOf("n2" to 0L, "j1" to 0L))
 
         assertEquals(listOf("n1", "j2"), row.cardKeys)
         assertEquals(listOf("n1", "j2"), row.unfiltered.map { it.key })
@@ -100,8 +99,8 @@ class ContinueRowFilterTest {
         val row = ContinueRowState()
         val titles = titles().map { it.copy(lastEngagementMillis = 100L) }
 
-        row.accept(ContinueState.Items(titles), permanentlyDenied = false, hidden = mapOf("n2" to 100L))
-        row.accept(ContinueState.Items(titles.reversed()), permanentlyDenied = false)
+        row.accept(allRead(titles), permanentlyDenied = false, hidden = mapOf("n2" to 100L))
+        row.accept(allRead(titles.reversed()), permanentlyDenied = false)
 
         assertEquals(listOf("j2", "j1", "n1"), row.cardKeys)
     }
@@ -109,11 +108,11 @@ class ContinueRowFilterTest {
     @Test
     fun `watching a hidden title again brings it back`() {
         val row = ContinueRowState()
-        row.accept(ContinueState.Items(titles()), permanentlyDenied = false, hidden = mapOf("n2" to 0L))
+        row.accept(allRead(titles()), permanentlyDenied = false, hidden = mapOf("n2" to 0L))
 
         val watched = listOf(continueItem("n2", NETFLIX).copy(lastEngagementMillis = 5L)) +
             titles().filter { it.key != "n2" }
-        row.accept(ContinueState.Items(watched), permanentlyDenied = false)
+        row.accept(allRead(watched), permanentlyDenied = false)
 
         assertEquals(listOf("n2", "n1", "j1", "j2"), row.cardKeys)
     }
@@ -124,7 +123,7 @@ class ContinueRowFilterTest {
         row.hide("j1")
 
         val watched = titles().map { if (it.key == "j1") it.copy(lastEngagementMillis = 9L) else it }
-        row.accept(ContinueState.Items(watched), permanentlyDenied = false)
+        row.accept(allRead(watched), permanentlyDenied = false)
 
         assertEquals(listOf("n1", "j1", "n2", "j2"), row.cardKeys)
     }
@@ -134,7 +133,7 @@ class ContinueRowFilterTest {
         val row = row()
         row.onFocused("j1")
         row.hasFocus = true
-        row.accept(ContinueState.Items(titles().filter { it.key != "j1" }), permanentlyDenied = false)
+        row.accept(allRead(titles().filter { it.key != "j1" }), permanentlyDenied = false)
         val missed = requireNotNull(row.pendingFocus)
 
         row.onPendingFocusMissed(missed)
@@ -142,7 +141,7 @@ class ContinueRowFilterTest {
         assertEquals(PendingFocus.Away, row.pendingFocus)
         row.onPendingFocusMissed(PendingFocus.Away)
         assertNull(row.pendingFocus)
-        row.accept(ContinueState.Items(titles().filter { it.key != "n2" && it.key != "j1" }), permanentlyDenied = false)
+        row.accept(allRead(titles().filter { it.key != "n2" && it.key != "j1" }), permanentlyDenied = false)
         assertNull(row.pendingFocus)
     }
 
@@ -152,7 +151,7 @@ class ContinueRowFilterTest {
         row.applyFilter(ContinueFilter.Service(NETFLIX))
         row.hide("n1")
 
-        row.accept(ContinueState.Items(listOf(continueItem("n3", NETFLIX)) + titles()), permanentlyDenied = false)
+        row.accept(allRead(listOf(continueItem("n3", NETFLIX)) + titles()), permanentlyDenied = false)
 
         assertEquals(ContinueFilter.Service(NETFLIX), row.filter)
         assertEquals(listOf("n3", "n2"), row.cardKeys)
@@ -166,6 +165,6 @@ class ContinueRowFilterTest {
     )
 
     private fun row() = ContinueRowState().apply {
-        accept(ContinueState.Items(titles()), permanentlyDenied = false)
+        accept(allRead(titles()), permanentlyDenied = false)
     }
 }

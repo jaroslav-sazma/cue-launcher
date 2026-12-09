@@ -8,7 +8,7 @@
 # home state. Reading the stored need takes a debug build.
 #
 #   scripts/background-audit.sh [seconds] [--with-listener] [--vault-unlocked] [--serial=SERIAL]
-#   scripts/background-audit.sh --tv [seconds] [--with-listener] [--serial=SERIAL]
+#   scripts/background-audit.sh --tv [seconds] [--with-listener] [--switches-on] [--serial=SERIAL]
 #
 # --serial picks the device when more than one is connected, a phone and a TV emulator side by side;
 # ANDROID_SERIAL does the same, and with neither set the run stops rather than guess.
@@ -23,12 +23,21 @@
 # unlock to the lock: without the flag both must be absent, with it both present.
 #
 # --tv audits the TV launcher's debug build on a TV emulator instead: it is opened, then left with
-# Home (Settings when it holds the Home role itself). Its listener is bound only while its screen is
-# started, so it must be gone, and so must every observer and receiver. The one thing allowed to stay
-# is the daily News job, and only while a key is stored that was not turned down: then exactly one
-# job of the package is registered and WorkManager's boot receiver is enabled, otherwise neither.
-# Manage from phone listens only while the screen is started as well: no TCP socket of the package
-# may be listening, and none of its threads may be left. With a phone paired the run exercises it.
+# Home (Settings when it holds the Home role itself or its home service is bound, which would bring it
+# back over Google TV's home). Its listener is bound only while its screen is started, so it must be
+# gone, and so must every observer and receiver. The one thing allowed to stay is the daily News job,
+# and only while a key is stored that was not turned down: then exactly one job of the package is
+# registered and WorkManager's boot receiver is enabled, otherwise neither. Manage from phone listens
+# only while the screen is started as well: no TCP socket of the package may be listening, and none
+# of its threads may be left. With a phone paired the run exercises it. Both background switches must
+# be off: no helper process of the package (app_process running HelperMain), the helper's boot
+# receiver disabled, the home service unbound, and no socket of the package left on adbd's port.
+#
+# --switches-on, with --tv, lets the exceptions of whichever switch is on through and reports them
+# instead: for the home switch its service's binding, the one receiver it holds, of the screen going
+# off and the screensaver, and the bound-service state of the process; for YouTube resume detection
+# the helper's process, under the shell's uid, and its boot receiver, enabled in the main profile. A
+# switch that is off is still held to the rule above.
 #
 # On the phone the TV screen connects to paired TVs only while it is shown: after the run no socket of
 # the package may reach the port of a TV it knows, and the code scanner's thread must be gone.
@@ -38,6 +47,7 @@ SECONDS_AWAY=60
 WITH_LISTENER=false
 VAULT_UNLOCKED=false
 TV=false
+SWITCHES_ON=false
 # 100 Hz clock ticks; a launcher at rest costs well under a tick per second.
 TICKS_PER_MINUTE=30
 
@@ -46,15 +56,21 @@ for arg in "$@"; do
         --with-listener) WITH_LISTENER=true ;;
         --vault-unlocked) VAULT_UNLOCKED=true ;;
         --tv) TV=true ;;
+        --switches-on) SWITCHES_ON=true ;;
         --serial=*) export ANDROID_SERIAL=${arg#--serial=} ;;
         --*)
             echo "Unknown option $arg (the serial is given as --serial=SERIAL)" >&2
-            echo "Usage: $0 [--tv] [seconds] [--with-listener] [--vault-unlocked] [--serial=SERIAL]" >&2
+            echo "Usage: $0 [--tv] [seconds] [--with-listener] [--vault-unlocked] [--switches-on] [--serial=SERIAL]" >&2
             exit 2
             ;;
         *) SECONDS_AWAY=$arg ;;
     esac
 done
+if $SWITCHES_ON && ! $TV; then
+    echo "--switches-on audits the TV launcher's switches and needs --tv" >&2
+    echo "Usage: $0 --tv [seconds] [--with-listener] [--switches-on] [--serial=SERIAL]" >&2
+    exit 2
+fi
 
 # The debug builds, which run-as needs, carry a suffix; their class names do not.
 if $TV; then
@@ -63,6 +79,9 @@ if $TV; then
     LISTENER=$PACKAGE/app.cue.launcher.tv.notifications.$LISTENER_CLASS
     HOME_ACTIVITY=$PACKAGE/app.cue.launcher.tv.HomeActivity
     BOOT_RECEIVER=androidx.work.impl.background.systemalarm.RescheduleReceiver
+    HOME_SERVICE_CLASS=CueHomeService
+    HELPER_BOOT_RECEIVER=app.cue.launcher.tv.helper.HelperBootReceiver
+    HELPER_MAIN=app.cue.launcher.tv.helper.HelperMain
 else
     PACKAGE=app.cue.launcher.debug
     LISTENER_CLASS=CueNotificationListener
@@ -72,6 +91,8 @@ VAULT_PROVIDER=app.cue.launcher.system.safe.SafeDocumentsProvider
 VAULT_READS_THREAD=CueSafeReads
 
 fail=0
+# Whether the run lets the home switch's exceptions through: --switches-on with the switch on.
+home_allowed=false
 report() { printf '%-28s %s\n' "$1" "$2"; }
 problem() { report "$1" "FAIL  $2"; fail=1; }
 
@@ -102,7 +123,18 @@ if $TV; then
         live=$(adb shell dumpsys notification | awk '/Live notification listeners/,/^ *$/' | grep -c "$LISTENER_CLASS" || true)
         if [ "$live" -gt 0 ]; then report "listener on screen" "ok    bound"; else problem "listener on screen" "not bound"; fi
     fi
-    if adb shell cmd role get-role-holders android.app.role.HOME | tr -d '\r' | grep -qx "$PACKAGE"; then
+    # The enabled list names the service by package and class, the class maybe in its short form.
+    home_on=$(adb shell settings get secure enabled_accessibility_services | tr ':' '\n' | grep -c "^$PACKAGE/.*\.$HOME_SERVICE_CLASS\$" || true)
+    youtube_on=$(adb shell run-as "$PACKAGE" cat files/datastore/tv_settings.json 2>/dev/null | grep -c '"youtubeResume":true' || true)
+    # The accessibility dump names a bound service by its label only; the activity manager's bindings
+    # name the class. A binding marked DEAD is one whose process died (see the bindings below).
+    home_bound() {
+        adb shell dumpsys activity services "$PACKAGE" | grep 'ConnectionRecord{' | grep "$HOME_SERVICE_CLASS" \
+            | grep -vc ' DEAD ' || true
+    }
+    if $SWITCHES_ON && [ "$home_on" -gt 0 ]; then home_allowed=true; fi
+    if [ "$(home_bound)" -gt 0 ] \
+        || adb shell cmd role get-role-holders android.app.role.HOME | tr -d '\r' | grep -qx "$PACKAGE"; then
         adb shell am start -a android.settings.SETTINGS >/dev/null
     else
         adb shell input keyevent KEYCODE_HOME
@@ -156,6 +188,10 @@ else
     report "notification listener" "not bound"
     expected="HOME|CEM|CACT|CACR|CRE|LAST"
 fi
+# The system binds an enabled accessibility service as it binds a foreground service.
+if [ "$home_allowed" = true ] && echo "$services" | grep 'ConnectionRecord{' | grep -q "$HOME_SERVICE_CLASS"; then
+    expected="BFGS"
+fi
 if echo "$state" | grep -qxE "$expected"; then
     report "process state" "ok    $state"
 else
@@ -202,16 +238,36 @@ receivers=$(adb shell dumpsys activity broadcasts \
 registrations=$(printf '%s' "$receivers" | grep -c . || true)
 window_open=$(echo "$services" | grep 'ConnectionRecord{' | grep -c 'BridgeCompanionService' || true)
 ADAPTER_STATE='"?android\.bluetooth\.adapter\.action\.STATE_CHANGED"?'
+# The TV's home service holds one receiver, of the screen going off and the screensaver starting and
+# stopping, for as long as it is bound; its actions come sorted.
+HOME_SCREEN='"?android\.intent\.action\.DREAMING_STARTED"? "?android\.intent\.action\.DREAMING_STOPPED"? "?android\.intent\.action\.SCREEN_OFF"?'
 if [ "$registrations" = 0 ]; then
     report "registered receivers" "ok    none"
 elif [ "$window_open" -gt 0 ] && [ "$registrations" = 1 ] && echo "$receivers" | grep -qxE "$ADAPTER_STATE"; then
     report "registered receivers" "ok    bluetooth state (bridge window)"
+elif [ "$home_allowed" = true ] && [ "$registrations" = 1 ] && echo "$receivers" | grep -qxE "$HOME_SCREEN"; then
+    report "registered receivers" "ok    screen off and screensaver (home service, switched on)"
 else
     problem "registered receivers" "$(echo "$receivers" | awk '{ printf "[%s] ", $0 }')"
 fi
 
-bindings=$(echo "$services" | grep 'ConnectionRecord{' | grep -vc "$LISTENER_CLASS" || true)
-if [ "$bindings" = 0 ]; then report "other service bindings" "ok    none"; else problem "other service bindings" "$bindings"; fi
+# Trap: a binding whose service's process died stays listed, marked DEAD, until its client lets it
+# go; the TV's accessibility manager can keep one of the home service after the service was switched
+# off with its process dead. It runs nothing and starts nothing, so on a TV that one alone is only
+# noted; every other binding counts, dead or not.
+other=$(echo "$services" | grep 'ConnectionRecord{' | grep -v "$LISTENER_CLASS" \
+    | { if [ "$home_allowed" = true ]; then grep -v "$HOME_SERVICE_CLASS"; else cat; fi; } || true)
+dead=0
+if $TV; then
+    dead=$(printf '%s' "$other" | grep ' DEAD ' | grep -c "$HOME_SERVICE_CLASS" || true)
+    other=$(printf '%s' "$other" | awk -v service="$HOME_SERVICE_CLASS" '!(index($0, " DEAD ") && index($0, service))')
+fi
+bindings=$(printf '%s' "$other" | grep -c . || true)
+if [ "$bindings" = 0 ]; then
+    report "other service bindings" "ok    none$([ "$dead" -gt 0 ] && echo " ($dead dead, kept by the system)")"
+else
+    problem "other service bindings" "$bindings"
+fi
 
 # Bindings the launcher holds to other apps' services are listed with its process, not its services.
 outgoing=$(echo "$process" | awk '/^    Connections:/ { on = 1; next } on && /^    [A-Za-z]/ { on = 0 } on && /ConnectionRecord/' | wc -l | tr -d ' ')
@@ -262,6 +318,35 @@ if $TV; then
     else
         problem "phone listener" "uid ${uid:-unknown}: $listening listening, $manage_threads threads ($phones)"
     fi
+    # The switches. Each one off leaves nothing of it behind; on, with --switches-on, what it brings
+    # is reported. Without the flag a switch that is on fails the run.
+    if ! $SWITCHES_ON; then
+        if [ "$home_on" -gt 0 ]; then problem "home switch" "on (audit with --switches-on, or switch it off)"; fi
+        if [ "$youtube_on" -gt 0 ]; then problem "YouTube switch" "on (audit with --switches-on, or switch it off)"; fi
+    fi
+    service=$(home_bound)
+    if [ "$home_on" -gt 0 ] && $SWITCHES_ON; then
+        report "home service" "on    $([ "$service" -gt 0 ] && echo "bound by the system" || echo "enabled, not bound")"
+    elif [ "$service" = 0 ]; then
+        report "home service" "ok    not bound"
+    else
+        problem "home service" "bound $([ "$home_on" -gt 0 ] && echo "(the switch is on)" || echo "although the switch is off")"
+    fi
+    # The helper runs app_process from the APK, its entry class and package on the command line.
+    helpers=$(adb shell ps -A -o USER,PID,ARGS | tr -d '\r' | grep -F "$HELPER_MAIN" | grep -F -- "--package=$PACKAGE " | grep -v grep || true)
+    helper_count=$(printf '%s' "$helpers" | grep -c . || true)
+    helper_boot=$(enabled "$HELPER_BOOT_RECEIVER")
+    if [ "$youtube_on" -gt 0 ] && $SWITCHES_ON; then
+        report "YouTube helper" "on    $helper_count running$( [ -n "$helpers" ] && echo " as $(echo "$helpers" | awk '{ print $1 }' | sort -u | paste -sd ' ' -)")"
+        report "helper boot receiver" "on    $([ "$helper_boot" = 1 ] && echo enabled || echo "disabled (not the main profile, or not read yet)")"
+    else
+        why=$([ "$youtube_on" -gt 0 ] && echo "(the switch is on)" || echo "although the switch is off")
+        if [ "$helper_count" = 0 ]; then report "YouTube helper" "ok    none"; else problem "YouTube helper" "$helper_count running $why"; fi
+        if [ "$helper_boot" = 0 ]; then report "helper boot receiver" "ok    disabled"; else problem "helper boot receiver" "enabled $why"; fi
+    fi
+    # Every connection to adbd ends with the step that made it, so none may outlast the screen.
+    adb_sockets=$(adb shell cat /proc/net/tcp /proc/net/tcp6 | awk -v uid="$uid" '$8 == uid && substr($3, length($3) - 4) == ":15B3"' | wc -l | tr -d ' ')
+    if [ "$adb_sockets" = 0 ]; then report "adb connections" "ok    none"; else problem "adb connections" "$adb_sockets open to port 5555"; fi
     exit $fail
 fi
 

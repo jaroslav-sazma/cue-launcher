@@ -10,8 +10,9 @@ import dev.zacsweers.metro.createGraphFactory
 // startup initializer on every process start; the manifest removes that one.
 class TvApplication : Application(), Configuration.Provider {
 
-    lateinit var graph: TvGraph
-        private set
+    // Trap: built on first use, not in onCreate: the helper's provider is published before onCreate
+    // runs, and a call that starts the process can reach it on a binder thread in between.
+    val graph: TvGraph by lazy { createGraphFactory<TvGraph.Factory>().create(this) }
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(graph.workerFactory).build()
@@ -20,7 +21,6 @@ class TvApplication : Application(), Configuration.Provider {
     // TV's slow storage is a dropped frame; see CONTRIBUTING's TV performance notes.
     override fun onCreate() {
         super.onCreate()
-        graph = createGraphFactory<TvGraph.Factory>().create(this)
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(
                 StrictMode.ThreadPolicy.Builder()

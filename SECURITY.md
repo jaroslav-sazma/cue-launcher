@@ -37,7 +37,22 @@ the Streaming Availability API, only while the user has entered a key of their o
 pictures its rows show, fetched from the addresses apps wrote into the TV's Watch Next list or the
 API returned. Only while the user has a phone paired with a TV profile, or its pairing code on
 screen, does the TV launcher also listen: on the local network, only while its home screen is
-started, for connections that only that phone's key or the one-time secret of the code can open.
+started, for connections that only that phone's key or the one-time secret of the code can open. The
+TV launcher has two switches, both off until the user turns them on, each through a page that says
+what it does; a home switch turned on directly in the TV's settings does nothing until the launcher
+has shown that page and the user confirmed it. With **Turn on YouTube resume detection** it also
+loads the thumbnails of YouTube videos from `i.ytimg.com`, and it connects to the TV's own adbd on
+the loopback address, with a key of its own the user allows on the TV's screen, to start a helper
+process under the shell's uid that follows the YouTube app's log lines and media session and reports
+to the launcher through a provider only the shell's uid may call. To find that session the helper
+lists the profile's active media sessions with their apps' package names, attaching to none but
+YouTube's, and it follows which app's uid comes to the foreground or leaves it, only to know when to
+greet a profile's launcher and when YouTube left the screen or came back to it; it keeps neither.
+With **Turn on Cue: as the default home screen** the user enables an accessibility service of the
+launcher in the TV's settings, which filters the remote's keys and sees which window is in front,
+never its content. On a TV whose vendor keeps the launcher from starting on its own, **Allow it with
+USB debugging** uses the same adbd connection, with the same key, to grant the launcher the vendor's
+`AUTO_START` app op, which starting the helper grants as well.
 
 Sensitive data it can hold, all of it inside the app's private storage, kept out of cloud backup and
 out of device-to-device transfer when moving to a new phone:
@@ -103,7 +118,16 @@ out of device-to-device transfer when moving to a new phone:
   the profile, each with a pair key sealed under a Keystore key, and in a child's profile the parent
   PIN, kept as an HMAC under another Keystore key, not in plain text. Watch Next rows and the TV's
   notifications are read only while the home screen is started and are not stored: the notifications
-  are held in memory until the screen stops.
+  are held in memory until the screen stops. With YouTube resume detection on, the profile's list of
+  unfinished YouTube videos — id, title, channel, length, position and time, at most 30 and none
+  older than 30 days — deleted when the switch goes off; and in the main profile its adb key, RSA
+  2048 generated in the Android Keystore and never exportable, the first time a confirmation page
+  that shows its fingerprint opens there, with the time it last got through to adbd. Both are
+  deleted when YouTube resume detection is switched off, unless the home switch's *Allow it with USB
+  debugging* was asked and has not got through — then once it gets through, or is dropped by
+  switching the home switch off, while YouTube resume detection is still off — and when a
+  confirmation page that showed the key is left without its Confirm, by Cancel, Back, Home or
+  closing the settings, while YouTube resume detection is off and the key never got through.
 
 Exported scenario and configuration files carry neither the credential, the Home Assistant
 addresses, the pairing secret nor anything of the Mac bridge, and the Bluetooth MAC addresses and
@@ -153,7 +177,8 @@ What Cue: React & Act defends against:
   the home screen. Its artwork is loaded only from an `https:`, `http:`, `content:` or
   `android.resource:` address, never a `file:` one, and the release build's network policy refuses
   cleartext `http:`.
-- **The Streaming Availability API's answers.** They are parsed as typed JSON with unknown fields
+- **The Streaming Availability API's answers.** An answer longer than 4 MiB is given up as it
+  arrives, as a failure to try again later; the rest are parsed as typed JSON with unknown fields
   ignored, and the cache keeps only what the rows show. A title's link is followed only when it is
   `https:`, and only by the service's own app, to whose package the intent is addressed, so it never
   opens a browser; its pictures are loaded only from `http(s):` addresses.
@@ -167,6 +192,42 @@ What Cue: React & Act defends against:
   stops; nothing is stored or sent. A notification is cleared or opened only on the user's OK, and
   opened by sending its own intent, with the launcher's allowance to start activities from the
   background lent to it, as the system's own panel does.
+- **Other apps on a TV, against the YouTube helper's way in.** The helper reports through
+  `HelperProvider`, which is exported. Its manifest permission, `android.permission.DUMP`, keeps out
+  apps that do not ask for it but is no real gate — it is a development permission that
+  `adb shell pm grant` gives any app that declares it — so the provider checks that its caller is
+  the shell's uid and refuses everyone else. Only that uid can say hello and hand over a binder, and
+  a record it delivers is checked field by field — an 11-character video id, texts cut to length,
+  numbers within range — and stored only while the profile's switch is on. The helper, for its part,
+  takes calls on its binder only from the launcher's own app id, a stop only from the main profile,
+  and calls a profile's provider only while it belongs to the package that started it, signed with
+  the key it was told, so that a provider another app takes over after an uninstall gets nothing.
+  The helper reads only the `cobalt` lines of the YouTube app's own uids that name a navigation —
+  logcat drops every other line before it reaches the helper — and logd attributes them by the
+  writer's socket, so no other app can feed it a video by logging as YouTube.
+- **The home network and other apps, while USB debugging is on.** YouTube resume detection, and
+  allowing the launcher to start on a TV that blocks it, need USB debugging, and while it is on the
+  TV's adbd listens on port 5555 of every interface, not only on the loopback address the launcher
+  uses, and any app on the TV can connect to `127.0.0.1:5555` as the launcher does. adbd admits only
+  keys the user allowed on the TV's screen, so the launcher offers its public key — and with it the
+  *Allow USB debugging?* dialog — only from the user's own Confirm or Try again, never on its own,
+  and shows the key's fingerprint, in the dialog's own format, with the advice to confirm only a
+  dialog showing it: a dialog raised at the same moment from the network, or by another app with a
+  key of its own, shows another one. The port cannot be closed while YouTube resume detection
+  works: the helper stays in adbd's process group, which the system ends with adbd, so turning USB
+  debugging off closes the port and stops the helper at once. The launcher then dials nothing: adb
+  authenticates the client, never the daemon, so whatever app listened on the free port could pass
+  for adbd and have the launcher's key sign tokens of its choosing. While USB debugging is on, adbd
+  holds the port; on a TV that keeps it from listening there, another app could take it and pass for
+  adbd all the same — it could make the link look ready, though no helper would run, and learn the
+  fixed commands the launcher runs, nothing secret, but it would gain no shell.
+- **The TV's accessibility service.** The home switch's service is exported only behind
+  `BIND_ACCESSIBILITY_SERVICE`, which only the system holds, and the system binds it only while the
+  user has it enabled in the TV's settings. It asks for key filtering and window state changes,
+  never window content, and does only this: it swallows Home and, on the Assistant's results, Back,
+  starts the launcher, performs one Back when Home is pressed over the screensaver, which the
+  screensaver takes and ends, and lets every other key through untouched. It keeps nothing of what
+  it sees and sends nothing; deciding on a key, it only compares and assigns.
 - **The home network, against a TV's phone channel.** A paired phone manages a TV profile over a
   plain TCP connection on the local network, and the TV listens only while its home screen is
   started and a phone is paired or the pairing code is on screen. Every connection is an ephemeral
@@ -177,13 +238,15 @@ What Cue: React & Act defends against:
   handshake and `hello` within 20 seconds of its accept, however slowly its bytes come, so a
   stranger cannot hold the listener's slots for longer. The code's secret is good for one pairing
   and only while the page shows it, so whoever sees the code can pair, which is what the code is
-  for; in a child's profile a parent PIN keeps the page closed, five wrong tries lock it for a
-  growing while, and the PIN is checked against an HMAC under a Keystore key. What a phone writes is
-  checked as a file import is, and a News key it sends is sealed on arrival and never sent back. The
-  phone, for its part, takes a scanned or pasted code as untrusted input — only a whole code of this
-  version with a port, a 32-byte secret and, as the host, an IPv4 address of a private or link-local
-  range, the names stripped of control and direction characters — and reads what a TV answers the
-  same way: frames capped at 4 MiB, every member checked for its type and left out when wrong, names
+  for; in a child's profile — one the TV marks as a profile where accounts cannot be added or
+  removed, as it does a supervised kids profile — a parent PIN keeps the page closed, five wrong
+  tries lock it for a growing while that changing the TV's clock or restarting it cannot shorten,
+  and the PIN is checked against an HMAC under a Keystore key. What a phone writes is checked as a
+  file import is, and a News key it sends is sealed on arrival and never sent back. The phone, for
+  its part, takes a scanned or pasted code as untrusted input — only a whole code of this version
+  with a port, a 32-byte secret and, as the host, an IPv4 address of a private or link-local range,
+  the names stripped of control and direction characters — and reads what a TV answers the same way:
+  frames capped at 4 MiB, every member checked for its type and left out when wrong, names
   sanitized, lists capped, a pairing id taken only as 16 hex digits. A host name or an address on
   the internet is refused, so a forged code cannot send the phone, or the News key it carries later,
   anywhere else, and a TV found on the network is tried only in those ranges too. It reaches a TV
@@ -274,6 +337,27 @@ What it does not defend against, by design:
 - **A paired TV itself.** Whoever controls a TV the user paired sees what the phone sends it — the
   profile's configuration and a News key entered on the phone — and can answer with a configuration
   of its own, which the phone only shows and sends back. It reaches nothing else on the phone.
+- **Code running inside the TV launcher, once USB debugging is allowed.** Once the user has allowed
+  the launcher's adb key, the launcher's process can run commands as the shell's uid, which reaches
+  much more of the TV than an app — other apps' logs, their data through `run-as` in debuggable
+  builds, installing and removing apps. Whoever runs code inside that process inherits it, so a flaw
+  that lets the network run code there would escalate to the shell: the TV launcher's network
+  surfaces are its phone channel under *Manage from phone*, the answers of the Streaming
+  Availability API, and pictures decoded from addresses that apps, the API or YouTube's image server
+  supplied, each fetch cut off after 15 seconds or 8 MiB. The key cannot leave the Keystore, but the
+  process can use it while it exists. Switching YouTube resume detection off ends the helper and
+  deletes the key, unless the home switch's *Allow it with USB debugging* was asked and has not got
+  through, which then deletes it once it gets through or is dropped, while YouTube resume detection
+  is still off; revoking the key takes *Revoke USB debugging authorizations* in Developer options,
+  and turning USB debugging off closes adbd altogether, the helper with it. A deleted key's public
+  half, like an uninstalled launcher's, stays in the TV's list of allowed keys until revoked there,
+  harmless without its private half.
+- **Anyone with the shell's uid.** Whoever reaches the TV's adbd with an allowed key, or as the
+  helper, is already beyond what the launcher can guard. Such a client can say hello to the
+  launcher's provider in the helper's place and so cut the real helper off, or feed it made-up
+  YouTube records, and any app can take the abstract socket name that keeps a second helper out, so
+  the helper cannot start. Each of these stops YouTube resume detection, which the switch then shows
+  as not running; none of them reads anything from the launcher.
 - **What a Watch Next row opens.** A row's link is confined as described above but not narrowed to
   the app that wrote the row: it can open any activity another app exports, as the writing app could
   itself while on screen. The card names the writing app wherever the launcher can see it.

@@ -26,7 +26,9 @@ data class ManageState(
     // "Code without PIN": a child's profile then shows the code as any other does.
     val pinOff: Boolean = false,
     val pinFailures: Int = 0,
-    val pinLockedUntil: Long = 0,
+    // The lock's start on the time since boot (PinGate), and its length; 0 without one.
+    val pinLockStart: Long = 0,
+    val pinLockMillis: Long = 0,
     // The listener's last port, bound again first so a phone finds the TV where it left it.
     val port: Int? = null,
 )

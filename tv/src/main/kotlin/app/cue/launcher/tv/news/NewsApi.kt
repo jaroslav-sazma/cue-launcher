@@ -2,12 +2,15 @@ package app.cue.launcher.tv.news
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentLength
+import io.ktor.utils.io.readBuffer
+import kotlinx.io.readByteArray
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.IOException
@@ -131,24 +134,27 @@ class NewsApi(private val client: HttpClient, private val baseUrlOverride: Strin
     // Every country the API covers with the services it has there; one request, made once per key.
     suspend fun countries(key: String): Map<String, CountryDto> = decode(get("countries", key) {})
 
-    private suspend fun get(path: String, key: String, parameters: HttpRequestBuilder.() -> Unit): HttpResponse {
+    // The body is streamed, not saved, so that the cap holds before it is all in memory.
+    private suspend fun get(path: String, key: String, parameters: HttpRequestBuilder.() -> Unit): String {
         val provider = NewsProvider.of(key)
         val baseUrl = baseUrlOverride ?: provider.baseUrl
-        val response = try {
-            client.get("${baseUrl.trimEnd('/')}/$path") {
-                when (provider) {
-                    NewsProvider.MovieOfTheNight -> header(DIRECT_KEY_HEADER, key)
-                    NewsProvider.RapidApi -> {
-                        header(RAPIDAPI_KEY_HEADER, key)
-                        header(RAPIDAPI_HOST_HEADER, RAPIDAPI_HOST)
-                    }
+        val statement = client.prepareGet("${baseUrl.trimEnd('/')}/$path") {
+            when (provider) {
+                NewsProvider.MovieOfTheNight -> header(DIRECT_KEY_HEADER, key)
+                NewsProvider.RapidApi -> {
+                    header(RAPIDAPI_KEY_HEADER, key)
+                    header(RAPIDAPI_HOST_HEADER, RAPIDAPI_HOST)
                 }
-                parameters()
             }
+            parameters()
+        }
+        return try {
+            statement.execute { response -> cappedBody(checked(response)) }
+        } catch (failure: NewsApiException) {
+            throw failure
         } catch (failure: IOException) {
             throw NewsApiException(NewsApiException.Kind.Transient, "No answer from the API", failure)
         }
-        return checked(response)
     }
 
     private fun checked(response: HttpResponse): HttpResponse {
@@ -164,18 +170,31 @@ class NewsApi(private val client: HttpClient, private val baseUrlOverride: Strin
         return response
     }
 
-    // A connection lost while the body comes in, a gateway's HTML or a cut body are as transient as a
-    // 5xx. Ktor reads the body inside get() today, but a streamed one would fail here.
-    private suspend inline fun <reified T> decode(response: HttpResponse): T = try {
-        json.decodeFromString<T>(response.bodyAsText())
-    } catch (failure: IOException) {
-        throw NewsApiException(NewsApiException.Kind.Transient, "Body cut off", failure)
+    // A body past the cap is as transient as a 5xx. One cut off as it comes in may also arrive short,
+    // without a failure, and is then turned down by decode.
+    private suspend fun cappedBody(response: HttpResponse): String {
+        val declared = response.contentLength() ?: 0
+        val bytes = if (declared > MAX_BODY_BYTES) null else try {
+            response.bodyAsChannel().readBuffer(MAX_BODY_BYTES + 1).readByteArray()
+        } catch (failure: IOException) {
+            throw NewsApiException(NewsApiException.Kind.Transient, "Body cut off", failure)
+        }
+        if (bytes == null || bytes.size > MAX_BODY_BYTES) {
+            throw NewsApiException(NewsApiException.Kind.Transient, "Body over $MAX_BODY_BYTES bytes")
+        }
+        return bytes.decodeToString()
+    }
+
+    // A gateway's HTML is as transient as a 5xx.
+    private inline fun <reified T> decode(body: String): T = try {
+        json.decodeFromString<T>(body)
     } catch (failure: IllegalArgumentException) {
         throw NewsApiException(NewsApiException.Kind.Transient, "Unreadable body", failure)
     }
 
     companion object {
         const val RAPIDAPI_HOST = "streaming-availability.p.rapidapi.com"
+        const val MAX_BODY_BYTES = 4L * 1024 * 1024
 
         private const val DIRECT_KEY_HEADER = "X-API-Key"
         private const val RAPIDAPI_KEY_HEADER = "X-RapidAPI-Key"

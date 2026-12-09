@@ -2,6 +2,7 @@ package app.cue.launcher.tv.home
 
 import android.content.Intent
 import android.database.SQLException
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -19,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Density
 import androidx.core.util.Consumer
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -33,6 +35,11 @@ import app.cue.launcher.tv.continuewatching.ContinueState
 import app.cue.launcher.tv.continuewatching.ContinueWatchingSource
 import app.cue.launcher.tv.continuewatching.HiddenContinueDao
 import app.cue.launcher.tv.continuewatching.staleHidden
+import app.cue.launcher.tv.homeservice.IN_CUE_EXTRA
+import app.cue.launcher.tv.homeservice.PRESSED_AT_EXTRA
+import app.cue.launcher.tv.homeservice.RESCUE_EXTRA
+import app.cue.launcher.tv.homeservice.isHomeReturn
+import app.cue.launcher.tv.homeservice.pressTimeOf
 import app.cue.launcher.tv.notifications.TvNotifications
 import app.cue.launcher.tv.settings.StoredDock
 import app.cue.launcher.tv.settings.TvSettingsRepository
@@ -56,7 +63,7 @@ internal fun ContinueEffects(
     LaunchedEffect(continueState, access.permanentlyDenied, hidden) {
         val records = hidden?.associate { it.itemKey to it.lastEngagementMillis } ?: return@LaunchedEffect
         state.acceptContinue(continueState, access.permanentlyDenied, records)
-        val stale = (continueState as? ContinueState.Items)?.let { staleHidden(it.items, records) }.orEmpty()
+        val stale = (continueState as? ContinueState.Items)?.let { staleHidden(it.items, records, it.read) }.orEmpty()
         if (stale.isNotEmpty()) {
             try {
                 dao.delete(stale)
@@ -67,28 +74,51 @@ internal fun ContinueEffects(
     }
 }
 
-// Home pressed (01-UX-CHOVANI.md §10). Trap: the system's Home brings a HOME intent, but Button
-// Mapper, the v0 way to bind the key (03-IMPLEMENTACE.md §2), starts the launcher entry instead, so
-// any MAIN intent that reaches the running screen counts as Home. The time is taken on arrival: an
-// intent carries none, and 2× Home is told by the gap between two (03-IMPLEMENTACE.md §6).
+// Home pressed (01-UX-CHOVANI.md §10): a MAIN intent that reaches the running screen, the system's
+// HOME or the home service's, or the launcher entry another app starts. The home service's rescue
+// (RESCUE_EXTRA) only brings the screen back over Google TV's home and is no press. 2× Home is told by
+// the gap between two (03-IMPLEMENTACE.md §6): the press's time where the service's start carries it
+// (PRESSED_AT_EXTRA), the arrival's otherwise.
 @Composable
 internal fun HomeIntentEffect(state: TvHomeState) {
+    // Trap: standby stops the screen too, but only once the TV already reports itself not
+    // interactive (power_sleep_requested comes before wm_on_stop_called), so such a stop is no
+    // leaving (see TvHomeState.left). A screensaver keeps the TV interactive; the home service ends
+    // one that started over the screen without sending a Home at all (HomeAction.Dismiss).
+    val context = LocalContext.current
+    val power = remember(context) { context.getSystemService(PowerManager::class.java) }
+    LifecycleStartEffect(state, power) {
+        onStopOrDispose { state.onStop(interactive = power.isInteractive) }
+    }
     val activity = LocalActivity.current as? ComponentActivity ?: return
     DisposableEffect(activity, state) {
         // elapsedRealtime, not uptimeMillis: the gap between two Home presses must keep counting
         // through doze, or a sleep between presses would read as a double press.
-        val listener = Consumer<Intent> { intent -> state.onNewIntent(intent.action, SystemClock.elapsedRealtime()) }
+        val listener = Consumer<Intent> { intent ->
+            state.onNewIntent(
+                action = intent.action,
+                atMillis = pressTimeOf(intent.getLongExtra(PRESSED_AT_EXTRA, 0L), SystemClock.elapsedRealtime()),
+                rescue = intent.getBooleanExtra(RESCUE_EXTRA, false),
+                returning = isHomeReturn(intent.categories, intent.getBooleanExtra(IN_CUE_EXTRA, false)),
+            )
+        }
         activity.addOnNewIntentListener(listener)
         onDispose { activity.removeOnNewIntentListener(listener) }
     }
     LifecycleResumeEffect(state) {
         state.onResume()
+        state.features.resumed()
         onPauseOrDispose {}
     }
 }
 
-internal fun TvHomeState.onNewIntent(action: String?, atMillis: Long): HomeOutcome? =
-    if (action == Intent.ACTION_MAIN) onHomeIntent(atMillis) else null
+// returning: see TvHomeState.onHomeIntent.
+internal fun TvHomeState.onNewIntent(
+    action: String?,
+    atMillis: Long,
+    returning: Boolean,
+    rescue: Boolean = false,
+): HomeOutcome? = if (action == Intent.ACTION_MAIN && !rescue) onHomeIntent(atMillis, returning) else null
 
 // While the filter panel is open Home's hero and rows stand right of it (design/TVFiltr.dc.html);
 // the move is the panel's own spring, so both arrive together.

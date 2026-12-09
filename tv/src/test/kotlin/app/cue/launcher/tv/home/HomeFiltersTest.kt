@@ -5,7 +5,6 @@ import androidx.compose.ui.focus.FocusRequester
 import app.cue.launcher.tv.R
 import app.cue.launcher.tv.apps.TvApp
 import app.cue.launcher.tv.continuewatching.ContinueItem
-import app.cue.launcher.tv.continuewatching.ContinueState
 import app.cue.launcher.tv.home.RowFiltersTest.Companion.JELLYFIN
 import app.cue.launcher.tv.home.RowFiltersTest.Companion.NETFLIX
 import app.cue.launcher.tv.home.RowFiltersTest.Companion.continueItem
@@ -299,7 +298,7 @@ class HomeFiltersTest {
         home.state.filters.open(FilterRow.Continue)
         home.state.filters.step(1)
 
-        home.state.onStop()
+        home.state.onStop(interactive = true)
 
         assertNull(home.state.filters.panel)
         assertEquals(ContinueFilter.All, home.state.row.filter)
@@ -495,12 +494,12 @@ class HomeFiltersTest {
         home.state.row.applyFilter(ContinueFilter.Service(JELLYFIN))
         home.state.selectPage(TvPage.Apps)
 
-        home.state.onNewIntent("android.intent.action.VIEW", atMillis = 0L)
-        home.state.onNewIntent(null, atMillis = 1_000L)
+        home.state.onNewIntent("android.intent.action.VIEW", atMillis = 0L, returning = false)
+        home.state.onNewIntent(null, atMillis = 1_000L, returning = false)
 
         assertEquals(TvPage.Apps, home.state.page)
         assertEquals(ContinueFilter.Service(JELLYFIN), home.state.row.filter)
-        home.state.onNewIntent("android.intent.action.MAIN", atMillis = 2_000L)
+        home.state.onNewIntent("android.intent.action.MAIN", atMillis = 2_000L, returning = false)
         assertEquals(TvPage.Home, home.state.page)
         assertEquals(ContinueFilter.All, home.state.row.filter)
         assertFocusOn(home.state.row.requesterFor("n1"), home)
@@ -527,7 +526,7 @@ class HomeFiltersTest {
         init {
             state.grid.accept(apps.value.orEmpty())
             state.syncDock()
-            state.row.accept(ContinueState.Items(titles), permanentlyDenied = false)
+            state.row.accept(allRead(titles), permanentlyDenied = false)
             state.feed.accept(NewsInput(newsItems))
         }
 
@@ -537,7 +536,7 @@ class HomeFiltersTest {
 
         // Watch Next read anew while a panel holds focus, so the row believes it has none.
         fun refreshContinue(items: List<ContinueItem>) {
-            state.row.accept(ContinueState.Items(items), permanentlyDenied = false)
+            state.row.accept(allRead(items), permanentlyDenied = false)
         }
 
         fun onContinueFilterCard() {

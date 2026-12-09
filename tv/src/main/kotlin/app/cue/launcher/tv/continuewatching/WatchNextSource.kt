@@ -44,13 +44,13 @@ class WatchNextSource(private val context: Application) : ContinueWatchingSource
             emit(ContinueState.NeedsPermission)
             return@flow
         }
-        var last: ContinueState = ContinueState.Items(emptyList())
+        var last: ContinueState = NOT_READ
         emitAll(changes().map { read(fallback = last).also { last = it } })
     }
         .catch { failure ->
             if (failure is CancellationException || failure !is Exception) throw failure
             Log.w(TAG, "Watch Next could not be observed", failure)
-            emit(if (failure is SecurityException) ContinueState.NeedsPermission else ContinueState.Items(emptyList()))
+            emit(if (failure is SecurityException) ContinueState.NeedsPermission else NOT_READ)
         }
         .flowOn(Dispatchers.IO)
 
@@ -70,7 +70,7 @@ class WatchNextSource(private val context: Application) : ContinueWatchingSource
 
     @Suppress("TooGenericExceptionCaught")
     private fun read(fallback: ContinueState): ContinueState = try {
-        ContinueState.Items(continueItemsOf(reader.read(), ::labelOf))
+        ContinueState.Items(continueItemsOf(reader.read(), ::labelOf), read = setOf(ContinueOrigin.WatchNext))
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: SecurityException) {
@@ -88,6 +88,9 @@ class WatchNextSource(private val context: Application) : ContinueWatchingSource
 
     private companion object {
         const val TAG = "CueTvWatchNext"
+
+        // Nothing read yet, which must prune none of its hidden titles.
+        val NOT_READ = ContinueState.Items(emptyList(), read = emptySet())
     }
 }
 

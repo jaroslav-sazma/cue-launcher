@@ -166,9 +166,9 @@ class InputsRowTest {
         home.focusInput("hdmi1")
 
         home.state.openInput(INPUTS[1])
-        home.state.onStop()
-        home.state.onHomeIntent(atMillis = 0L)
-        val second = home.state.onHomeIntent(atMillis = 100L)
+        home.state.onStop(interactive = true)
+        home.state.onHomeIntent(atMillis = 0L, returning = true)
+        val second = home.state.onHomeIntent(atMillis = 100L, returning = true)
 
         assertEquals(listOf("hdmi1"), home.actions.launched)
         assertEquals(HomeOutcome.Relaunched, second)

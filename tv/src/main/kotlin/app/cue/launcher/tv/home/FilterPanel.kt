@@ -22,6 +22,7 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.tv.material3.Text
 import app.cue.launcher.designsystem.GlyphIcon
 import app.cue.launcher.designsystem.toTextStyle
@@ -62,7 +63,8 @@ private fun FilterPanelBody(
         }
     }
     val rows = remember(content.lines) { listRowsOf(content.lines) }
-    LaunchedEffect(content.selected, rows) { list.reveal(rows, content.selected) }
+    val clear = with(LocalDensity.current) { (TvTokens.Panel.listFade - TvTokens.Panel.listRoom).roundToPx() }
+    LaunchedEffect(content.selected, rows) { list.reveal(rows, content.selected, clear) }
     Column(
         modifier = Modifier
             .sidePanelBounds(PanelSide.Start)
@@ -75,7 +77,7 @@ private fun FilterPanelBody(
         PanelHeader(content.kicker, content.title)
         LazyColumn(
             state = list,
-            modifier = Modifier.panelListRoom(),
+            modifier = Modifier.panelListRoom(list),
             contentPadding = panelListPadding,
             verticalArrangement = Arrangement.spacedBy(TvTokens.Panel.itemGap),
         ) {
@@ -126,18 +128,19 @@ private fun listRowsOf(lines: List<FilterLine>): List<ListRow> = lines.flatMapIn
 }
 
 // Scrolls only as far as the selected line needs, its group's name with it when it opens one, and
-// keeps it off the content padding, which is the selected line's room (see PanelList).
-private suspend fun LazyListState.reveal(rows: List<ListRow>, selected: Int) {
+// keeps it as far from either end as PanelList keeps the focused row, clear of the fade: clear is
+// what that adds to the content padding.
+private suspend fun LazyListState.reveal(rows: List<ListRow>, selected: Int, clear: Int) {
     val bottom = rows.indexOfFirst { it is ListRow.Line && it.line == selected }
     if (bottom < 0) return
     val top = rows.indexOfFirst { it.line == selected }
     val info = layoutInfo
     val first = info.visibleItemsInfo.firstOrNull { it.index == top }
     val last = info.visibleItemsInfo.firstOrNull { it.index == bottom }
-    val end = info.viewportEndOffset - info.afterContentPadding
+    val end = info.viewportEndOffset - info.afterContentPadding - clear
     when {
         first == null || last == null -> animateScrollToItem(top)
-        first.offset < 0 -> animateScrollBy(first.offset.toFloat())
+        first.offset < clear -> animateScrollBy((first.offset - clear).toFloat())
         last.offset + last.size > end -> animateScrollBy((last.offset + last.size - end).toFloat())
     }
 }

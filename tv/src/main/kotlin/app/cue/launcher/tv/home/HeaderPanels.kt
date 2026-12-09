@@ -6,7 +6,21 @@ import app.cue.launcher.tv.notifications.AccessRoute
 import app.cue.launcher.tv.settings.LicenseNotice
 import app.cue.launcher.tv.system.ProfileInfo
 
-enum class SettingsPage { Main, NewsKey, Genre, Country, Scenes, Manage, Licenses }
+enum class SettingsPage {
+    Main,
+    NewsKey,
+    Genre,
+    Country,
+    Scenes,
+    Manage,
+    Licenses,
+    ConfirmYoutube,
+    ConfirmHome,
+    ConfirmAutoStart,
+
+    // The home switch's disclosure for a service that runs without the user's Confirm.
+    HomeConsent,
+}
 
 enum class PanelReturn(val inHeader: Boolean) {
     Profile(inHeader = true),
@@ -31,7 +45,13 @@ sealed interface HeaderPanel {
         val scenes: ScenesView = ScenesView(),
         val licenses: LicensesView = LicensesView(),
     ) : HeaderPanel {
-        val width: Dp get() = if (licenses.reading) TvTokens.Licenses.readingW else TvTokens.Size.SidePanel.w
+        // A license's text and a switch's confirmation are read, not just chosen from.
+        val width: Dp
+            get() = if (licenses.reading || isConfirmation(page)) {
+                TvTokens.Licenses.readingW
+            } else {
+                TvTokens.Size.SidePanel.w
+            }
 
         // reading opens that license's text; the licenses page shown again keeps the one it focuses.
         fun showing(page: SettingsPage, reading: LicenseNotice?): Settings = copy(

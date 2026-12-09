@@ -482,6 +482,15 @@ object TvTokens {
         // row's scale, shadow and corners are not cut at the list's top (see panelListRoom). It stays
         // within the header's bottom padding and the item gap.
         val listRoom = 6.dp
+
+        // Not in the design: the depth over which a list fades out at an end it can scroll past, the
+        // mask's alpha going from none at the edge to all of it.
+        val listFade = 16.dp
+        val listFadeMask = listOf(Color.Transparent, Color.Black)
+
+        // Not in the design: the selected row grows by ITEM_SELECTED_SCALE but by no more than this on
+        // either side, which keeps a wide panel's row inside paddingH.
+        val itemGrowthMax = 5.dp
     }
 
     // Not in the design: the pairing code of Manage from phone sits on a white plate inside the
@@ -546,6 +555,15 @@ object TvTokens {
         val swatchGap = 6.dp
         val swatchRingGap = 2.dp
         val swatchCheck = 13.dp
+
+        // Not in the design: a row whose label outgrows the panel, as the background switches' do,
+        // wraps to this many lines, and so does its status. The wrapped label keeps the supporting
+        // line's 1.35 em, which on its own 13 sp is a little more than under it.
+        const val WRAPPED_LINES = 2
+        val wrappedLineHeight = supporting.spec.lineHeight
+
+        // Not in the design: what the background switches ask of the user is said in full.
+        val detail = supporting.copy(maxLines = 12)
     }
 
     // Not in the design: a license opened from the settings widens their panel to a column of body
@@ -554,6 +572,9 @@ object TvTokens {
         val text = Type.bodyDesc.spec
         val readingW = Type.bodyDesc.maxWidth + (Panel.paddingH + Panel.itemPaddingH) * 2
         val paragraphGap = Settings.rowGap
+
+        // Not in the design: what keeps the focus ring of a scrolling text off its first and last line.
+        val ringInset = 6.dp
         const val SCROLL_SHARE = 0.6f
     }
 

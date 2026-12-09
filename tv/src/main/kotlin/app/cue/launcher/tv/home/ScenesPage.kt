@@ -2,8 +2,6 @@ package app.cue.launcher.tv.home
 
 import android.text.format.DateFormat
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -16,7 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -79,19 +79,20 @@ private fun ColumnScope.SceneList(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = TvTokens.Panel.itemPaddingH, vertical = TvTokens.Settings.rowPaddingV),
-            style = TvTokens.Panel.item.spec.toTextStyle(TvTokens.Colors.textTertiary),
+            style = TvTokens.Settings.description.spec.toTextStyle(TvTokens.Colors.textTertiary),
             maxLines = TvTokens.Settings.description.maxLines,
             overflow = TextOverflow.Ellipsis,
         )
     } else {
         val words = rememberSceneWords()
         val winner = state.scenes.winner?.id
+        val scroll = rememberScrollState()
         PanelList {
             Column(
                 modifier = Modifier
                     .weight(1f, fill = false)
-                    .panelListRoom()
-                    .verticalScroll(rememberScrollState())
+                    .panelListRoom(scroll)
+                    .verticalScroll(scroll)
                     .padding(panelListPadding),
                 verticalArrangement = Arrangement.spacedBy(TvTokens.Panel.itemGap),
             ) {
@@ -144,14 +145,14 @@ private fun SceneRow(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    var focused by remember { mutableStateOf(false) }
     PanelItemFrame(
         selected = focused,
         modifier = modifier
             .semantics { selected = winner }
+            .followFocus { focused = it }
             .combinedClickable(
-                interactionSource = interaction,
+                interactionSource = null,
                 indication = null,
                 onLongClick = onLongClick,
                 onClick = onClick,

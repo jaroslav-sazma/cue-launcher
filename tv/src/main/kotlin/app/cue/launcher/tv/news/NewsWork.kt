@@ -17,6 +17,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import app.cue.launcher.tv.helper.HelperBootWorker
 import app.cue.launcher.tv.settings.NewsCredential
 import app.cue.launcher.tv.settings.TvSettingsRepository
 import dev.zacsweers.metro.AppScope
@@ -95,17 +96,21 @@ class NewsRefreshWorker(
     }
 }
 
-// The worker takes its dependencies from the graph, so WorkManager builds it through this factory.
-// Trap: the job is stored under the worker's class name, which therefore must not change; a name it
+// The workers take their dependencies from the graph, so WorkManager builds them through this factory.
+// Trap: a job is stored under its worker's class name, which therefore must not change; a name it
 // does not know falls through to WorkManager's own reflective factory.
 @Inject
-class TvWorkerFactory(private val newsRefresh: NewsRefreshWorker.Factory) : WorkerFactory() {
+class TvWorkerFactory(
+    private val newsRefresh: NewsRefreshWorker.Factory,
+    private val helperBoot: HelperBootWorker.Factory,
+) : WorkerFactory() {
     override fun createWorker(
         appContext: Context,
         workerClassName: String,
         workerParameters: WorkerParameters,
     ): ListenableWorker? = when (workerClassName) {
         NewsRefreshWorker::class.java.name -> newsRefresh.create(appContext, workerParameters)
+        HelperBootWorker::class.java.name -> helperBoot.create(appContext, workerParameters)
         else -> null
     }
 }

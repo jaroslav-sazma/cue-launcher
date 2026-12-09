@@ -200,7 +200,7 @@ class NotificationBellTest {
 
         bell.state.onHeaderOk(HeaderItem.Notifications)
         bell.state.bell.showOptions(DOORBELL)
-        bell.state.onStop()
+        bell.state.onStop(interactive = true)
         assertNull(bell.state.panel)
     }
 

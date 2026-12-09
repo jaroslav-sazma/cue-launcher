@@ -85,7 +85,7 @@ internal fun ContinueRow(
             )
         }
         Spacer(Modifier.height(TvTokens.ContinueRow.cardsTop))
-        if (content is ContinueRowContent.Items && content.items.isEmpty()) {
+        if (content is ContinueRowContent.Items && content.items.isEmpty() && content.access == null) {
             EmptyRow()
         } else {
             val actions = CardActions(onOpen, onOptions, onAllowAccess)
@@ -122,43 +122,55 @@ private fun CardRow(
         filterShape = continueCardShape,
     ) {
         when (content) {
-            is ContinueRowContent.Permission -> item(
-                key = ContinueRowContent.PERMISSION_KEY,
-                contentType = ContinueRowContent.PERMISSION_KEY,
-            ) {
-                AccessCard(
-                    onClick = actions.onAllowAccess,
-                    onFocused = { state.onFocused(ContinueRowContent.PERMISSION_KEY) },
-                    ghost = ghostKey == ContinueRowContent.PERMISSION_KEY,
-                    modifier = Modifier
-                        .focusRequester(state.requesterFor(ContinueRowContent.PERMISSION_KEY))
-                        .rowEdges(entries.header, entries.below, first = true, last = true),
-                )
-            }
-            is ContinueRowContent.Items -> itemsIndexed(
-                items = content.items,
-                key = { _, item -> item.key },
-                contentType = { _, _ -> ROW_CARD },
-            ) { index, item ->
-                ContinueCard(
-                    item = item,
-                    onClick = { actions.onOpen(item) },
-                    onLongClick = { actions.onOptions(item) },
-                    onFocused = { state.onFocused(item.key) },
-                    ghost = ghostKey == item.key,
-                    modifier = Modifier
-                        .focusRequester(state.requesterFor(item.key))
-                        .rowEdges(
-                            entries.header,
-                            entries.below,
-                            first = index == 0,
-                            last = index == content.items.lastIndex,
-                            beforeFirst = if (card?.shown == true) state.filterRequester else FocusRequester.Cancel,
-                        ),
-                )
+            is ContinueRowContent.Permission -> accessItem(state, entries, ghostKey, actions, first = true)
+            is ContinueRowContent.Items -> {
+                itemsIndexed(
+                    items = content.items,
+                    key = { _, item -> item.key },
+                    contentType = { _, _ -> ROW_CARD },
+                ) { index, item ->
+                    ContinueCard(
+                        item = item,
+                        onClick = { actions.onOpen(item) },
+                        onLongClick = { actions.onOptions(item) },
+                        onFocused = { state.onFocused(item.key) },
+                        ghost = ghostKey == item.key,
+                        modifier = Modifier
+                            .focusRequester(state.requesterFor(item.key))
+                            .rowEdges(
+                                entries.header,
+                                entries.below,
+                                first = index == 0,
+                                last = index == content.items.lastIndex && content.access == null,
+                                beforeFirst = if (card?.shown == true) state.filterRequester else FocusRequester.Cancel,
+                            ),
+                    )
+                }
+                if (content.access != null) {
+                    accessItem(state, entries, ghostKey, actions, first = content.items.isEmpty())
+                }
             }
             ContinueRowContent.Loading -> Unit
         }
+    }
+}
+
+private fun LazyListScope.accessItem(
+    state: ContinueRowState,
+    entries: RowEntries,
+    ghostKey: String?,
+    actions: CardActions,
+    first: Boolean,
+) {
+    item(key = ContinueRowContent.PERMISSION_KEY, contentType = ContinueRowContent.PERMISSION_KEY) {
+        AccessCard(
+            onClick = actions.onAllowAccess,
+            onFocused = { state.onFocused(ContinueRowContent.PERMISSION_KEY) },
+            ghost = ghostKey == ContinueRowContent.PERMISSION_KEY,
+            modifier = Modifier
+                .focusRequester(state.requesterFor(ContinueRowContent.PERMISSION_KEY))
+                .rowEdges(entries.header, entries.below, first = first, last = true),
+        )
     }
 }
 

@@ -69,13 +69,14 @@ counts from 1, the TV module owns the 100000 range. With a phone and a TV emulat
 
 Three traps of the TV emulator. The Google TV home keeps app banners in memory, so a changed banner
 shows only after it is force-stopped. An `adb install` over the running launcher brings the Google
-TV home to the front, so start the launcher again afterwards. And the emulator has no Google app, so
-the header's Search ends at a system stub that only says no app can do it; Google TV's profile
-chooser and the account settings are there. The accent and the Streaming Availability key are set in
-the launcher's own settings, the gear in the header: the key field takes `adb -e shell input text`,
-and Enter stores what it holds. With a key stored, the key page opens on **Remove key** instead, so
-typing there goes nowhere and Enter removes the key. Deleting the per-profile settings file brings
-back the defaults, the warm white accent and no key, and the default dock with them.
+TV home to the front, so start the launcher again afterwards. And the emulator's Assistant does not
+answer: the header's Search, like the remote's search key, ends in its error that it is having a
+problem processing the request; Google TV's profile chooser and the account settings are there. The
+accent and the Streaming Availability key are set in the launcher's own settings, the gear in the
+header: the key field takes `adb -e shell input text`, and Enter stores what it holds. With a key
+stored, the key page opens on **Remove key** instead, so typing there goes nowhere and Enter removes
+the key. Deleting the per-profile settings file brings back the defaults, the warm white accent and
+no key, and the default dock with them.
 
 ```bash
 adb -e shell am force-stop com.google.android.apps.tv.launcherx   # reload the banners
@@ -84,14 +85,60 @@ adb -e shell run-as app.cue.launcher.tv.debug rm files/datastore/tv_settings.jso
 adb -e shell am force-stop app.cue.launcher.tv.debug
 ```
 
-The emulator's Home key belongs to the Google TV home. On the TV, Home reaches this launcher the way
-Button Mapper sends it, as a `MAIN` intent to its entry, so `am start` stands in for the key; two in
-one `adb shell` call arrive some 30 ms apart, well inside the 450 ms of 2× Home, which starts the
-last launched title or app again.
+The emulator's Home key belongs to the Google TV home, as a TV's does until **Turn on Cue: as the
+default home screen** is on. With it on, Home reaches this launcher from its accessibility service,
+which swallows the key and starts `HomeActivity` with a `HOME` intent; `am start` with that intent
+stands in for the key, and two in one `adb shell` call arrive some 30 ms apart, well inside the 450
+ms of 2× Home, which starts the last launched title or app again. The service's start carries the
+press's own time in `cue.pressed_at`, which 2× Home counts by; a start without it, `am start`'s
+among them, counts by its arrival. Any `MAIN` intent counts as a press, except a start carrying the
+service's `cue.rescue` extra. Only a `HOME` one also starts every row from its first item, and only
+when it reaches a screen that stopped while the TV was on: start another app first, as below, since
+one sent over the launcher in front is a Home in the launcher, and a screen that standby stopped
+(`input keyevent KEYCODE_SLEEP`) keeps its rows. The service adds `cue.in_cue` to its Home when the
+launcher is in front, and that keeps the rows too. `input keyevent` is no stand-in for the remote:
+an injected key skips the accessibility service's key filter, so `input keyevent KEYCODE_HOME` lands
+on Google TV's home — which a bound service then replaces with the launcher, as a rescue rather than
+a press. The screensaver cannot be started from the shell, as `cmd dreams` wants root; it comes on
+its own once the emulator stops keeping the screen on and the screen-off timeout is short. Those
+three settings differ between images, so the block below keeps their values in a file on the device
+before it changes them and puts them back from it afterwards. Ending the screensaver may count as
+undimming the screen, after which the system keeps it on for ten minutes (`UndimDetectorWakeLock` in
+`dumpsys power`), so no screensaver comes meanwhile. The emulator runs Google TV's screensaver, as a
+TCL does, and the service's Home over it, a key from `uinput` below, ends it: over the launcher that
+is all, with no `HOME` intent, so the screen comes back as it was, focus included; over another app
+the launcher then starts as a return.
 
 ```bash
-adb -e shell am start -a android.intent.action.MAIN -n app.cue.launcher.tv.debug/app.cue.launcher.tv.HomeActivity   # Home
-adb -e shell 'C=app.cue.launcher.tv.debug/app.cue.launcher.tv.HomeActivity; am start -a android.intent.action.MAIN -n $C; am start -a android.intent.action.MAIN -n $C'   # 2× Home
+adb -e shell am start -a android.intent.action.MAIN -c android.intent.category.HOME -n app.cue.launcher.tv.debug/app.cue.launcher.tv.HomeActivity   # Home, as the service sends it
+adb -e shell 'C=app.cue.launcher.tv.debug/app.cue.launcher.tv.HomeActivity; am start -a android.intent.action.MAIN -c android.intent.category.HOME -n $C; am start -a android.intent.action.MAIN -c android.intent.category.HOME -n $C'   # 2× Home
+adb -e shell settings put secure enabled_accessibility_services app.cue.launcher.tv.debug/app.cue.launcher.tv.homeservice.CueHomeService   # the home switch on, without its page
+adb -e shell settings delete secure enabled_accessibility_services                                                                         # and off
+adb -e shell am start -a android.settings.SETTINGS                                                                                         # another app, so the next Home is a return
+adb -e shell input keyevent KEYCODE_SLEEP; adb -e shell input keyevent KEYCODE_WAKEUP                                                     # standby and back
+adb -e shell 'S=/data/local/tmp/cue-screen; settings get global stay_on_while_plugged_in > $S; settings get secure screensaver_activate_on_sleep >> $S; settings get system screen_off_timeout >> $S'   # keep the three as they are
+adb -e shell 'settings put global stay_on_while_plugged_in 0; settings put secure screensaver_activate_on_sleep 1; settings put system screen_off_timeout 15000'   # the screensaver in 15 s
+adb -e shell 'S=/data/local/tmp/cue-screen; { read a; read b; read c; } < $S; settings put global stay_on_while_plugged_in $a; settings put secure screensaver_activate_on_sleep $b; settings put system screen_off_timeout $c; rm $S'   # and back as they were
+```
+
+What the service itself decides — Home short and long, Back on the Assistant's results — needs keys
+that come from a device. Android 14's `uinput` shell command makes one: it reads JSON commands from
+its input, the first registering a virtual keyboard, each further one injecting events, which then
+pass through the input pipeline, the accessibility service included, as a remote's keys do. The
+configuration types are numeric, `100` for `UI_SET_EVBIT` (with `EV_KEY`, 1) and `101` for
+`UI_SET_KEYBIT`, and a key is `[1,CODE,1,0,0,0]` down and `[1,CODE,0,0,0,0]` up, each the key's
+event and its sync in one; the codes are the kernel's: 172 Home, 158 Back, 103, 108, 105 and 106 the
+arrows up, down, left and right, 353 OK. The device lives as long as the command runs, so it reads a
+file that keeps growing: start the pipe outside the sandbox, leave it running, and append a line per
+event; a `delay` command between down and up makes a long press.
+
+```bash
+F=build/uinput/cmds.jsonl; mkdir -p build/uinput
+echo '{"id":1,"command":"register","name":"Cue test remote","vid":6353,"pid":1,"bus":"usb","configuration":[{"type":100,"data":[1]},{"type":101,"data":[172,158,103,108,105,106,353]}],"ff_effects_max":0,"abs_info":[]}' > $F
+tail -n +1 -f $F | adb -e shell uinput -                                     # outside the sandbox, left running
+echo '{"id":1,"command":"inject","events":[1,172,1,0,0,0]}' >> $F            # Home down
+echo '{"id":1,"command":"inject","events":[1,172,0,0,0,0]}' >> $F            # Home up
+echo '{"id":1,"command":"delay","duration":1000}' >> $F                      # between a down and its up: a long press
 ```
 
 The emulator has no streaming apps, so its Watch Next, which the Continue row reads, starts empty.
@@ -264,21 +311,21 @@ adb -e shell am switch-user 0 && adb -e shell pm remove-user 10
 ### TV scenes
 
 Scenes are scenarios with a `tv` look, see [the format](docs/scenario-format.md#tv-scenes). The
-phone launcher makes them and hands them to a TV (see [TV management from a
-phone](#tv-management-from-a-phone)); for a test they also reach the TV as a file, or through the
-development client described there. Each profile keeps its scenes in `files/scenes/`, one scenario
-document per `*.json` file, which both launchers check with the same `readSceneDocument` in
-`:engine`, over the phone import's own `ScenarioFormat.read`: a file that is not exactly one valid
-scene is skipped with a warning in the log under `CueTvScenes`, and of two files with the same `id`
-the one whose name sorts first counts. The folder is read whenever the screen starts, so a file
-written over adb shows once the screen comes back from Settings, or after `am force-stop` and Home;
-the settings' Scenes page switches them on and off and deletes them. A scene switched on by hand is
-kept in the settings file as `manualScene`, with its end as a moment, so it outlives a force-stop
-and a reboot alike and is found ended at the next start once its time is up — or once a
-`time_window` of a scene under `"match": "all"` has closed since `since`, which clears it. Editing
-that moment with the launcher stopped is the quick way to see an end, and a scene whose
-`time_window` starts a minute or two ahead shows the minute tick switching it on with the screen in
-view.
+phone launcher makes them and hands them to a TV (see
+[TV management from a phone](#tv-management-from-a-phone)); for a test they also reach the TV as a
+file, or through the development client described there. Each profile keeps its scenes in
+`files/scenes/`, one scenario document per `*.json` file, which both launchers check with the same
+`readSceneDocument` in `:engine`, over the phone import's own `ScenarioFormat.read`: a file that is
+not exactly one valid scene is skipped with a warning in the log under `CueTvScenes`, and of two
+files with the same `id` the one whose name sorts first counts. The folder is read whenever the
+screen starts, so a file written over adb shows once the screen comes back from Settings, or after
+`am force-stop` and Home; the settings' Scenes page switches them on and off and deletes them. A
+scene switched on by hand is kept in the settings file as `manualScene`, with its end as a moment,
+so it outlives a force-stop and a reboot alike and is found ended at the next start once its time is
+up — or once a `time_window` of a scene under `"match": "all"` has closed since `since`, which
+clears it. Editing that moment with the launcher stopped is the quick way to see an end, and a scene
+whose `time_window` starts a minute or two ahead shows the minute tick switching it on with the
+screen in view.
 
 ```bash
 adb -e shell "run-as app.cue.launcher.tv.debug sh -c 'umask 077; mkdir -p files/scenes && cat > files/scenes/evening.json'" < fixtures/scenarios/tv-scene-evening.json
@@ -354,6 +401,165 @@ The parent PIN shows only in a child's profile, which the restricted profile des
 [Building](#building) stands in for, the one `pm create-user --restricted` makes: create it, install
 the launcher into it, switch to it and open the page; `adb shell input text` types the PIN into the
 focused field. Switch back and remove the user afterwards.
+
+### TV background switches
+
+The TV launcher's two switches, **Turn on YouTube resume detection** and **Turn on Cue: as the
+default home screen**, are the only parts of it, beside the News job, that work while its screen is
+not started; each is off by default, set per profile, and turned on through its confirmation page,
+which the user reaches on the TV itself — a phone's management never carries them (`ConfigCodec`). A
+home switch enabled in the TV's accessibility settings directly is bound but does nothing until the
+next start of the screen shows the page and the user confirms it; **Cancel** switches it off. The
+settings rows and pages are `home/FeaturePage.kt` and `FeatureSwitchesState`, their work for a
+started screen `ScreenFeatures` in `FeatureEffects`. The README describes both under
+[Making it the TV's home](README.md#making-it-the-tvs-home) and
+[YouTube in Continue watching](README.md#youtube-in-continue-watching).
+
+The home switch is an accessibility service, `homeservice/CueHomeService`, which the user enables in
+the TV's own accessibility settings; the switch is the system's list of enabled services, and the
+launcher keeps only the user's Confirm of the disclosure beside it. The service asks for window
+state changes and key filtering, never window content. Its decisions are `HomeGuard`, plain JVM code
+that `HomeGuardTest` runs over sequences of window events recorded on a TCL: Home, short or long, is
+swallowed and its release starts `HomeActivity` with a `HOME` intent; Back is swallowed only on the
+Assistant's results, Google TV's `HomeActivity` after its `LauncherDeepLink` gateway, so that the
+results do not close onto Google TV's home; and Google TV's home coming to the front outside them —
+standby, Back from an app, another app's `HOME` — brings the launcher back with `cue.rescue`. The
+Home start carries `cue.in_cue` when the launcher is in front (`HomeGuard.inCue`), so the screen
+keeps its rows where they were rather than taking the press for a return from another app. It also
+carries the press's `elapsedRealtime` in `cue.pressed_at`, which 2× Home counts by: the system holds
+the starts of a screen stopped under a screensaver and hands them over together, which a TCL did
+with three presses seconds apart. A screensaver is told by the system's `ACTION_DREAMING_STARTED`
+and `ACTION_DREAMING_STOPPED`, which the service's receiver of the screen going off takes as well,
+or by a window of the framework's `android.service.dreams.DreamActivity`, and the guard remembers
+what was in front when it came. Google TV's own screensaver, dreamx's `Backdrop`, reports only its
+panes on the emulator (`android.widget.FrameLayout`), which the guard skips as it skips every pane,
+so what it stands over stays in front. Trap: the system ends a screensaver when its own policy takes
+Home, which a swallowed Home never reaches, and the launcher started meanwhile stays under the
+screensaver; so Home over one first performs the global action Back, which the screensaver's window
+takes and ends — on the emulator an app under it keeps its page. Over a screensaver that started
+over the launcher (`HomeAction.Dismiss`) that is all, by the owner's choice: no `HOME` intent
+follows, so the screen comes back as it was, focus included, and the press counts neither as Home
+nor towards 2× Home. Over anything else (`HomeAction.Wake`) the launcher starts after the Back.
+Either way a screensaver that ended between the key and its answer takes no Back. A screensaver
+already on when the service connects is known only by its window, and stands over nothing known:
+Home over it counts as a return. Contract: every key of the TV waits for `onKeyEvent`, so it only
+compares and assigns — no I/O, no allocation, no lock — and what it asks for starts after it
+returns. Google TV's activity names are constants in one place and no public API: a version that
+renames them leaves Home working, and Back on the Assistant's results unguarded. The service opens
+the launcher when it connects only in the boot after one it ran in with the consent, told by
+`Settings.Global.BOOT_COUNT` kept in the settings, or after the launcher's own crash or update in
+front; never when it is first enabled. Where a vendor's app op keeps the launcher from starting on
+its own, the main profile can grant it over adb for every profile, **Allow it with USB debugging**.
+A TCL names the op `AUTO_START`, which `checkOpNoThrow` reads as `ignore` until it is allowed; it
+binds the service while the launcher runs and refuses it after a restart, so the switch warns of a
+blocked op with the service connected too, and turning the switch on puts the Allow page up as soon
+as the screen is back and reads the op as blocked. The other names in `AUTO_START_OPS` are guesses.
+
+YouTube resume detection needs a process under the shell's uid: only that one reads YouTube's
+`cobalt` log lines without the consent dialog `READ_LOGS` brings an app, and it holds
+`MEDIA_CONTENT_CONTROL` for YouTube's media session. The launcher starts it itself, over the TV's
+own adbd, which listens on `127.0.0.1:5555` while USB debugging is on:
+
+- `adb/` is a minimal adb client of the transport protocol — the 24-byte messages, `CNXN`, `AUTH`,
+  `OPEN`, `WRTE`, `CLSE` — with an RSA 2048 key made in the AndroidKeyStore, never exportable, which
+  signs the daemon's token. `AdbLink` keeps the policy: a connection is short (dial, authenticate,
+  one command, close) and one at a time, and anything automatic only signs; the public key, which is
+  what puts *Allow USB debugging?* on the screen, goes out only from the user's **Confirm** or **Try
+  again**. The fingerprint the confirmation page shows is the MD5 the system's dialog shows
+  (`AdbKeyFormat`). The service is always `exec:`, never `shell:`, whose terminal takes the
+  processes it started down with it when the connection closes. An approved key lapses after 7 days
+  without a connection, so a start of the main profile's screen signs in again once the last
+  connection is two days old. Only a confirmation page's `fingerprint()` or `approve()` makes the
+  key, and a check, a refresh, a command or the boot worker without one returns `NotApproved`
+  without dialling; `forgetKey` deletes it, with the stored time of the last connection, inside the
+  turn mutex and a key lock that `fingerprint()` holds too, once YouTube resume detection is off in
+  the main profile and the home switch's Allow no longer waits on it (`keyUnneeded`) — at the switch
+  going off, an Allow getting through or dropped with the home switch, or a page that showed a
+  never-accepted key left without its Confirm.
+- `helper/` is the helper. `HelperStarter` runs it from the launcher's own APK through
+  `app_process`, with the command `helperStartCommand` builds: the APK as `CLASSPATH`, then
+  `setsid app_process -Xmx16m /system/bin` with the entry `app.cue.launcher.tv.helper.HelperMain`
+  and its arguments, in the background with its streams on `/dev/null`, after `trap '' HUP`. The
+  arguments carry the package, the provider's authority, the signing digest and the protocol from
+  the running build, so the debug and the release launcher each run a helper of their own. The shell
+  ignores the hang-up before it forks, since a helper behind `nohup` alone was lost now and then as
+  the connection closed. `setsid` leaves the connection's session but not adbd's cgroup, which the
+  shell cannot leave and init ends with adbd, so switching USB debugging off stops the helper at
+  once, as measured on a TCL Google TV; nothing started over adb outlives it. One helper runs per
+  package: its lock is the abstract socket `<package>.helper`, a `LocalServerSocket` that dies with
+  the process and is held in a field, which `tv/proguard-rules.pro` keeps along with the entry
+  point. It sets its `oom_score_adj` to 800, since the -1000 it inherits from adbd would make it and
+  the `logcat` it forks unkillable, and its heap is capped at 16 MB. It keeps to the platform and
+  the Kotlin standard library — no coroutines, no Metro, no Compose — which `HelperClassesTest`
+  checks in the compiled classes; it reaches the system services by their hidden interfaces
+  (`HelperSystem`), which lint, assuming an app, cannot judge.
+- The two talk over binder. The helper says hello through `HelperProvider`, the exported provider
+  `<applicationId>.helper` of each profile, and hands over its binder; the launcher holds it with a
+  death link, which is the truth about *running*, and switching YouTube off is a `stop` transaction
+  on it, which needs no adb. The provider is declared behind `android.permission.DUMP`, which keeps
+  out apps that do not ask for it, but DUMP is a development permission that `pm grant` gives any
+  app that declares it: what admits the helper alone is the provider's check of the shell's uid. The
+  helper, for its part, takes calls only from the launcher's app id and a `stop` only from the main
+  profile, and calls a profile's provider only while its package and signing digest are those its
+  arguments named. A launcher that meets a helper of another protocol or build — after an update —
+  sends it away and starts its own, so nothing between the two is kept compatible: a change to what
+  both sides read raises `HelperProtocol.VERSION`. The helper also ends by itself once the main
+  profile's switch is off, the package is gone or the provider's signer changed.
+- Profiles: only the main profile holds the adb key, as only its dialog can be confirmed, so it
+  starts its package's one helper on the device; the helper greets each profile's launcher as that
+  profile comes to the front and follows YouTube for those whose switch is on, delivering each one's
+  records to that profile's provider. Its boot path is `HelperBootReceiver`, declared disabled and
+  enabled by the main profile only while its switch is on; it enqueues one `HelperBootWorker`, which
+  tries to start the helper, signature only, for about 90 seconds and ends.
+- `HelperLog` reads
+  `logcat -b main -v uid -v epoch -T <time> --uid=<YouTube's uids> -s cobalt:I -e 'Navigated to '`
+  for `Navigated to …#/watch?v=<id>` — logd filters by the writing socket's uid, so no other app can
+  log as YouTube, and `-e` keeps YouTube's other lines out of the helper; the pattern is not
+  anchored, since Cobalt's own prefix (`… shell.cc:688]`) comes before it — and `HelperMedia`
+  follows YouTube's media session for the title, channel, length and position; YouTube makes its
+  session inactive a moment before it destroys it, so the session's end shows as its dropping out of
+  the profile's active sessions. `HelperTracker` puts the two halves together, under one rule: a
+  wrong video id or title is worse than a missing record. A navigation's video stays a guess until
+  it is confirmed, and ads, a session that comes back without a navigation and metadata already
+  showing when the helper first looks name nothing. A confirmed video is told when its navigation or
+  its session ends, or when YouTube leaves the screen, which the helper's process observer reports,
+  so the row has it by the time the launcher is back; a video that played on meanwhile goes on when
+  YouTube comes back. `HelperTrackerOracleTest` runs it over generated evenings of watching
+  (`TrackerWorld`) — ads, autoplay, seeks, double speed, Home with the session ending or lingering,
+  a glance away while the video plays on, restarts of the helper and of logcat, clock jumps — and
+  fails on any record that is not a played video's own or lies past where it was watched to, when
+  its recall drops and when fewer of the watches left with Home are told within two seconds. A
+  change to the tracker keeps it green, and a new habit of YouTube's goes into the world first.
+- The records land in `continue.db`, at version 2 with its `youtube_progress` table, which a
+  migration from version 1 adds while keeping the hidden titles. `ContinueMigrationTest` builds a
+  version 1 file from the exported schema in `tv/schemas/` on a real SQLite, through the test-only
+  `org.xerial:sqlite-jdbc`, migrates it and compares it with version 2's to the column; the schema
+  directory is among the test task's inputs, so a changed schema runs it again.
+
+YouTube does not play on the TV emulator — its server answers that the device is not supported — so
+the helper is tried on a stand-in. Only the debug build reads `files/youtube-target.txt`: a package
+named there is followed in YouTube's place, by a helper started after it is written, while links
+still open YouTube. The stand-in, `build/tv-seed/ytstub.sh` with its source in
+`build/tv-seed/ytstub/`, is kept out of git like the rest of `build/`, so rewrite it when it is
+missing. What it has to do is what the helper reads of YouTube: log
+`Navigated to https://www.youtube.com/tv?…#/watch?v=<id>` under the tag `cobalt` at every video, and
+`#/browse…` on leaving, keep a `MediaSession` showing the title, the channel as artist and the
+length, with a playback state whose position moves with the clock, pause on `onPause` and, on
+`onStop`, make the session inactive and release it a moment later, as YouTube does; ads, autoplay
+and a session that comes back without a navigation are what the tracker's traps are made of. The
+emulator's adbd listens on the loopback port as a TV's does, and its *Allow USB debugging?* dialog
+comes up on the emulator's screen, where the arrows and OK tick **Always allow from this computer**.
+The provider takes a record from the shell directly, which puts a card in the row without the
+helper, as long as the profile's switch is on; a `hello` from the shell without a binder is refused.
+
+```bash
+adb -e shell "run-as app.cue.launcher.tv.debug sh -c 'echo cz.cue.ytstub > files/youtube-target.txt'"   # the stand-in instead of YouTube
+adb -e shell run-as app.cue.launcher.tv.debug rm files/youtube-target.txt                                 # YouTube again
+adb -e shell content call --uri content://app.cue.launcher.tv.debug.helper --method youtube --extra id:s:aqz-KE-bpKQ --extra title:s:'Big Buck Bunny' --extra channel:s:Blender --extra positionMs:l:120000 --extra durationMs:l:600000 --extra atMillis:l:$(date +%s000)
+adb -e shell 'ps -A -o PID,USER,ARGS | grep [H]elperMain'                                                # the helper, under the shell's uid
+adb -e shell cat /proc/$(adb -e shell pgrep -f HelperMain)/oom_score_adj                                  # 800
+adb -e logcat -s CueTvHelper CueTvHelperLink CueTvHelperBoot CueTvAdb CueTvYoutube CueHomeService
+```
 
 ### TV performance
 
@@ -524,8 +730,23 @@ runs all day on someone's phone.
   from a phone adds none: its listener runs only while the home screen is started and a phone is
   paired or the code page is open, owned by a `LifecycleStartEffect` in `ManageEffect`, and the
   code's secret only while that page is open and started; the screen's stop closes the listener,
-  every connection and the DNS-SD advertisement. `scripts/background-audit.sh --tv` checks the TV
-  launcher on a TV emulator.
+  every connection and the DNS-SD advertisement. Its two switches each bring one exception, and only
+  while the user has them on (see [TV background switches](#tv-background-switches)): the home
+  switch's accessibility service, which the system binds while it is enabled in the TV's settings,
+  reacts only to Home, to Back on the Assistant's results and to Google TV's home coming to the
+  front, and holds one receiver, of the screen going off and the screensaver starting and stopping,
+  while it is bound; and, for YouTube resume detection, the helper — a process under the shell's uid
+  outside the launcher's, one per device and package, which the main profile starts over the TV's
+  adbd and stops over its binder, and which ends by itself once nothing needs it — with its
+  provider, each call one short step admitted for the shell's uid alone, and its boot receiver,
+  enabled only while the switch is on in the main profile. Connections to adbd are short and made
+  only by the user's **Confirm**, **Try again** or **Allow it with USB debugging**, by a start of
+  the main profile's screen that brings the helper back or keeps the authorization from lapsing, by
+  the settings' main page showing with YouTube on while neither the link nor the helper is known
+  (`ScreenFeatures.watchFromSettings`), by a previous build's helper saying hello after an update,
+  which starts this build's own, and by the boot worker. With both switches off, nothing of either
+  exists. `scripts/background-audit.sh --tv` checks the TV launcher on a TV emulator, the switches'
+  exceptions included.
 - **The scenario format is a public contract.** `schemaVersion 1` is frozen: adding an optional
   field or an enum value is fine and keeps the version; removing or renaming anything needs the
   maintainer's agreement and a `schemaVersion` bump. Exported files people keep and share depend on
@@ -598,6 +819,7 @@ Disturb (Cue:)*.
 ./gradlew licensee                        # every library's license has its text in LICENSES/
 scripts/background-audit.sh               # on an emulator: nothing may run behind the home screen
 scripts/background-audit.sh --tv          # the same for the TV launcher, on a TV emulator
+scripts/background-audit.sh --tv --switches-on   # with a background switch on: its exceptions reported
 build/cuevault-venv/bin/python scripts/cuevault.py vectors --check fixtures/vault   # vault vectors
 ```
 
@@ -636,15 +858,24 @@ vault locks. The reposted notification stays in the shade under the tag `cue-aud
 cannot cancel it. With `--tv` it audits the TV launcher's debug build, `app.cue.launcher.tv.debug`,
 on a TV emulator instead: it opens the launcher — and with `--with-listener` fails unless the
 notification listener is bound while the launcher is on screen — then leaves it with Home, or for
-Settings where it holds the Home role itself, and applies the same checks, with no listener bound at
-all afterwards and no vault. It then reads the stored settings: with a key stored that the API has
-not turned down, exactly one job of the package — the daily News refresh — must be registered and
-WorkManager's boot receiver enabled; without one, no job and the receiver disabled; and the package
-may hold no alarm either way. Last, no TCP socket of the package's uid may be listening in
-`/proc/net/tcp` or `tcp6`, and none of the phone listener's `CueTvManage` threads may be left; with
-a phone paired, the run exercises that listener. With more than one device connected — a phone and a
-TV emulator side by side — it stops unless `--serial=SERIAL` or `ANDROID_SERIAL` names the one to
-audit.
+Settings where it holds the Home role itself or its home service is bound, which would bring it back
+over Google TV's home, and applies the same checks, with no listener bound at all afterwards and no
+vault. A binding marked `DEAD` passes with a note: the system's accessibility manager can keep one
+of the home service after the service was switched off while its process was dead, and it runs
+nothing. It then reads the stored settings: with a key stored that the API has not turned down,
+exactly one job of the package — the daily News refresh — must be registered and WorkManager's boot
+receiver enabled; without one, no job and the receiver disabled; and the package may hold no alarm
+either way. Last, no TCP socket of the package's uid may be listening in `/proc/net/tcp` or `tcp6`,
+and none of the phone listener's `CueTvManage` threads may be left; with a phone paired, the run
+exercises that listener. Both background switches must be off: no helper process of the package —
+`app_process` running `HelperMain` with its `--package` — the helper's boot receiver disabled, the
+home service not bound, and no socket of the package left on adbd's port 5555. `--switches-on` lets
+the exceptions of a switch that is on through and reports them instead: for the home switch the
+service's binding, its one receiver, of the screen going off and the screensaver, and the
+bound-service state `BFGS` of the process; for YouTube resume detection the helper's process, with
+the user it runs as, and its boot receiver, enabled in the main profile. A switch that is off is
+held to the rule all the same. With more than one device connected — a phone and a TV emulator side
+by side — it stops unless `--serial=SERIAL` or `ANDROID_SERIAL` names the one to audit.
 
 Debug builds carry a generator of fixture notifications for the Mac bridge, so the mirror can be
 exercised on the emulator without other apps. The debug section of the Mac bridge screen has a
@@ -658,8 +889,8 @@ while the lock screen hides sensitive content; and `secret`, which the lock scre
 rule in debug builds only, so the summary, the progress, the low-importance and the secret fixture
 show what the filter skips. The buttons ask for the notification permission on the first press; the
 adb path posts nothing until it is granted and says so in the log. Its receiver is declared in the
-debug manifest only and requires `android.permission.DUMP`, which the shell holds and no app a user
-installs can:
+debug manifest only and requires `android.permission.DUMP`, which the shell holds and an app a user
+installs gets only when granted it over adb:
 
 ```bash
 adb -e shell am broadcast -a app.cue.launcher.debug.BRIDGE_FIXTURE --es fixture plain -n app.cue.launcher.debug/app.cue.launcher.debug.bridge.BridgeFixtureReceiver
@@ -873,14 +1104,15 @@ What has to follow a change to the build, and when:
 |---|---|
 | A dependency update — a Renovate pull request or by hand | CI green, release build included. After a Compose BOM, AGP, Kotlin or R8 update, also run the release APK on a device: a keep-rule problem can compile and only fail at runtime. Regenerate the baseline profile when Compose or anything on the startup path moved. After a Compose BOM update, check that foundation's `ContentInViewNode` still animates with `BringIntoViewSpec.scrollAnimationSpec`: the TV rows' held-arrow jump (`PinnedLeftSpec`) overrides that deprecated member, and once foundation stops reading it the rows glide on every press without any error. A Kotlin update goes in only together with a Metro release that has an adapter for that Kotlin version (Metro is a compiler plugin), and only once Room's codegen is seen to run under it with KSP: the `*Dao_Impl` classes have to be in the APK. |
 | An advisory on a library the app gets only through another | When the library that brings it has no release with the fix yet, a line `floor(module, first fixed version, because = advisory)` in the `dependencyFloors` block of `app/build.gradle.kts` raises it: the plugin `cue.dependency-floors` turns it into a dependency constraint, and `./gradlew :app:dependencyInsight --configuration releaseRuntimeClasspath --dependency <module>` shows the result. The floor names the first fixed release, not the newest, so nothing has to keep it current. Whether the release APK was exposed — R8 may have stripped the affected classes, the mapping in `app/build/outputs/mapping/release/` tells — goes into `docs/security-audit.md`. `verifyReleaseDependencyFloors` fails as soon as the libraries ask for that release themselves or stop bringing the module, typically on the Renovate pull request that updates them; the floor and the audit's note are removed then. |
-| A new library | `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` shows what it pulls in. Nothing that reports anywhere — analytics, crash reporting, ads, Play Services — belongs in the app. A provider or startup initializer such a library adds to start itself fails `check` until it is removed in the manifest or allowlisted, and no library may bring a boot receiver or the boot permission into the phone launcher, which `BootManifestTest` holds; in `:tv` a boot receiver a library brings has to stay declared disabled, which its `verifyDebugMergedManifest` holds. If it talks to the network, `PRIVACY.md`, `SECURITY.md` and the audit change with it. If it needs keep rules its own artifact does not ship, they go into `app/proguard-rules.pro` with the reason. Its license goes into `NOTICE`, and its license text into `LICENSES/` and both apps' lists of licenses (`LicenseNotice` in `:app` and in `:tv`, with its title and covers line in both languages) if it is not there yet; each app's `LicenseNoticesTest` keeps its list and `LICENSES/` in step. A license that is new to the project fails `licensee` until it is added to the `licensee` block in `app/build.gradle.kts` together with its text, and in `tv/build.gradle.kts` too when the TV launcher uses the library. |
+| A new library | `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` shows what it pulls in. Nothing that reports anywhere — analytics, crash reporting, ads, Play Services — belongs in the app. A provider or startup initializer such a library adds to start itself fails `check` until it is removed in the manifest or allowlisted, and no library may bring a boot receiver or the boot permission into the phone launcher, which `BootManifestTest` holds; in `:tv` a boot receiver a library brings has to stay declared disabled, which its `verifyDebugMergedManifest` holds. If it talks to the network, `PRIVACY.md`, `SECURITY.md` and the audit change with it. If it needs keep rules its own artifact does not ship, they go into `app/proguard-rules.pro`, or `tv/proguard-rules.pro` for the TV launcher, with the reason. Its license goes into `NOTICE`, and its license text into `LICENSES/` and both apps' lists of licenses (`LicenseNotice` in `:app` and in `:tv`, with its title and covers line in both languages) if it is not there yet; each app's `LicenseNoticesTest` keeps its list and `LICENSES/` in step. A license that is new to the project fails `licensee` until it is added to the `licensee` block in `app/build.gradle.kts` together with its text, and in `tv/build.gradle.kts` too when the TV launcher uses the library. |
 | `compileSdk`, `compileSdkMinor` or build-tools | The `packages:` line in **both** jobs of `ci.yml` installs the same platform and build-tools. |
 | The JDK | `./gradlew updateDaemonJvm --jvm-version=<n>`, `CUE_JVM_TARGET` in `build-logic/` — the bytecode level of every module and detekt's `jvmTarget` — and `java-version` in both CI jobs move together. detekt 1.23.8 cannot run on JVM 25 or newer. Renovate does not propose a new major JDK, so the move is always made by hand. |
 | The Gradle version | `./gradlew wrapper --gradle-version <x> --gradle-distribution-sha256-sum <sum>`, with the sum from [gradle.org/release-checksums](https://gradle.org/release-checksums) — the task refuses to drop the `distributionSha256Sum` that pins the download — and then `./gradlew wrapper` once more, so that the new version writes its own `gradle-wrapper.jar` and scripts. Never a hand edit of the URL; a Renovate pull request does exactly that and leaves the old jar behind. |
-| A Room entity or DAO query that changes the schema | From the first public release on: the database version goes up, a migration comes with it, and the schema exported into `app/schemas/` is committed. A user's database is never thrown away. The TV launcher's Continue database holds the titles the user hid there and follows the same rule, its schema in `tv/schemas/`. Its News database is a cache the next refresh fills again: its version goes up, it starts empty — the titles hidden from News, which live beside the cache and go with their shows, included — and its schema in `tv/schemas/` is committed with it. |
+| A Room entity or DAO query that changes the schema | From the first public release on: the database version goes up, a migration comes with it, and the schema exported into `app/schemas/` is committed. A user's database is never thrown away. The TV launcher's Continue database holds the titles the user hid there and the YouTube history, and follows the same rule, its schema in `tv/schemas/`; `ContinueMigrationTest` runs its migrations on a real SQLite file built from the exported schemas, through the test-only `org.xerial:sqlite-jdbc`, so a new version adds its step there. Its News database is a cache the next refresh fills again: its version goes up, it starts empty — the titles hidden from News, which live beside the cache and go with their shows, included — and its schema in `tv/schemas/` is committed with it. |
 | The manifest — a permission, a component, an intent filter, an `exported` flag | `SECURITY.md` (the threat model), `docs/security-audit.md` (entry points, permissions), `PRIVACY.md` when data flows change, and the README's [Permissions](README.md#permissions) table. |
 | A GitHub Action, new or updated | Pinned to a full commit hash with the version as a comment. Renovate keeps existing pins current. |
 | Startup or the first interactions | Regenerate the baseline profiles, see below — the phone's with `:app:generateBaselineProfile`, the TV's with `:tv:generateBaselineProfile`. Over the TV's stress set, `build/tv-seed/suite.sh` stays within the budgets under [TV performance](#tv-performance). |
+| What the TV's helper and launcher say to each other — `HelperProtocol`, `HelperArgs`, the provider's calls | `HelperProtocol.VERSION` goes up. A launcher replaces a helper of another protocol or build by itself, so no older counterpart is ever served. A new class the helper runs joins the list in `HelperClassesTest`, which keeps coroutines, Metro and Compose out of them, and the entry point and its lock field stay kept in `tv/proguard-rules.pro`. A change to what the helper reads or may do updates `SECURITY.md`, `PRIVACY.md` and the audit. |
 | The Home Assistant blueprint | Both `ha/launcher_event.yaml` and `ha/launcher_event.cs.yaml`, the receiver and `HA_EVENT_ACTION` stay in agreement; `HaEventContractTest` fails otherwise. |
 | The Mac bridge protocol — `docs/bridge-protocol.md` or `fixtures/bridge/` | The paired commit in the macOS app's repository with the same `bridgeProtocolVersion`, bumped unless the change is additive, carrying the vectors copied over by its `tools/sync-vectors.sh` — its parity test fails until they match — see [The Mac bridge and its macOS app](#the-mac-bridge-and-its-macos-app). `SECURITY.md` and the audit change with anything in the pairing or the cryptography. |
 | The vault format — `docs/vault-format.md`, `scripts/cuevault.py` or `fixtures/vault/` | Format version 1 is frozen: new vectors and changes that leave every byte as it is keep it, anything else is a new format version. The vectors are regenerated and pass `--check`, and the paired commit in Cue Vault's repository carries the Swift codec and the copy its `tools/sync-vectors.sh` makes — its parity test fails until they match — see [The vault format and its recovery script](#the-vault-format-and-its-recovery-script). |
@@ -1048,7 +1280,7 @@ adb uninstall app.cue.launcher && adb uninstall app.cue.launcher.baselineprofile
 | `app/` | the phone launcher, Cue: React & Act |
 | `designsystem/` | the design system core shared by the phone and the TV launcher: tokens, contrast engine, type, motion, MDI glyphs, theme |
 | `engine/` | the scenario engine, the scenario model it evaluates and the scenario format, plain Kotlin on the JVM without the Android SDK, in the packages they had in the phone launcher: `engine` (the vault reader in `engine/safe/`), the model with the TV scenes' `Scene` and the format — `ScenarioFormat`, its reader, the validator and the length caps, the whole-configuration envelope — in `data.scenario`, and the few `data.calendar` and `data.ha` types it reads, the bridge's `X25519`, `Hkdf` and `ChaCha20Poly1305` in `system.bridge`, the license texts' `reflowLicense` in `system.licenses` (new with the TV launcher — the phone had it in `feature.settings`), and over them, in `system.tvmanage`, the wire of the TV configuration protocol both launchers speak — handshake, records, frames and the pairing code's `PairingOffer`; the phone launcher uses all of it, the TV launcher the model, the format and the evaluation rules for its scenes. Its tests' fakes, scenario builders and vault fixtures sit in `src/testFixtures/`, shared with the phone launcher's tests. The Compose compiler runs over it with `app/compose-stability.conf`, so the model's classes stay as stable in the phone launcher's composables as they were inside it |
-| `tv/` | the TV launcher, a separate APK under the same applicationId, minSdk 34; it follows `:app`'s Metro conventions — the singletons live in `di/TvGraph`, which `TvApplication` holds as `CueApplication` holds `AppGraph`, the home screen gets its sources as one unscoped `TvHomeServices`, and WorkManager builds the News worker through `TvWorkerFactory`, so the worker's class name is the job's stored key; `TvTokens` holds only the TV layer of the design system, `AccentRoles` derives the accent family from the accent each profile picks, and `TvTokensContractTest` keeps both to the design's `tokens.json` (the test resource `tv/src/test/resources/design/tokens.json`) — the derived family by feeding the design's accent through the derivation, and the few values the owner overrode by its list of overrides; `continuewatching/` reads Watch Next behind `ContinueWatchingSource` for the Continue row and keeps the titles hidden from it in a Room database of its own (schema in `tv/schemas/`), `apps/` lists the TV apps and holds the dock's order rules and the Apps grid's column rules, `settings/` is the per-profile store with the Streaming Availability key sealed under a Keystore key and the TV's `LicenseNotice` list, `news/` is the News data — the Streaming Availability client, the Room cache with the titles hidden from it (schema in `tv/schemas/`), the daily WorkManager refresh and the rules, applied at read, for which titles the row shows and in which genre, `system/` the system screens the header opens (search, Google TV's profile chooser, settings) in their order of fallbacks and the minute ticks, `scenes/` the scenes — `SceneStore` keeps the documents as files read through the shared format, `SceneRules` picks the scene in force with the engine's rules over the clock and the switch by hand stored in the settings, `TvScenes` works it out while the screen collects it, and `HomeRows` with its siblings turns the winner's look into the dock, the rows, the genre and the accent — `manage/` the management from a phone — `ManageServer` and `ManageConnection` the listener and one connection of `docs/tv-config-protocol.md` over the wire shared in `:engine`, `TvConfig` the configuration a phone reads and writes, `PinGate` the parent PIN of a child's profile and `TvManage` what ties them to the screen — `notifications/` the notification listener behind the header's bell (`ShadeLink` binds it only while the screen is started) with the access screens it tries in order, and `home/` is the screen: header, hero, Continue row, dock, News row with its detail, Apps grid, the Discover page, the rows' filter cards with the filter panel (`HomeFilters`, the News row's genres derived in `NewsFeed`) and the options, profile, settings and notification panels, with `TvHomeState` moving focus between them and keeping the anchor focus returns to from the header; the glass blurs live through Haze on the header, the dock's tray and the side panels only (`home/Glass.kt`, the backdrop and the scrolling content as its two sources), and `TvAppearance` turns it opaque and every move into a jump when the animator duration scale is zero, Android TV having no reduce-transparency switch; its baseline profile is generated into `tv/src/release/generated/baselineProfiles/` by `:baselineprofile:tv` |
+| `tv/` | the TV launcher, a separate APK under the same applicationId, minSdk 34; it follows `:app`'s Metro conventions — the singletons live in `di/TvGraph`, which `TvApplication` holds as `CueApplication` holds `AppGraph`, the home screen gets its sources as one unscoped `TvHomeServices`, and WorkManager builds the News worker through `TvWorkerFactory`, so the worker's class name is the job's stored key; `TvTokens` holds only the TV layer of the design system, `AccentRoles` derives the accent family from the accent each profile picks, and `TvTokensContractTest` keeps both to the design's `tokens.json` (the test resource `tv/src/test/resources/design/tokens.json`) — the derived family by feeding the design's accent through the derivation, and the few values the owner overrode by its list of overrides; `continuewatching/` reads Watch Next behind `ContinueWatchingSource` for the Continue row, adds the YouTube videos the helper reports (`YoutubeProgress`, `YoutubeContinue`) and keeps those and the titles hidden from the row in a Room database of its own (schema in `tv/schemas/`), `adb/` is the minimal adb client the background switches reach the TV's own adbd with, its key in the Keystore, `helper/` the helper of YouTube resume detection that runs under the shell's uid, with the provider it reports to, its boot path and the binder link to it, `homeservice/` the home switch's accessibility service and its decisions (`HomeGuard`), `apps/` lists the TV apps and holds the dock's order rules and the Apps grid's column rules, `settings/` is the per-profile store with the Streaming Availability key sealed under a Keystore key and the TV's `LicenseNotice` list, `news/` is the News data — the Streaming Availability client, the Room cache with the titles hidden from it (schema in `tv/schemas/`), the daily WorkManager refresh and the rules, applied at read, for which titles the row shows and in which genre, `system/` the system screens the header opens (search, Google TV's profile chooser, settings) in their order of fallbacks and the minute ticks, `scenes/` the scenes — `SceneStore` keeps the documents as files read through the shared format, `SceneRules` picks the scene in force with the engine's rules over the clock and the switch by hand stored in the settings, `TvScenes` works it out while the screen collects it, and `HomeRows` with its siblings turns the winner's look into the dock, the rows, the genre and the accent — `manage/` the management from a phone — `ManageServer` and `ManageConnection` the listener and one connection of `docs/tv-config-protocol.md` over the wire shared in `:engine`, `TvConfig` the configuration a phone reads and writes, `PinGate` the parent PIN of a child's profile and `TvManage` what ties them to the screen — `notifications/` the notification listener behind the header's bell (`ShadeLink` binds it only while the screen is started) with the access screens it tries in order, and `home/` is the screen: header, hero, Continue row, dock, News row with its detail, Apps grid, the Discover page, the rows' filter cards with the filter panel (`HomeFilters`, the News row's genres derived in `NewsFeed`) and the options, profile, settings and notification panels, with `TvHomeState` moving focus between them and keeping the anchor focus returns to from the header; the glass blurs live through Haze on the header, the dock's tray and the side panels only (`home/Glass.kt`, the backdrop and the scrolling content as its two sources), and `TvAppearance` turns it opaque and every move into a jump when the animator duration scale is zero, Android TV having no reduce-transparency switch; its baseline profile is generated into `tv/src/release/generated/baselineProfiles/` by `:baselineprofile:tv` |
 | `README.md` | the user documentation |
 | `CONTRIBUTING.md` | this file: the contributor documentation |
 | `docs/scenario-format.md` | the reference of the scenario JSON, `schemaVersion 1` |

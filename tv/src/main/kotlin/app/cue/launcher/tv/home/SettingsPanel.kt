@@ -25,13 +25,11 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,13 +81,7 @@ internal fun SettingsPanel(state: TvHomeState, modifier: Modifier = Modifier) {
         // A long press opens a scene's dialog while the key is still held; the rest of that press
         // must not choose in it.
         val fresh = remember(shown.page, shown.scenes.dialog) { FreshPress() }
-        LaunchedEffect(shown.page, active) {
-            if (!active) return@LaunchedEffect
-            repeat(FOCUS_ATTEMPT_FRAMES) {
-                withFrameNanos {}
-                if (first.requestFocus()) return@LaunchedEffect
-            }
-        }
+        FocusOnShow(shown.page, active, first)
         Column(
             modifier = Modifier
                 .sidePanelBounds(width = shown.width)
@@ -110,6 +102,11 @@ internal fun SettingsPanel(state: TvHomeState, modifier: Modifier = Modifier) {
                 SettingsPage.Scenes -> ScenesPage(state, shown.scenes, first, active)
                 SettingsPage.Manage -> ManagePage(state, first, active)
                 SettingsPage.Licenses -> LicensesPage(state, shown.licenses, first, active)
+                SettingsPage.ConfirmYoutube,
+                SettingsPage.ConfirmHome,
+                SettingsPage.ConfirmAutoStart,
+                SettingsPage.HomeConsent,
+                -> FeatureConfirmPage(state, shown.page, first)
             }
         }
     }
@@ -125,17 +122,20 @@ private fun ColumnScope.MainPage(state: TvHomeState, first: FocusRequester, came
         SettingsPage.Scenes -> SettingsPage.Scenes
         SettingsPage.Manage -> SettingsPage.Manage
         SettingsPage.Licenses -> SettingsPage.Licenses
+        SettingsPage.ConfirmYoutube -> SettingsPage.ConfirmYoutube
+        SettingsPage.ConfirmHome, SettingsPage.ConfirmAutoStart, SettingsPage.HomeConsent -> SettingsPage.ConfirmHome
         SettingsPage.Main, null -> SettingsPage.Main
     }
     fun focusIf(page: SettingsPage) = if (focused == page) Modifier.focusRequester(first) else Modifier
     PanelHeader(stringResource(R.string.app_name), stringResource(R.string.tv_settings_title))
     // The whole room down to the footer, which then stays at the panel's foot as it always did.
+    val scroll = rememberScrollState()
     PanelList {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .panelListRoom()
-                .verticalScroll(rememberScrollState())
+                .panelListRoom(scroll)
+                .verticalScroll(scroll)
                 .padding(panelListPadding),
             verticalArrangement = Arrangement.spacedBy(TvTokens.Panel.itemGap),
         ) {
@@ -188,6 +188,9 @@ private fun MainRows(state: TvHomeState, genreOffered: Boolean, focusIf: (Settin
         sceneName = state.scenes.winner?.name?.takeIf { state.scenes.look?.accentRgb != null },
         onChoose = state::chooseAccent,
     )
+    PanelDivider()
+    FeatureRows(state, focusIf)
+    PanelDivider()
     SettingsRow(
         label = stringResource(R.string.tv_settings_licenses),
         onClick = { state.showSettingsPage(SettingsPage.Licenses) },
@@ -266,29 +269,37 @@ internal fun SettingsRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     supporting: String? = null,
+    wraps: Boolean = false,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    var focused by remember { mutableStateOf(false) }
+    val lines = if (wraps) TvTokens.Settings.WRAPPED_LINES else null
     PanelItemFrame(
         selected = focused,
-        modifier = modifier.clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        tall = supporting != null,
+        modifier = modifier
+            .followFocus { focused = it }
+            .clickable(interactionSource = null, indication = null, onClick = onClick),
+        tall = supporting != null || wraps,
     ) {
-        if (supporting == null) PanelItemLabel(label, focused) else RowTexts(label, supporting, focused)
+        if (supporting == null) {
+            PanelItemLabel(label, focused, maxLines = lines)
+        } else {
+            RowTexts(label, supporting, focused, lines)
+        }
     }
 }
 
+// lines lets a row too long for the panel wrap instead of cutting its words off.
 @Composable
-internal fun RowTexts(label: String, supporting: String, selected: Boolean) {
+internal fun RowTexts(label: String, supporting: String, selected: Boolean, lines: Int? = null) {
     Column {
-        PanelItemLabel(label, selected)
+        PanelItemLabel(label, selected, maxLines = lines)
         val role = TvTokens.Settings.supporting
         Text(
             text = supporting,
             style = role.spec.toTextStyle(
                 if (selected) TvTokens.Focus.Control.content else TvTokens.Colors.textTertiary,
             ),
-            maxLines = 1,
+            maxLines = lines ?: 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -419,8 +430,7 @@ internal fun SecretField(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    var focused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val shape = RoundedCornerShape(TvTokens.Size.SidePanel.itemRadius)
@@ -428,6 +438,7 @@ internal fun SecretField(
     BasicSecureTextField(
         state = draft,
         modifier = modifier
+            .followFocus { focused = it }
             .onPreviewKeyEvent { event ->
                 val direction = when (event.key) {
                     Key.DirectionUp -> FocusDirection.Up
@@ -458,7 +469,6 @@ internal fun SecretField(
             keyboard?.hide()
             onDone()
         },
-        interactionSource = interaction,
         cursorBrush = SolidColor(ink),
         textObfuscationMode = TextObfuscationMode.RevealLastTyped,
         decorator = { field ->

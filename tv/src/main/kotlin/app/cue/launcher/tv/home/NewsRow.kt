@@ -131,6 +131,11 @@ class DiscoverState {
         pendingFocus = null
     }
 
+    fun forget() {
+        rows.forEach { rowState(it.id).forget() }
+        activeRowId = rows.firstOrNull()?.id
+    }
+
     // See KeyedRowState.reclaimFocus: a title hidden from one of the rows hands focus on in it, or,
     // when the row goes with it, to the row now at its place.
     fun reclaimFocus(rowId: String) {

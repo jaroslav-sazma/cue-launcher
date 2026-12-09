@@ -6,7 +6,6 @@ import app.cue.launcher.tv.R
 import app.cue.launcher.tv.TvTokens
 import app.cue.launcher.tv.apps.TvApp
 import app.cue.launcher.tv.continuewatching.ContinueItem
-import app.cue.launcher.tv.continuewatching.ContinueState
 import app.cue.launcher.tv.inputs.TvInput
 import app.cue.launcher.tv.news.NewsItem
 import app.cue.launcher.tv.settings.LicenseNotice
@@ -15,6 +14,7 @@ import app.cue.launcher.tv.settings.StoredDock
 import app.cue.launcher.tv.system.ProfileInfo
 import app.cue.launcher.tv.system.SystemRoute
 import app.cue.launcher.tv.system.manageProfilesRoutes
+import app.cue.launcher.tv.system.searchRoutes
 import app.cue.launcher.tv.system.switchProfileRoutes
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -52,7 +52,7 @@ class HeaderNavigationTest {
     fun `a row that emptied under focus leaves the dock as the anchor`() {
         val home = Home(cards = listOf(CARD))
         home.state.row.onFocused(CARD)
-        home.state.row.accept(ContinueState.Items(emptyList()), permanentlyDenied = false)
+        home.state.row.accept(allRead(emptyList()), permanentlyDenied = false)
 
         home.state.headerHasFocus = true
 
@@ -65,7 +65,7 @@ class HeaderNavigationTest {
         home.state.row.onFocused(CARD)
         home.state.headerHasFocus = true
 
-        home.state.row.accept(ContinueState.Items(listOf(continueItem(OTHER_CARD))), permanentlyDenied = false)
+        home.state.row.accept(allRead(listOf(continueItem(OTHER_CARD))), permanentlyDenied = false)
 
         assertEquals(Anchor(AnchorArea.Continue, OTHER_CARD), home.state.ghost)
         home.state.onHeaderDown()
@@ -271,24 +271,23 @@ class HeaderNavigationTest {
     }
 
     @Test
-    fun `OK on Search opens the search of Google Play, the one under the Apps grid`() {
+    fun `OK on Search tries the search routes in order and says when none opened`() {
         val home = Home()
+        home.actions.opens = null
 
         home.state.onHeaderOk(HeaderItem.Search)
 
-        assertEquals(1, home.actions.storeSearches)
-        assertEquals(LaunchKind.StoreSearch, home.state.launches.last?.kind)
-        assertNull(home.state.toast.message)
+        assertEquals(listOf(searchRoutes), home.actions.opened)
+        assertEquals(home.actions.string(R.string.tv_toast_search_failed), home.state.toast.message?.text)
     }
 
     @Test
-    fun `OK on Search says when Google Play cannot be opened`() {
+    fun `OK on Search that opens something says nothing`() {
         val home = Home()
-        home.actions.storeOpens = false
 
         home.state.onHeaderOk(HeaderItem.Search)
 
-        assertEquals(home.actions.string(R.string.tv_toast_store_failed), home.state.toast.message?.text)
+        assertNull(home.state.toast.message)
     }
 
     @Test
@@ -622,7 +621,7 @@ class HeaderNavigationTest {
         val home = Home()
         home.state.onHeaderOk(HeaderItem.Settings)
 
-        home.state.onStop()
+        home.state.onStop(interactive = true)
 
         assertNull(home.state.panel)
         assertFocusOn(home.state.header.settings, home)
@@ -648,7 +647,7 @@ class HeaderNavigationTest {
         init {
             state.grid.accept(apps.value.orEmpty())
             state.syncDock()
-            state.row.accept(ContinueState.Items(cards.map(::continueItem)), permanentlyDenied = false)
+            state.row.accept(allRead(cards.map(::continueItem)), permanentlyDenied = false)
             state.homeArea = if (cards.isEmpty()) HomeArea.Dock else HomeArea.Continue
         }
 
@@ -667,8 +666,6 @@ class HeaderNavigationTest {
         var opens: SystemRoute? = SystemRoute.Settings
         var sealWorks = true
         var clearWorks = true
-        var storeOpens = true
-        var storeSearches = 0
         val opened = mutableListOf<List<SystemRoute>>()
         val storedKeys = mutableListOf<String>()
         val accents = mutableListOf<Int>()
@@ -676,10 +673,7 @@ class HeaderNavigationTest {
 
         override fun launchApp(packageName: String): Relaunch? = started()
 
-        override fun openStoreSearch(): Relaunch? {
-            storeSearches++
-            return if (storeOpens) started() else null
-        }
+        override fun openStoreSearch(): Relaunch? = started()
 
         override fun editDock(edit: (List<String>) -> List<String>) = Unit
 

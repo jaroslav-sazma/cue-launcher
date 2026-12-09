@@ -6,7 +6,6 @@ import androidx.compose.ui.focus.FocusRequester
 import app.cue.launcher.tv.R
 import app.cue.launcher.tv.apps.TvApp
 import app.cue.launcher.tv.continuewatching.ContinueItem
-import app.cue.launcher.tv.continuewatching.ContinueState
 import app.cue.launcher.tv.inputs.TvInput
 import app.cue.launcher.tv.news.NewsItem
 import app.cue.launcher.tv.settings.StoredDock
@@ -219,7 +218,7 @@ class TvHomeStateTest {
         val home = Home()
         home.state.showDockOptions(home.app(YOUTUBE))
 
-        home.state.onStop()
+        home.state.onStop(interactive = true)
 
         assertNull(home.state.options)
         assertFocusOn(home.state.dock.requesterFor(YOUTUBE), home)
@@ -231,7 +230,7 @@ class TvHomeStateTest {
         home.state.dock.startMove(NETFLIX)
         home.state.dock.step(1)
 
-        home.state.onStop()
+        home.state.onStop(interactive = true)
         home.actions.flush()
 
         assertNull(home.state.dock.move)
@@ -242,7 +241,7 @@ class TvHomeStateTest {
     fun `leaving the screen with nothing open moves no focus`() {
         val home = Home()
 
-        home.state.onStop()
+        home.state.onStop(interactive = true)
 
         assertNull(home.state.focus.pending)
     }
@@ -298,7 +297,7 @@ class TvHomeStateTest {
     @Test
     fun `Home's layout collapses exactly when its hero has nothing to say`() {
         val home = Home()
-        home.state.row.accept(ContinueState.Items(listOf(continueItem(CARD))), permanentlyDenied = false)
+        home.state.row.accept(allRead(listOf(continueItem(CARD))), permanentlyDenied = false)
         home.state.row.onFocused(CARD)
 
         assertEquals(false, home.collapsed())
@@ -317,7 +316,7 @@ class TvHomeStateTest {
 
         assertNull(home.collapsed())
 
-        home.state.row.accept(ContinueState.Items(emptyList()), permanentlyDenied = false)
+        home.state.row.accept(allRead(emptyList()), permanentlyDenied = false)
         home.state.selectPage(TvPage.Apps)
         assertEquals(true, home.collapsed())
     }
@@ -325,7 +324,7 @@ class TvHomeStateTest {
     @Test
     fun `going Home sets the area focus is about to land in`() {
         val home = Home()
-        home.state.row.accept(ContinueState.Items(listOf(continueItem(CARD))), permanentlyDenied = false)
+        home.state.row.accept(allRead(listOf(continueItem(CARD))), permanentlyDenied = false)
         home.state.homeArea = HomeArea.Dock
         home.state.selectPage(TvPage.Apps)
 

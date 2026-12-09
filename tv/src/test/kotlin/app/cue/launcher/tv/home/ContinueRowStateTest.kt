@@ -146,7 +146,7 @@ class ContinueRowStateTest {
         assertFalse(row.stepToPrevious())
     }
 
-    private fun items(vararg keys: String) = ContinueState.Items(
+    private fun items(vararg keys: String) = allRead(
         keys.map { key ->
             ContinueItem(
                 key = key,

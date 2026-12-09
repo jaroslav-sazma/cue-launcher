@@ -99,24 +99,10 @@ private fun homeHeroOf(state: TvHomeState, permanentlyDenied: Boolean, text: Tex
 
 private fun continueHeroOf(row: ContinueRowState, permanentlyDenied: Boolean, text: TextResources): HeroContent? {
     val ok = text.string(R.string.tv_hint_ok)
+    val onAccess = row.rememberedKey == ContinueRowContent.PERMISSION_KEY
     return when (val content = row.content) {
-        is ContinueRowContent.Permission -> HeroContent(
-            kicker = text.string(R.string.tv_continue_kicker),
-            title = text.string(R.string.tv_continue_access_title),
-            meta = listOf(
-                text.string(
-                    if (permanentlyDenied) R.string.tv_continue_access_denied else R.string.tv_continue_access_meta,
-                ),
-            ),
-            hints = listOf(
-                HeroHint(
-                    ok,
-                    text.string(
-                        if (permanentlyDenied) R.string.tv_continue_hint_settings else R.string.tv_continue_hint_allow,
-                    ),
-                ),
-            ),
-        )
+        is ContinueRowContent.Permission -> accessHeroOf(permanentlyDenied, text)
+        is ContinueRowContent.Items if onAccess && content.access != null -> accessHeroOf(permanentlyDenied, text)
         is ContinueRowContent.Items -> row.rememberedItem?.let { item ->
             HeroContent(
                 kicker = item.serviceLabel?.let { text.string(R.string.tv_continue_kicker_service, it) }
@@ -132,6 +118,20 @@ private fun continueHeroOf(row: ContinueRowState, permanentlyDenied: Boolean, te
         ContinueRowContent.Loading -> null
     }
 }
+
+private fun accessHeroOf(permanentlyDenied: Boolean, text: TextResources) = HeroContent(
+    kicker = text.string(R.string.tv_continue_kicker),
+    title = text.string(R.string.tv_continue_access_title),
+    meta = listOf(
+        text.string(if (permanentlyDenied) R.string.tv_continue_access_denied else R.string.tv_continue_access_meta),
+    ),
+    hints = listOf(
+        HeroHint(
+            text.string(R.string.tv_hint_ok),
+            text.string(if (permanentlyDenied) R.string.tv_continue_hint_settings else R.string.tv_continue_hint_allow),
+        ),
+    ),
+)
 
 // The stored dock turned up under a scene's says so, since nothing else on the screen does.
 private fun baseDockHeroOf(state: TvHomeState, text: TextResources): HeroContent? {

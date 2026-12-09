@@ -7,6 +7,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 // A Continue title hidden in the launcher (03-IMPLEMENTACE.md §3.1): another app's Watch Next row
@@ -32,20 +34,43 @@ interface HiddenContinueDao {
 fun ContinueItem.isHiddenBy(hidden: Map<String, Long>): Boolean =
     hidden[key]?.let { lastEngagementMillis <= it } == true
 
-// The records that hide nothing any more: their title left Watch Next or was watched again. An
-// empty read prunes nothing, because a failed first read looks the same.
-fun staleHidden(items: List<ContinueItem>, hidden: Map<String, Long>): List<String> {
-    if (items.isEmpty()) return emptyList()
+// The records that hide nothing any more: their title left its source or was watched again. Only a
+// source that was read prunes its own records, and an empty read of it prunes nothing, because a
+// failed first read looks the same.
+fun staleHidden(
+    items: List<ContinueItem>,
+    hidden: Map<String, Long>,
+    read: Set<ContinueOrigin> = ContinueOrigin.entries.toSet(),
+): List<String> {
     val byKey = items.associateBy { it.key }
-    return hidden.keys.filter { key -> byKey[key]?.isHiddenBy(hidden) != true }
+    val pruned = read.filterTo(HashSet()) { origin -> items.any { ContinueOrigin.of(it.key) == origin } }
+    return hidden.keys.filter { key -> ContinueOrigin.of(key) in pruned && byKey[key]?.isHiddenBy(hidden) != true }
 }
 
 // What the user hid is theirs: a schema change migrates it, never throws it away.
-@Database(entities = [HiddenContinueEntity::class], version = 1, exportSchema = true)
+@Database(
+    entities = [HiddenContinueEntity::class, YoutubeProgressEntity::class],
+    version = 2,
+    exportSchema = true,
+)
 abstract class ContinueDatabase : RoomDatabase() {
     abstract fun hidden(): HiddenContinueDao
+
+    abstract fun youtube(): YoutubeProgressDao
 
     companion object {
         const val NAME = "continue.db"
     }
 }
+
+// Version 2 adds YouTube's history beside the hidden titles, which stay as they are. The statement is
+// the one the exported schema names (ContinueMigrationTest), so Room's check at opening holds.
+internal val CONTINUE_MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(CREATE_YOUTUBE_PROGRESS)
+    }
+}
+
+internal const val CREATE_YOUTUBE_PROGRESS = "CREATE TABLE IF NOT EXISTS `youtube_progress` " +
+    "(`videoId` TEXT NOT NULL, `title` TEXT NOT NULL, `channel` TEXT, `positionMs` INTEGER NOT NULL, " +
+    "`durationMs` INTEGER NOT NULL, `lastWatchedMillis` INTEGER NOT NULL, PRIMARY KEY(`videoId`))"

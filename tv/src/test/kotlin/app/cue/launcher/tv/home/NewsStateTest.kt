@@ -5,7 +5,6 @@ import androidx.compose.ui.focus.FocusRequester
 import app.cue.launcher.tv.R
 import app.cue.launcher.tv.apps.TvApp
 import app.cue.launcher.tv.continuewatching.ContinueItem
-import app.cue.launcher.tv.continuewatching.ContinueState
 import app.cue.launcher.tv.inputs.TvInput
 import app.cue.launcher.tv.news.DISCOVER_ALL
 import app.cue.launcher.tv.news.DiscoverRowData
@@ -338,7 +337,7 @@ class NewsStateTest {
         init {
             state.grid.accept(apps.value.orEmpty())
             state.syncDock()
-            state.row.accept(ContinueState.Items(listOf(continueItem("c1"))), permanentlyDenied = false)
+            state.row.accept(allRead(listOf(continueItem("c1"))), permanentlyDenied = false)
         }
 
         fun news(items: List<NewsItem>) {

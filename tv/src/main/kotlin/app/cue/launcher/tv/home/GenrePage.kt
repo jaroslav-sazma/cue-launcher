@@ -1,8 +1,6 @@
 package app.cue.launcher.tv.home
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -12,7 +10,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -45,12 +45,13 @@ internal fun ColumnScope.GenrePage(state: TvHomeState, first: FocusRequester) {
     val genres = state.newsGenres
     val current = genres.baseDefault ?: NEWS_ALL_GENRES
     PanelHeader(stringResource(R.string.tv_settings_news), stringResource(R.string.tv_settings_genre))
+    val scroll = rememberScrollState()
     PanelList {
         Column(
             modifier = Modifier
                 .weight(1f, fill = false)
-                .panelListRoom()
-                .verticalScroll(rememberScrollState())
+                .panelListRoom(scroll)
+                .verticalScroll(scroll)
                 .padding(panelListPadding),
             verticalArrangement = Arrangement.spacedBy(TvTokens.Panel.itemGap),
         ) {
@@ -80,13 +81,13 @@ internal fun ColumnScope.GenrePage(state: TvHomeState, first: FocusRequester) {
 
 @Composable
 private fun GenreRow(label: String, count: Int, current: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    var focused by remember { mutableStateOf(false) }
     PanelItemFrame(
         selected = focused,
         modifier = modifier
             .semantics { selected = current }
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .followFocus { focused = it }
+            .clickable(interactionSource = null, indication = null, onClick = onClick),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PanelItemLabel(label, focused, Modifier.weight(1f))

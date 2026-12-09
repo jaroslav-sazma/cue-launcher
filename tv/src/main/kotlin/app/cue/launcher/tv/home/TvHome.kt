@@ -17,10 +17,9 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -38,7 +37,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.lerp
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.cue.launcher.tv.LocalTvAppearance
 import app.cue.launcher.tv.R
@@ -58,22 +56,11 @@ fun TvHome(services: TvHomeServices, look: State<HomeLook>, modifier: Modifier =
     // The package receiver behind the app list is registered only while the screen is started.
     val apps = remember(services.apps) { services.apps.apps() }.collectAsStateWithLifecycle(null)
     val storedDock = settings.dock.collectAsStateWithLifecycle(null)
-    val newsKey = settings.newsKeyStatus.collectAsStateWithLifecycle(null)
-    val page = rememberSaveable { mutableStateOf(TvPage.Home) }
-    val shade = services.notifications.shade.collectAsStateWithLifecycle()
-    val state = remember(context, services) {
-        TvHomeState(
-            apps,
-            storedDock,
-            ScreenActions(context, ResourceText(resources), scope, services),
-            page,
-            newsKey,
-            ShadeActions(services.notifications, shade),
-            ScreenScenes(scope, services.scenes, look),
-        )
-    }
+    val features = remember(context, services) { screenFeaturesOf(context, scope, services) }
+    val state = rememberHomeState(services, look, apps, storedDock, scope, features)
     NewsEffects(state, services, apps.value)
     InputsEffects(state, services)
+    FeatureEffects(state, services, features)
     val access = rememberWatchNextAccess()
     val settingsMissing = stringResource(R.string.tv_toast_settings_missing)
     val allowAccess = rememberAllowAccess(access, settings) { state.toast.show(settingsMissing) }
@@ -84,7 +71,6 @@ fun TvHome(services: TvHomeServices, look: State<HomeLook>, modifier: Modifier =
     FirstDockEffect(apps.value, storedDock.value, settings)
     LaunchedEffect(apps.value) { apps.value?.let(state.grid::accept) }
     SyncEffects(state)
-    LifecycleStartEffect(state) { onStopOrDispose { state.onStop() } }
     StartedEffects(services)
     BackHandler { state.onBack() }
 
@@ -131,11 +117,13 @@ private fun Screen(
     val collapsed by remember(state, permanentlyDenied, text) {
         derivedStateOf { homeCollapsedOf(state, permanentlyDenied, text) }
     }
-    val collapse = rememberHeroCollapse(collapsed, state.page == TvPage.Home)
+    val onHome = state.page == TvPage.Home
+    val returns = state.returns
+    val collapse = rememberHeroCollapse(collapsed, onHome, returns)
     // A scene that hides the Continue row gives its room to the rows below, as the hero gives its own.
-    val continueGone = rememberHeroCollapse(!state.homeRows.continueShown, state.page == TvPage.Home)
-    val newsLift = rememberHeroCollapse(state.newsMode, state.page == TvPage.Home, TvTokens.Motion.heroToNewsDetail)
-    val inputsLift = rememberHeroCollapse(state.inputsMode, state.page == TvPage.Home, TvTokens.Motion.heroToNewsDetail)
+    val continueGone = rememberHeroCollapse(!state.homeRows.continueShown, onHome, returns)
+    val newsLift = rememberHeroCollapse(state.newsMode, onHome, returns, TvTokens.Motion.heroToNewsDetail)
+    val inputsLift = rememberHeroCollapse(state.inputsMode, onHome, returns, TvTokens.Motion.heroToNewsDetail)
     val lifts = remember(collapse, continueGone, newsLift, inputsLift) {
         HomeLifts(collapse.lift, continueGone.lift, newsLift.lift, inputsLift.lift)
     }
@@ -205,7 +193,9 @@ private fun ScreenHero(
     )
 }
 
-// Switching the page crossfades the content while the header stands (02-DESIGN-TOKENY.md §8).
+// Switching the page crossfades the content while the header stands (02-DESIGN-TOKENY.md §8). Trap:
+// even a snap spec would draw the page left behind for a frame, so a cut is a new Crossfade that
+// starts on Home (see TvHomeState.pageCuts).
 @Composable
 private fun Pages(
     state: TvHomeState,
@@ -214,7 +204,7 @@ private fun Pages(
     lifts: HomeLifts,
     discoverDetail: DiscoverDetail,
     homeShift: Modifier,
-) {
+) = key(state.pageCuts) {
     Crossfade(
         targetState = state.page,
         animationSpec = TvTokens.Motion.pageSwitch.spring.spec<Float>(currentReducedMotion),

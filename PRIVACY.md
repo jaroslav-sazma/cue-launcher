@@ -1,6 +1,6 @@
 # Privacy Policy — Cue: React & Act
 
-*Last updated: 2026-12-06. Applies to the Android app `app.cue.launcher`, on phones and on TVs,
+*Last updated: 2026-12-09. Applies to the Android app `app.cue.launcher`, on phones and on TVs,
 developed by Jaroslav Sazma ([contact](#contact)).*
 
 **Cue: React & Act itself sends nothing to its developer or to any third party.** The app has no
@@ -154,6 +154,29 @@ What it reads stays on the TV:
   clear them as the TV's own notification panel would. It listens only while its home screen is on
   the screen and stops the moment you leave it. Notifications are only shown: never stored and never
   sent anywhere.
+- **The YouTube videos you watch.** Only if you turn on *Turn on YouTube resume detection*, a small
+  helper on the TV follows the YouTube app while it plays, whether or not the launcher is on the
+  screen: what the YouTube app hands the TV's media controls — the video's title, channel, length
+  and position — and, of the lines YouTube writes into the TV's system log, only those it writes as
+  it moves between pages, which name the video by its YouTube id; the TV filters out YouTube's other
+  lines before they reach the helper. It follows no other app's log lines and no other app's
+  playback. To find YouTube's media controls it looks through those of every app playing something
+  in the profile, by the apps' package names, and it notices when any app comes to the front, by the
+  app's numeric id, only to know when to reach the launcher in a profile; it keeps neither. From
+  what YouTube's controls and lines tell, it keeps, in the profile's own storage, an entry for each
+  video you started and did not finish — its id, title, channel, length, where you stopped and when
+  — to show it in the Continue row. It keeps only videos of at least two minutes that you got at
+  least 30 seconds into, deletes a video once you finish it, any entry not watched for 30 days and
+  all but the 30 watched last, and deletes the whole list when you switch the switch off. YouTube's
+  accounts are not told apart: everyone using YouTube in one Google TV profile shares that profile's
+  list. Nothing of it is sent anywhere.
+- **Which app is in front, and the remote's buttons.** Only if you turn on *Turn on Cue: as the
+  default home screen* and then enable its accessibility service in the TV's settings, that service
+  learns which app's window comes to the front — by the app's package and window name, never what
+  the window shows — and when the screensaver starts and ends, and sees each button of the remote as
+  it passes. It acts on Home and on Back over the Assistant's results, lets every other button
+  through untouched, cannot read the screen, presses nothing for you but Back to end the screensaver
+  you press Home over, and stores and sends nothing.
 
 On its own, the TV launcher contacts no one. Two things reach the internet, both to show you
 something:
@@ -173,7 +196,8 @@ something:
   policy.
 - **Pictures.** The posters and stills in the rows are loaded from the addresses their source gave:
   for a title in the Continue row, wherever its streaming app points — usually that service's own
-  servers, or the app itself on the TV — and for News and Discover, the API's image servers. As with
+  servers, or the app itself on the TV — for News and Discover, the API's image servers, and for a
+  YouTube video, YouTube's image server, `i.ytimg.com`, asked for that video's thumbnail. As with
   any picture on a web page, that server sees the TV's internet address and which picture it sends.
 
 One more connection exists only if you ask for it: **managing a profile from your phone**. Under
@@ -189,7 +213,16 @@ as it arrives. Everything on that connection is encrypted with keys only the two
 the code works once. While the TV listens it announces itself on the home network by its device
 name, as Cast devices do. Removing the phone on the same page ends the pairing.
 
-Opening a title hands it to the streaming app it belongs to, with the link that app or the API gave.
+Opening a title hands it to the streaming app it belongs to, with the link that app or the API gave;
+a YouTube video opens in the YouTube app at the point where you stopped.
+
+YouTube resume detection uses the TV's own USB debugging, which you turn on in its Developer
+options, and so does *Allow it with USB debugging* where a TV keeps the launcher from starting by
+itself: the launcher connects to it on the TV itself, never over the network, with a key it keeps in
+the Android Keystore, to start its helper or to let itself start; while USB debugging is off it does
+not try. While USB debugging is on, the TV also accepts debugging connections from your home network
+and from other apps on the TV, but only with a key you allowed in the TV's *Allow USB debugging?*
+dialog, which is why the launcher shows its key's fingerprint for you to compare.
 
 In its private storage on the TV, never backed up and never carried over to another device, it
 keeps:
@@ -202,6 +235,16 @@ keeps:
   paired and the key of the pairing, encrypted with a key in the Android Keystore — and in a child's
   profile the parent PIN, kept only as a check value made with another Keystore key;
 - the titles you hid from Continue and from News;
+- with YouTube resume detection on, the list of YouTube videos described above;
+- whether YouTube resume detection is on and whether you confirmed the home switch's page — the home
+  switch itself is the TV's own accessibility setting — the TV's start count the home service last
+  ran in, and, in the TV's main profile, the launcher's own key for USB debugging, made the first
+  time a page showing its fingerprint opens and kept in the Android Keystore, never exportable, with
+  the time it last reached the TV's USB debugging — both deleted when you switch YouTube resume
+  detection off (or, if *Allow it with USB debugging* was still waiting on them then, once it has
+  got through or you switch the home switch off), and when you leave that page without Confirm, by
+  Cancel, Back, Home or closing the settings, while YouTube resume detection is off and before the
+  key was ever allowed;
 - the News cache: what the API returned for the last 31 days — titles, descriptions, years, genres,
   picture addresses and links — the country it is for and when each service was last asked, and the
   list of countries the API covers with their services;
@@ -322,8 +365,9 @@ phone; notifications already shown on the Mac stay there until you close them or
 Forgetting the vault deletes its key and the reference to its file on the phone; the file itself
 stays on your Google Drive. Unpairing a TV on the phone deletes its pairing and its copy on the
 phone and the phone's pairing on the TV; removing it on the phone only leaves the TV listing the
-phone until you remove it there too. On a TV, removing the News key deletes the key; clearing the
-launcher's storage or uninstalling it there removes the rest.
+phone until you remove it there too. On a TV, removing the News key deletes the key, and switching
+off YouTube resume detection deletes its list of videos and, in the main profile, the launcher's key
+for USB debugging; clearing the launcher's storage or uninstalling it there removes the rest.
 
 ## Contact
 

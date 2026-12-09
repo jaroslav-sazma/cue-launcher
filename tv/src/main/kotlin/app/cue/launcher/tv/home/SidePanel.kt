@@ -6,15 +6,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.BringIntoViewSpec
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,9 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -46,14 +41,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.offset
 import androidx.tv.material3.Text
 import app.cue.launcher.designsystem.toTextStyle
 import app.cue.launcher.tv.LocalTvAppearance
 import app.cue.launcher.tv.TvTokens
 import app.cue.launcher.tv.currentReducedMotion
 import app.cue.launcher.tv.spec
-import kotlin.math.abs
 
 // Any side panel: the scrim, the slide, and the last content kept on screen while it leaves. body gets
 // whether the panel is still the one open, not merely leaving. Without the scrim the screen dims what
@@ -135,42 +128,6 @@ private fun Modifier.panelGlass(): Modifier {
 
 private val panelShape = RoundedCornerShape(TvTokens.Size.SidePanel.radius)
 
-// Trap: a scrolling list clips at its bounds, which cut the selected row's scale, shadow and rounded
-// corners where it meets them. Inside PanelList, focus keeps Panel.listRoom clear around the row it
-// brings into view; the content is padded by as much at both ends (panelListPadding), and the list
-// reaches that far up into the gap under the header (panelListRoom), so its first row does not move.
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun PanelList(content: @Composable () -> Unit) {
-    val room = with(LocalDensity.current) { TvTokens.Panel.listRoom.toPx() }
-    val spec = remember(room) { RoomySpec(room) }
-    CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content = content)
-}
-
-internal fun Modifier.panelListRoom(): Modifier = layout { measurable, constraints ->
-    val room = TvTokens.Panel.listRoom.roundToPx()
-    val placeable = measurable.measure(constraints.offset(vertical = room))
-    layout(placeable.width, placeable.height - room) { placeable.place(0, -room) }
-}
-
-internal val panelListPadding = PaddingValues(vertical = TvTokens.Panel.listRoom)
-
-// The default spec's least scroll, for the row grown by room on either side; like any spec it is
-// asked on every frame and returns the distance still to go.
-@OptIn(ExperimentalFoundationApi::class)
-private class RoomySpec(private val room: Float) : BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-        val leading = offset - room
-        val trailing = offset + size + room - containerSize
-        return when {
-            leading >= 0f && trailing <= 0f -> 0f
-            leading < 0f && trailing > 0f -> 0f
-            abs(leading) < abs(trailing) -> leading
-            else -> trailing
-        }
-    }
-}
-
 // TalkBack announces the panel by its title as it opens, and the title is the panel's heading.
 @Composable
 internal fun PanelHeader(kicker: String, title: String) {
@@ -210,16 +167,23 @@ internal fun PanelDivider(modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun PanelItemLabel(label: String, selected: Boolean, modifier: Modifier = Modifier) {
+internal fun PanelItemLabel(label: String, selected: Boolean, modifier: Modifier = Modifier, maxLines: Int? = null) {
     val role = if (selected) TvTokens.Panel.itemSelected else TvTokens.Panel.item
+    val style = role.spec.toTextStyle(if (selected) TvTokens.Focus.Control.content else TvTokens.Colors.textOnBackdrop)
     Text(
         text = label,
         modifier = modifier,
-        style = role.spec.toTextStyle(if (selected) TvTokens.Focus.Control.content else TvTokens.Colors.textOnBackdrop),
-        maxLines = role.maxLines,
+        style = if (maxLines == null) style else style.copy(lineHeight = TvTokens.Settings.wrappedLineHeight),
+        maxLines = maxLines ?: role.maxLines,
         overflow = TextOverflow.Ellipsis,
     )
 }
+
+// Trap: a page can hand focus to a row in the very frame that composes it — removing the row that
+// had focus moves it to the page's first row at once — and an interaction source drops what it emits
+// before its collector starts, so the row would hold focus without showing it (the empty Scenes
+// page's Back). A panel's rows read their focus state itself instead; placed before the clickable.
+internal fun Modifier.followFocus(focused: (Boolean) -> Unit): Modifier = onFocusChanged { focused(it.isFocused) }
 
 // A row of a panel as the options panel draws it: lifted onto the focus fill when selected. A row
 // with a second line grows past the token height by its padding.
@@ -242,7 +206,13 @@ internal fun PanelItemFrame(
                     Modifier.height(TvTokens.Size.SidePanel.itemH)
                 },
             )
-            .scale(if (selected) TvTokens.Panel.ITEM_SELECTED_SCALE else 1f)
+            .graphicsLayer {
+                if (selected) {
+                    val most = 1f + TvTokens.Panel.itemGrowthMax.toPx() * 2 / size.width
+                    scaleX = minOf(TvTokens.Panel.ITEM_SELECTED_SCALE, most)
+                    scaleY = scaleX
+                }
+            }
             .then(
                 if (selected) {
                     Modifier

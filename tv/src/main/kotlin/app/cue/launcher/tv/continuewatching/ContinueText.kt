@@ -27,6 +27,7 @@ internal fun remainingText(time: RemainingTime, text: TextResources): String = w
 }
 
 internal fun heroMetaOf(item: ContinueItem, text: TextResources): List<String> = listOfNotNull(
+    item.subtitle,
     item.seasonNumber?.let { text.string(R.string.tv_continue_season, it) },
     item.episodeNumber?.let { text.string(R.string.tv_continue_episode, it) },
     item.remainingMillis?.let(::remainingTimeOf)?.let { remainingText(it, text) },

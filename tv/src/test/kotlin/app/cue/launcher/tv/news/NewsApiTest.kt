@@ -153,6 +153,39 @@ class NewsApiTest {
     }
 
     @Test
+    fun `a body up to the cap parses, one byte more is a failure worth retrying`() = runTest {
+        val page = """{"changes":[],"shows":{},"hasMore":false}"""
+        val atCap = page.padEnd(NewsApi.MAX_BODY_BYTES.toInt(), ' ')
+        val json = headersOf(HttpHeaders.ContentType, "application/json")
+
+        assertFalse(api { respond(atCap, HttpStatusCode.OK, json) }.changes(query(), KEY).hasMore)
+
+        val streamed = api { respond("$atCap ".toByteArray(), HttpStatusCode.OK, json) }
+        val failure = assertThrows<NewsApiException> { streamed.changes(query(), KEY) }
+        assertEquals(NewsApiException.Kind.Transient, failure.kind)
+    }
+
+    @Test
+    fun `a declared length past the cap is refused before the body is read`() = runTest {
+        // Never closed: reading it would wait for good.
+        val api = api {
+            val body = ByteChannel()
+            body.writeStringUtf8("{}")
+            body.flush()
+            val headers = headersOf(
+                HttpHeaders.ContentType to listOf("application/json"),
+                HttpHeaders.ContentLength to listOf((NewsApi.MAX_BODY_BYTES + 1).toString()),
+            )
+            respond(body, HttpStatusCode.OK, headers)
+        }
+
+        val failure = assertThrows<NewsApiException> { api.countries(KEY) }
+
+        assertEquals(NewsApiException.Kind.Transient, failure.kind)
+        assertEquals("Body over ${NewsApi.MAX_BODY_BYTES} bytes", failure.message)
+    }
+
+    @Test
     fun `the refresh follows the cursor until the last page`() = runTest {
         val cursors = mutableListOf<String?>()
         val api = api { request ->

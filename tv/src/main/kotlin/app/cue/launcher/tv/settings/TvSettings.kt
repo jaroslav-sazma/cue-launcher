@@ -4,6 +4,7 @@ import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
 import app.cue.launcher.tv.TvTokens
+import app.cue.launcher.tv.adb.AdbLinkMemory
 import app.cue.launcher.tv.news.CountrySettings
 import app.cue.launcher.tv.news.NewsCountries
 import app.cue.launcher.tv.news.NewsCountryStore
@@ -49,6 +50,20 @@ data class TvSettings(
     // Counts every change of what the phone edits (TvConfig), whoever made it: a phone's write
     // carries the count it read and is refused once it moved on.
     val configVersion: Long = 0,
+    // The switch that brings the helper, work outside the started screen. The user turns it on on the
+    // TV itself, past the confirmation that says what it does; a phone never carries it (ConfigCodec),
+    // so it counts no configVersion. The home switch is the accessibility service's own state in the
+    // system's settings; only the user's Confirm of its disclosure is kept here, as a phone never
+    // carries it either, and only while the service stays on: switched off, whoever enables it next
+    // is shown the disclosure again.
+    val youtubeResume: Boolean = false,
+    val homeConsent: Boolean = false,
+    // The TV's boot count when the home service last ran with the consent, kept only with it. A
+    // connection in the next boot is the TV's start.
+    val homeBoot: Int? = null,
+    // When the launcher last got through to the TV's adbd, the clock the 7-day authorization timeout
+    // of an approved key runs on; deleting the key clears it.
+    val adbConnectedAt: Long? = null,
 )
 
 // until is null for a scene switched on until it is switched off again.
@@ -80,7 +95,7 @@ data class StoredDock(val packages: List<String>?)
 @Suppress("TooManyFunctions") // a writer per setting the profile keeps
 @SingleIn(AppScope::class)
 @Inject
-class TvSettingsRepository(private val store: DataStore<TvSettings>) : NewsCountryStore {
+class TvSettingsRepository(private val store: DataStore<TvSettings>) : NewsCountryStore, AdbLinkMemory {
 
     val accent: Flow<Int> = store.data.map { it.accent and RGB_MASK }.distinctUntilChanged()
 
@@ -173,6 +188,43 @@ class TvSettingsRepository(private val store: DataStore<TvSettings>) : NewsCount
 
     suspend fun setInputsRow(on: Boolean) {
         store.updateData { it.copy(inputsRow = on).edited() }
+    }
+
+    val youtubeResume: Flow<Boolean> = store.data.map { it.youtubeResume }.distinctUntilChanged()
+
+    suspend fun setYoutubeResume(on: Boolean) {
+        store.updateData { it.copy(youtubeResume = on) }
+    }
+
+    val homeConsent: Flow<Boolean> = store.data.map { it.homeConsent }.distinctUntilChanged()
+
+    suspend fun recordHomeConsent() {
+        store.updateData { it.copy(homeConsent = true) }
+    }
+
+    suspend fun clearHomeConsent() {
+        store.updateData { it.copy(homeConsent = false, homeBoot = null) }
+    }
+
+    // The boot the home service last connected in, replaced by current; null without the consent,
+    // which keeps none.
+    suspend fun swapHomeBoot(current: Int): Int? {
+        var previous: Int? = null
+        store.updateData { stored ->
+            previous = stored.homeBoot.takeIf { stored.homeConsent }
+            if (stored.homeConsent && stored.homeBoot != current) stored.copy(homeBoot = current) else stored
+        }
+        return previous
+    }
+
+    override suspend fun adbConnectedAt(): Long? = store.data.first().adbConnectedAt
+
+    override suspend fun recordAdbConnected(atMillis: Long) {
+        store.updateData { it.copy(adbConnectedAt = atMillis) }
+    }
+
+    override suspend fun forgetAdbConnected() {
+        store.updateData { it.copy(adbConnectedAt = null) }
     }
 
     val newsGenre: Flow<String?> = store.data.map { it.newsGenre }.distinctUntilChanged()

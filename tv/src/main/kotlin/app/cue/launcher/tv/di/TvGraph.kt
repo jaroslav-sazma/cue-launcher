@@ -1,6 +1,7 @@
 package app.cue.launcher.tv.di
 
 import android.app.Application
+import android.os.Build
 import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
@@ -8,8 +9,17 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStoreFile
 import androidx.room.Room
 import app.cue.launcher.engine.WallClock
+import app.cue.launcher.tv.adb.AdbLink
+import app.cue.launcher.tv.adb.KeystoreAdbKeys
+import app.cue.launcher.tv.adb.LoopbackAdbDialer
+import app.cue.launcher.tv.adb.adbKeyName
+import app.cue.launcher.tv.adb.usbDebuggingOn
+import app.cue.launcher.tv.continuewatching.CONTINUE_MIGRATION_1_2
 import app.cue.launcher.tv.continuewatching.ContinueDatabase
 import app.cue.launcher.tv.continuewatching.HiddenContinueDao
+import app.cue.launcher.tv.continuewatching.YoutubeHistory
+import app.cue.launcher.tv.helper.HelperBuild
+import app.cue.launcher.tv.helper.HelperLink
 import app.cue.launcher.tv.home.TvHomeServices
 import app.cue.launcher.tv.manage.ManageState
 import app.cue.launcher.tv.manage.ManageStateSerializer
@@ -56,6 +66,13 @@ interface TvGraph {
 
     val imageLoader: ImageLoader
 
+    // The helper's provider reaches these; it runs before any screen has resolved them.
+    val helperLink: HelperLink
+
+    val helperBuild: HelperBuild
+
+    val youtubeHistory: YoutubeHistory
+
     // Google TV has no system accent to follow, so the user's lives here. Like every app file it is
     // kept per Android user, which gives each TV profile its own.
     @Provides
@@ -91,7 +108,9 @@ interface TvGraph {
     @Provides
     @SingleIn(AppScope::class)
     fun provideContinueDatabase(application: Application): ContinueDatabase =
-        Room.databaseBuilder(application, ContinueDatabase::class.java, ContinueDatabase.NAME).build()
+        Room.databaseBuilder(application, ContinueDatabase::class.java, ContinueDatabase.NAME)
+            .addMigrations(CONTINUE_MIGRATION_1_2)
+            .build()
 
     @Provides
     fun provideHiddenContinueDao(database: ContinueDatabase): HiddenContinueDao = database.hidden()
@@ -112,6 +131,18 @@ interface TvGraph {
     @Provides
     fun provideSceneFiles(application: Application): SceneFiles =
         SceneFiles(File(application.filesDir, SCENES_DIR)) { Log.w(SCENES_LOG_TAG, it) }
+
+    // One per process, so one connection at a time whichever screen asks; the key is made only by a
+    // confirmation page's fingerprint or approve().
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideAdbLink(application: Application, settings: TvSettingsRepository): AdbLink = AdbLink(
+        LoopbackAdbDialer(),
+        { usbDebuggingOn(application.contentResolver) },
+        KeystoreAdbKeys(),
+        { adbKeyName(Build.MODEL) },
+        settings,
+    )
 
     // Built for the first image a row fetches, not with the graph.
     @Provides

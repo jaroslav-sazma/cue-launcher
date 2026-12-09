@@ -4,8 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -124,7 +122,7 @@ private fun ColumnScope.ListPage(
         PanelList {
             LazyColumn(
                 state = list,
-                modifier = Modifier.weight(1f).panelListRoom(),
+                modifier = Modifier.weight(1f).panelListRoom(list),
                 contentPadding = panelListPadding,
                 verticalArrangement = Arrangement.spacedBy(TvTokens.Panel.itemGap),
             ) {
@@ -227,16 +225,17 @@ private fun NotificationRow(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    var focused by remember { mutableStateOf(false) }
     PanelItemFrame(
         selected = focused,
-        modifier = modifier.combinedClickable(
-            interactionSource = interaction,
-            indication = null,
-            onLongClick = onLongClick,
-            onClick = onClick,
-        ),
+        modifier = modifier
+            .followFocus { focused = it }
+            .combinedClickable(
+                interactionSource = null,
+                indication = null,
+                onLongClick = onLongClick,
+                onClick = onClick,
+            ),
         tall = true,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

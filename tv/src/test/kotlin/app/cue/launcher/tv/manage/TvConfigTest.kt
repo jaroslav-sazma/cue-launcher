@@ -197,6 +197,35 @@ class TvConfigTest {
         assertEquals(1, graph.store.state.value.configVersion)
     }
 
+    // Design M10: the background switches are turned on only on the TV, past their confirmation.
+    @Test
+    fun `the background switches never reach a phone, and no put changes them`() = runTest {
+        val off = Graph(dir)
+        val on = Graph(
+            File(dir, "on"),
+            TvSettings(youtubeResume = true, homeConsent = true, adbConnectedAt = NOW),
+        )
+
+        assertEquals(off.config.snapshot().config, on.config.snapshot().config)
+
+        val smuggled = buildJsonObject {
+            config().forEach { (name, value) -> put(name, value) }
+            put("youtubeResume", false)
+            put("defaultHome", false)
+            put("homeSetUpDone", false)
+            put("homeConsent", false)
+            putJsonObject("features") { put("youtubeResume", true) }
+        }
+        assertEquals(PutOutcome.Applied(1), on.config.put(0, smuggled))
+        assertEquals(PutOutcome.Applied(1), off.config.put(0, smuggled))
+
+        assertTrue(on.store.state.value.youtubeResume)
+        assertTrue(on.store.state.value.homeConsent)
+        assertEquals(NOW, on.store.state.value.adbConnectedAt)
+        assertFalse(off.store.state.value.youtubeResume)
+        assertFalse(off.store.state.value.homeConsent)
+    }
+
     private class Graph(dir: File, initial: TvSettings = TvSettings()) {
         val store = MemoryStore(initial)
         val settings = TvSettingsRepository(store)

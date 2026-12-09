@@ -9,7 +9,9 @@ conclusions pinned down by unit tests and the import preview checked on an emula
 vault (section 13), in 2026-11, against `docs/vault-format.md`. The TV launcher (section 14), the
 `:tv` module, was reviewed on 2026-12-06 by the same method, with its background behaviour and its
 traffic checked on a TV emulator, and so was the phone's side of managing a TV (section 15), on the
-same day, between a phone and a TV emulator.
+same day, between a phone and a TV emulator. The TV launcher's two background switches, YouTube
+resume detection and the home switch, were reviewed within their development, 2026-12-08 to
+2026-12-09, by the same method, on a TV emulator with a stand-in for YouTube.
 
 **Result: no open findings.** Every area below is described as it stands today; the residual risks
 that remain are listed explicitly at the end, as are the things this review did not cover.
@@ -359,26 +361,26 @@ Every permission in the manifest was matched to the feature that needs it, and t
 the place they are requested. `BLUETOOTH_SCAN` is absent on purpose (the launcher only picks from
 paired devices), and `QUERY_ALL_PACKAGES` is absent in favour of narrow `<queries>` declarations —
 among them `ACTION_ASSIST` and `VoiceInteractionService`, which let the AI chat hand-off find the
-assistant role holder (section 11). There is no accessibility service, no background location, no
-foreground service, no exact alarm, no SMS or call-log access and no all-files access. All runtime
-permissions and special access are requested just in time, and never before the launcher has shown
-what it reads, what for and that it stays on the phone: as text beside the button that asks, or
-otherwise in a dialog whose confirm button (*Allow* for a runtime permission, the name of the
-settings screen for special access) alone leads to the system prompt or screen, next to *Not now*.
-That dialog is `ask` in `rememberRequirementResolver`, while its direct `resolve` is kept for
-buttons with the rationale already beside them. A denial disables only the feature that needed it.
-The install-time ones are `INTERNET`, `ACCESS_NETWORK_STATE`, `EXPAND_STATUS_BAR` and
-`USE_BIOMETRIC` — the confirmation on a marked Home Assistant action and the vault's per-use
-Keystore key — and for the Mac bridge `REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE`,
-`REQUEST_COMPANION_RUN_IN_BACKGROUND` and `REQUEST_COMPANION_USE_DATA_IN_BACKGROUND`, which act only
-for an association the user created in the system's own dialog; the system, not the launcher, scans
-for the paired Mac. The bridge's runtime permissions are `BLUETOOTH_CONNECT` (*nearby devices*,
-usually granted inside that dialog) and `ACCESS_LOCAL_NETWORK`, both requested while pairing; the TV
-screen requests `ACCESS_LOCAL_NETWORK` too, and `CAMERA` only from the button that scans a TV's
-pairing code, whose refusal leaves the code to be typed in. The vault needs none: it reads only the
-file the user picks, through the grant the picker hands over. `RECEIVE_BOOT_COMPLETED` is declared
-only with `tools:node="remove"`, so no library can make the launcher start at boot; none asks for it
-today.
+assistant role holder (section 11). The phone launcher has no accessibility service — the TV
+launcher's home switch brings one, section 14 — and no background location, no foreground service,
+no exact alarm, no SMS or call-log access and no all-files access. All runtime permissions and
+special access are requested just in time, and never before the launcher has shown what it reads,
+what for and that it stays on the phone: as text beside the button that asks, or otherwise in a
+dialog whose confirm button (*Allow* for a runtime permission, the name of the settings screen for
+special access) alone leads to the system prompt or screen, next to *Not now*. That dialog is `ask`
+in `rememberRequirementResolver`, while its direct `resolve` is kept for buttons with the rationale
+already beside them. A denial disables only the feature that needed it. The install-time ones are
+`INTERNET`, `ACCESS_NETWORK_STATE`, `EXPAND_STATUS_BAR` and `USE_BIOMETRIC` — the confirmation on a
+marked Home Assistant action and the vault's per-use Keystore key — and for the Mac bridge
+`REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE`, `REQUEST_COMPANION_RUN_IN_BACKGROUND` and
+`REQUEST_COMPANION_USE_DATA_IN_BACKGROUND`, which act only for an association the user created in
+the system's own dialog; the system, not the launcher, scans for the paired Mac. The bridge's
+runtime permissions are `BLUETOOTH_CONNECT` (*nearby devices*, usually granted inside that dialog)
+and `ACCESS_LOCAL_NETWORK`, both requested while pairing; the TV screen requests
+`ACCESS_LOCAL_NETWORK` too, and `CAMERA` only from the button that scans a TV's pairing code, whose
+refusal leaves the code to be typed in. The vault needs none: it reads only the file the user picks,
+through the grant the picker hands over. `RECEIVE_BOOT_COMPLETED` is declared only with
+`tools:node="remove"`, so no library can make the launcher start at boot; none asks for it today.
 
 ### 8. Dangerous API classes
 
@@ -851,35 +853,38 @@ The TV launcher is the `:tv` module: a separate APK under the same application i
 Android TV from Android 14, sharing `:designsystem`, and the scenario model, format and engine of
 `:engine`, with the phone. It has no Home Assistant, Mac bridge or vault. Its source, its merged
 manifest and its resolved release dependencies were read, and its background behaviour was checked
-on a TV emulator with `scripts/background-audit.sh --tv`, with a key and without one. The module
-carries the phone's build checks: lint with the same security checks promoted to errors and no
-baseline, the dependency license check against the same allowlist, and its own
-`verifyDebugMergedManifest`, which fails on a provider or startup initializer outside the allowlist,
-a boot receiver not declared disabled, or a component exported without a permission other than
-`HomeActivity`; `TvManifestTest` holds the source manifest's removals and the listener's
-declaration.
+on a TV emulator with `scripts/background-audit.sh --tv`, with a key and without one, and with each
+background switch off and on. The module carries the phone's build checks: lint with the same
+security checks promoted to errors and no baseline, the dependency license check against the same
+allowlist, and its own `verifyDebugMergedManifest`, which fails on a provider or startup initializer
+outside the allowlist, a boot receiver not declared disabled, or a component exported without a
+permission other than `HomeActivity`; `TvManifestTest` holds the source manifest's removals and the
+declarations of the listener, the home service, the helper's provider and its boot receiver.
 
 | Surface | What a foreign app can do | Control |
 |---|---|---|
-| `HomeActivity` `HOME` / `MAIN` / `LEANBACK_LAUNCHER` filters | start the launcher | only the action is read: any `MAIN` counts as a press of Home, which brings the screen back to its start or, twice within 450 ms, starts the last title or app again; background-start limits apply to the sender |
+| `HomeActivity` `HOME` / `MAIN` / `LEANBACK_LAUNCHER` filters | start the launcher | only the action, the `HOME` category and the home service's extras — the booleans `cue.rescue` and `cue.in_cue` and the press's time `cue.pressed_at` — are read: any `MAIN` counts as a press of Home, which brings the screen back to its start or, twice within 450 ms, starts the last title or app again, unless `cue.rescue` marks the service's rescue, which only brings the screen back; `cue.pressed_at` is the time a press counts at for those 450 ms, never later than its arrival, so a sender can make two of its starts a double press, as two quick starts are anyway, or keep one from pairing; a `HOME` intent that reaches the screen stopped while the TV was on also starts every row at its first item, unless `cue.in_cue` says the launcher was in front, which a sender can only use to keep the rows where they were; a `HOME` intent also closes the launcher's other tasks; background-start limits apply to the sender |
+| `HelperProvider` (exported provider, `<applicationId>.helper`) | nothing | declared behind `android.permission.DUMP`, which keeps out apps that do not ask for it; since `pm grant` can give that development permission to any app that declares it, `call` itself refuses every caller but the shell's uid, and `query`, `insert`, `update` and `delete` do nothing. It takes the helper's hello and its YouTube records, see below |
+| `CueHomeService` (exported accessibility service) | nothing | guarded by `BIND_ACCESSIBILITY_SERVICE`, which only the system holds; bound only while the user has it enabled in the TV's accessibility settings, see below |
+| `HelperBootReceiver` | nothing | not exported; declared disabled, and enabled by the main profile only while YouTube resume detection is on there |
 | `TvNotificationListener` (exported service) | nothing | guarded by `BIND_NOTIFICATION_LISTENER_SERVICE`, which only the system holds; the system's own binding of it is turned off, see below |
 | `SystemJobService` (exported, from `androidx.work`) | nothing | guarded by `BIND_JOB_SERVICE`, which only the system holds; it runs the News job and nothing else |
 | `DiagnosticsReceiver` (exported, from `androidx.work`), `ProfileInstallReceiver` (exported, from `androidx.profileinstaller`) | nothing | guarded by `android.permission.DUMP`, which only the shell and the system hold |
 | `RescheduleReceiver` (from `androidx.work`) | nothing | not exported; declared disabled, and enabled by WorkManager only while the News job exists, to schedule it again after a boot |
 | `ForceStopRunnable$BroadcastReceiver`, `SystemForegroundService`, `MultiInstanceInvalidationService`, `InitializationProvider` | nothing | not exported |
 
-- **Nothing in the background but the News job.** The minute receivers of the clock and of the
-  scenes, the package receiver behind the app list, the Watch Next content observer and, while the
-  Inputs row is turned on, the TV input callback are flows the screen collects through
-  `collectAsStateWithLifecycle`, so they exist only from `onStart` to `onStop`; reduced motion is
-  read once at each start, without an observer. The input callback has one exception the platform
-  imposes: the first `TvInputManager` a process fetches registers a callback of its own with the
-  system, which no API removes, so from the row's first real read until the process ends the system
-  tells the process of input changes and the manager notes them, with nothing of the launcher's
-  attached; the row is off by default, and the manager is not fetched before it is on and the screen
-  started. The notification listener is bound through `ShadeLink` only while the screen is started
-  (see *Notifications*). WorkManager's startup initializer is removed, so it starts only when there
-  is a job to schedule, run or drop. The News job is a daily periodic one under a network
+- **Nothing in the background but the News job and the two switches.** The minute receivers of the
+  clock and of the scenes, the package receiver behind the app list, the Watch Next content observer
+  and, while the Inputs row is turned on, the TV input callback are flows the screen collects
+  through `collectAsStateWithLifecycle`, so they exist only from `onStart` to `onStop`; reduced
+  motion is read once at each start, without an observer. The input callback has one exception the
+  platform imposes: the first `TvInputManager` a process fetches registers a callback of its own
+  with the system, which no API removes, so from the row's first real read until the process ends
+  the system tells the process of input changes and the manager notes them, with nothing of the
+  launcher's attached; the row is off by default, and the manager is not fetched before it is on and
+  the screen started. The notification listener is bound through `ShadeLink` only while the screen
+  is started (see *Notifications*). WorkManager's startup initializer is removed, so it starts only
+  when there is a job to schedule, run or drop. The News job is a daily periodic one under a network
   constraint, first run a day after it is enqueued, plus a one-time refresh when a key is saved,
   when another catalogue country is chosen, or when the screen finds a cache that was never filled
   for the country that applies, at most once an hour. It exists only while a key is stored that the
@@ -892,7 +897,14 @@ declaration.
   listener released, and a few CPU ticks a minute. A run with a key and the Inputs row turned on,
   over the debug build's fake inputs, passes the same way: one job, nothing left behind, 12 CPU
   ticks in the minute away. The phone listener closes with the screen as well, see *Manage from
-  phone*.
+  phone*. The two background switches, both off by default and turned on only past a page that says
+  what they do, each add an exception, described below, and nothing while off: with both off the
+  script finds no helper process, the helper's boot receiver disabled, the home service unbound and
+  no socket left on adbd's port, and with the home switch on, under `--switches-on`, it finds the
+  service bound, its one screen-off receiver, the process in the bound-service state, nothing else,
+  and 3 CPU ticks in the minute away; with YouTube resume detection on, the helper running under the
+  shell's uid, its boot receiver enabled, nothing else in the launcher's process and 2 ticks. A
+  phone's management never carries either switch.
 - **Scenes.** A scene is a scenario document kept per profile in `files/scenes/`, out of every other
   app's reach; nothing in the release writes there but the launcher's own store, a paired phone's
   scenes included, and every document is read through the import gate of section 2 — the 4 MB cap,
@@ -933,32 +945,129 @@ declaration.
   arrival, as one typed in; the refresh marking a key turned down is no edit and leaves the version
   as it is. The code carries an IPv4 address of a private or link-local range only, the ranges the
   phone accepts; a TV with none shows no code. In a child's profile the code page asks for a parent
-  PIN first, unless a parent turned that off on the page: the PIN is kept as an HMAC-SHA256 over a
-  random salt under the Keystore alias `cue.tv.manage.pin`, so the file alone cannot be tried, and
-  five wrong tries lock it for 30 seconds, twice as long with every further one up to 15 minutes, a
-  count the store keeps across restarts. Only the debug build writes the code's URI into
-  `files/manage-pairing.txt` while the page is open, for a development client. On the emulator,
-  `background-audit.sh --tv` passes with a phone paired: after the screen is left no TCP socket of
-  the package listens and none of the listener's threads is left, which the script checks.
-- **Network.** There are two clients: Ktor over OkHttp for the API, built for one run and closed
-  after it, and Coil over OkHttp for pictures. Nothing else in the release runtime classpath makes a
-  call of its own — no Play services, no Firebase, no analytics, crash reporting or update check.
-  OkHttp's startup initializer is removed, as on the phone, so its TLS platform is not loaded at
-  every process start; the API client and the image loader hand it the context before their first
-  client. The release build has no network security configuration, so with target SDK 37 cleartext
-  is refused everywhere; the debug build allows it to `10.0.2.2` alone, for the API mock, and only
-  the debug source set reads `files/news-host.txt` to send the refresh there, and
-  `files/fake-inputs.txt` to stand in for the TV's inputs. A key that starts with `motn-key-` goes
-  to `api.movieofthenight.com` in `X-API-Key`, any other to `streaming-availability.p.rapidapi.com`
-  in `X-RapidAPI-Key`; a key is trimmed and refused with whitespace inside, so it cannot inject a
-  header. The first run for a key asks `/countries`, carrying only the key, and the answer is kept
-  with the key until another is saved; saving the same key again keeps it. A run asks again, once,
-  when the list is two weeks old or after a request for changes was refused with a 400, and an
-  answer that covers no country is never stored. A request for changes carries the catalogue country
-  — the one chosen in the settings, else the region of the system locale, and only one the API's
-  list covers — the subscription catalogues of the mapped services whose apps are installed and
-  which that country has, the start of its window, the output language and a cursor. On the
-  emulator, browsing every page without a key opened no socket and sent the API mock nothing.
+  PIN first, unless a parent turned that off on the page. A child's profile is one whose user
+  restrictions forbid changing accounts (`DISALLOW_MODIFY_ACCOUNTS`, read in `ProfileKind`), as a
+  supervised Google TV kids profile's do, since an app cannot ask for a profile's type; a child's
+  profile the TV does not restrict that way shows the code without a PIN. The PIN is kept as an
+  HMAC-SHA256 over a random salt under the Keystore alias `cue.tv.manage.pin`, so the file alone
+  cannot be tried, and five wrong tries lock it for 30 seconds, twice as long with every further one
+  up to 15 minutes, a count the store keeps across restarts. The lock runs on the time since boot,
+  never the wall clock, so setting the TV's date forward or back does not move it, and a lock set
+  before a reboot, which starts that time over, lasts its full length again after it at the least: a
+  reboot can make a lock longer, never shorter, and it still ends. Only the debug build writes the
+  code's URI into `files/manage-pairing.txt` while the page is open, for a development client. On
+  the emulator, `background-audit.sh --tv` passes with a phone paired: after the screen is left no
+  TCP socket of the package listens and none of the listener's threads is left, which the script
+  checks.
+- **The home switch.** `CueHomeService` asks for `typeWindowStateChanged` and
+  `flagRequestFilterKeyEvents`, with `canRetrieveWindowContent` false, no gesture, and of the global
+  actions only Back, which it performs when Home is pressed over a screensaver, for the
+  screensaver's window to take and end it; the user enables it in the TV's accessibility settings,
+  after the launcher's page that says what it sees, and the launcher reads the switch from the
+  system's list. It runs in the launcher's process while the system keeps it bound and holds one
+  receiver, of the screen going off and the screensaver starting and stopping, meanwhile. Every key
+  of the TV passes through `onKeyEvent`, which only compares the key code and assigns — no I/O, no
+  allocation, no lock, `HomeGuardTest` holds the path to plain state — and swallows Home, short or
+  long, and Back while the Assistant's results are in front; everything else passes untouched.
+  Window events give it the package and class of what comes to the front, from which it starts the
+  launcher when Google TV's home comes up outside the Assistant's results. It stores the boot count
+  it last ran in, beside the user's consent, so that it opens the launcher after the TV's start;
+  nothing else, and it sends nothing. Without the consent stored, every key passes and nothing
+  opens. The names of Google TV's activities are constants, not an API; a version that renames them
+  leaves only Home handled.
+- **The adb client and its key.** YouTube resume detection, and *Allow it with USB debugging* where
+  a vendor's `AUTO_START` app op keeps the home service from being bound, connect to the TV's own
+  adbd at `127.0.0.1:5555`, and only while USB debugging is on (`Settings.Global.ADB_ENABLED` is 1):
+  adb authenticates the client, never the daemon, and with debugging off any app may listen on the
+  port, so then nothing is dialled and the link counts as debugging off. The client is a minimal one
+  of adb's transport protocol: messages with their checksum and magic checked and payloads capped at
+  256 KiB, an output cap of 1 MiB, the `exec:` service only. The key is RSA 2048, generated in the
+  AndroidKeyStore under `cue.tv.adb` in the main profile only and never exportable, on its first
+  need: when a confirmation page that shows its fingerprint opens there, whether or not the user
+  then confirms; nothing automatic makes one, and without it a check, a refresh, a command or the
+  boot worker counts as never approved and dials nothing. It goes, together with the stored time of
+  the last connection, when YouTube resume detection is switched off in the main profile, unless
+  *Allow it with USB debugging* was asked and has not got through; then, with YouTube resume
+  detection still off, once that Allow gets through, since the start is allowed once and for all, or
+  is dropped by switching the home switch off. It goes too when a confirmation page that showed it
+  is left without its Confirm — by its Cancel, Back, Home or the settings closing, though not by the
+  screen's stop, which the detour to Developer options takes — while YouTube resume detection is off
+  and the key never got through. Each deletion is decided inside the link's turn, so no connection
+  is under way, and under a key lock that a fingerprint's lookup holds too, so no page shows the
+  fingerprint of a key deleted right after; and only while no page has asked for the key since the
+  step that set it off, so a fingerprint on the screen is never that of a key already gone, and a
+  page shows no fingerprint until its own lookup answers. With no key to delete, the time of the
+  last connection and the link's state stay as they are. A new key needs *Always allow* anew, and
+  the public half of the old one stays on the TV's list, useless without its private half. It signs
+  adbd's token with PKCS#1 v1.5 over the SHA-1 DigestInfo. Only the user's Confirm or Try again
+  offers the public key, which is what raises *Allow USB debugging?*; everything automatic signs
+  only and raises no dialog: the start of the main profile's screen, which brings the helper back or
+  signs in again once the last connection is two days old so that the 7-day authorization does not
+  lapse, the settings' main page showing with YouTube on while neither the link nor the helper is
+  known, a previous build's helper saying hello after an update, which starts this build's own, and
+  the boot worker. The confirmation shows the key's fingerprint in the dialog's own format. Each
+  connection is one command and closes, and only one runs at a time. The screen's connections run
+  inside its scope, and its stop closes them at once; the boot worker's single run, a few attempts
+  within about 90 seconds of the TV's start, ends by itself. The commands are fixed — the helper's
+  start, `id`, `pm list users`, `cmd appops set … AUTO_START allow` per user and, for a home service
+  the TV did not bind, the list of enabled accessibility services written back with the service
+  taken off and put on again — and every word taken from the system is checked or quoted before it
+  goes in.
+- **The YouTube helper.** It is `app_process` running `HelperMain` from the launcher's own APK under
+  the shell's uid, started detached (`exec:`, `trap '' HUP`, `setsid`, streams on `/dev/null`) with
+  a 16 MB heap and an `oom_score_adj` of 800, one per package through the abstract socket
+  `<package>.helper`. Detached from the connection, it still stays in adbd's cgroup, which only the
+  system may leave and which init ends with adbd: switching USB debugging off, or anything that
+  restarts adbd, stops the helper at once, measured on a TCL Google TV. Its arguments — package,
+  authority, signing digest, version and the package to follow — are parsed strictly and checked
+  against what it finds: it calls a profile's provider only while that provider belongs to the
+  package and its signers match the digest, and exits when the main profile's package is gone or
+  another signer answers. It takes binder calls only from the launcher's app id, a `stop` only from
+  the main profile, and exits once the main profile's switch is off. It reads `logcat -b main` for
+  the tag `cobalt` and the YouTube app's uids only — logd takes the uid from the writer's socket —
+  and logcat's `-e` filter lets through only messages that contain `Navigated to`, unanchored since
+  Cobalt puts a prefix of its own before it; the reading thread drops any other line again before it
+  is handed on, and the parser keeps only navigations with an 11-character id. It follows only the
+  YouTube app's media session, for title, channel, length and position: it lists the profile's
+  active media sessions and reads each one's package to find YouTube's, and registers a callback on
+  that one alone. A process observer tells it the uid of each process that comes to the foreground
+  or leaves it, which serves only to greet a profile on its first app and the launcher when it is
+  not attached, and to tell where YouTube's video stood when YouTube left the screen and to go on
+  with it when YouTube came back; neither list is kept. What it holds for a profile is bounded — the
+  last 8 playback states, the times and ids of the last 16 navigations, the metadata changes of the
+  last 10 seconds and at most 32 titles seen while the log names no route — so a YouTube that never
+  logs its routes cannot fill the heap. A record goes to the provider only once its video is
+  confirmed as the one that played, never a guess. The provider admits the shell's uid alone,
+  validates every field and stores a record only while the profile's switch is on; switching off
+  stops the helper over its binder, with no adb, deletes the history and the hidden YouTube titles
+  and runs `VACUUM`. The helper stores nothing and sends nothing off the TV. Only the debug build
+  can name another package to follow, from `files/youtube-target.txt`, for a stand-in on the
+  emulator.
+- **Network.** There are two clients on the network: Ktor over OkHttp for the API, built for one run
+  and closed after it, and Coil over OkHttp for pictures. The image client gives a fetch 10 seconds
+  to connect, 10 between reads and 15 in all, and fails a body that declares or streams more than 8
+  MiB with an `IOException`, which Coil turns into an error result with nothing left in its disk
+  cache; every image request names the size it is shown at, so nothing is decoded at its original
+  size. A YouTube video's thumbnail comes from `i.ytimg.com` by its video id, through the same image
+  loader, which steps down to smaller stills on a 404. The adb client speaks only to the loopback
+  address. Nothing else in the release runtime classpath makes a call of its own — no Play services,
+  no Firebase, no analytics, crash reporting or update check. OkHttp's startup initializer is
+  removed, as on the phone, so its TLS platform is not loaded at every process start; the API client
+  and the image loader hand it the context before their first client. The release build has no
+  network security configuration, so with target SDK 37 cleartext is refused everywhere; the debug
+  build allows it to `10.0.2.2` alone, for the API mock, and only the debug source set reads
+  `files/news-host.txt` to send the refresh there, and `files/fake-inputs.txt` to stand in for the
+  TV's inputs. A key that starts with `motn-key-` goes to `api.movieofthenight.com` in `X-API-Key`,
+  any other to `streaming-availability.p.rapidapi.com` in `X-RapidAPI-Key`; a key is trimmed and
+  refused with whitespace inside, so it cannot inject a header. The first run for a key asks
+  `/countries`, carrying only the key, and the answer is kept with the key until another is saved;
+  saving the same key again keeps it. A run asks again, once, when the list is two weeks old or
+  after a request for changes was refused with a 400, and an answer that covers no country is never
+  stored. A request for changes carries the catalogue country — the one chosen in the settings, else
+  the region of the system locale, and only one the API's list covers — the subscription catalogues
+  of the mapped services whose apps are installed and which that country has, the start of its
+  window, the output language and a cursor. On the emulator, browsing every page without a key
+  opened no socket and sent the API mock nothing.
 - **Watch Next.** Rows are read in full, without a selection, which the provider refuses without a
   signature permission, and filtered in code; an app may write anything into its own rows, so a row
   is untrusted input. A row needs an id and a package to exist, a repeated key is dropped rather
@@ -968,9 +1077,11 @@ declaration.
   is caught, the writing app's own launch intent is tried next, and a toast says when nothing
   started. Its artwork is taken only from an `https:`, `http:`, `content:` or `android.resource:`
   address, so the image loader never opens a `file:` path inside the launcher.
-- **News answers.** The API is a third party. Its pages are decoded into typed classes with unknown
-  fields ignored; a title's link is followed only when it is `https:`, as a `BROWSABLE` view
-  addressed to the service app's own package, with that app's launch intent as the fallback; a
+- **News answers.** The API is a third party. An answer is read as a stream and given up past 4 MiB,
+  by its declared length or as it comes, so a broken or hostile server cannot make the TV hold more;
+  that counts as a failure worth retrying, as a 5xx does. Its pages are decoded into typed classes
+  with unknown fields ignored; a title's link is followed only when it is `https:`, as a `BROWSABLE`
+  view addressed to the service app's own package, with that app's launch intent as the fallback; a
   poster or backdrop is kept only when it is an `http(s):` address.
 - **Notifications.** `TvNotifications` binds the listener when the home screen starts and releases
   it when the screen stops, with `requestRebind` and `requestUnbind`; the manifest sets
@@ -991,19 +1102,26 @@ declaration.
 - **Data at rest.** `allowBackup="false"`, and the data extraction rules exclude every domain from
   cloud backup and from device transfer. The stores are `tv_settings.json` (dock, accent, the News
   genre and filter, whether the listings permission was declined once, the sealed key and whether it
-  was turned down, the configuration's version count), `continue.db` (the hidden Continue titles
-  with their last engagement), `tv_manage.json` (the phones paired with the profile, each with its
-  name, the day it paired and its pair key sealed under the Keystore, the parent PIN's salt and
-  HMAC, the count of wrong tries and the lock they set, and the listener's last port), `news.db`
-  (the News cache of public catalogue data, the hidden News titles and when each service was last
-  fetched), WorkManager's own database once a key was set, and the picture cache under
-  `cache/artwork`, at most 100 MB. No identifier is read or made: no Android ID, advertising ID or
-  generated install id.
-- **Logs.** No notification text or title, no Watch Next title and nothing of the key, the pair
-  keys, the pairing secret or the PIN reaches logcat; the phone listener's lines name its port and
-  why a connection ended. The launcher's lines name packages, counts, routes and exception classes;
-  WorkManager's name its worker class; Coil, Ktor and OkHttp log nothing as configured — no logger,
-  no logging plugin, no interceptor.
+  was turned down, the configuration's version count, the YouTube switch, the home switch's consent
+  and the boot count it last ran in, and when adbd was last reached), `continue.db` (the hidden
+  Continue titles with their last engagement and, while YouTube resume detection is on, the
+  unfinished YouTube videos: id, title, channel, length, position and time, at most 30 and none
+  older than 30 days), `tv_manage.json` (the phones paired with the profile, each with its name, the
+  day it paired and its pair key sealed under the Keystore, the parent PIN's salt and HMAC, the
+  count of wrong tries and the lock they set, and the listener's last port), `news.db` (the News
+  cache of public catalogue data, the hidden News titles and when each service was last fetched),
+  WorkManager's own database once a key was set, and the picture cache under `cache/artwork`, at
+  most 100 MB. No identifier is read or made: no Android ID, advertising ID or generated install id.
+- **Logs.** No notification text or title, no Watch Next or YouTube title or video id, nothing of
+  the adb key and nothing of the key, the pair keys, the pairing secret or the PIN reaches logcat;
+  the phone listener's lines name its port and why a connection ended. The launcher's lines name
+  packages, counts, routes and exception classes, and a few the exception's message as well: a
+  failed adb connection's line carries what failed, which for a command adbd refused is the whole
+  `exec:` command — the helper's start with the APK's path, the package and its signing digest, or
+  an `appops` or accessibility command with package and service names — and Watch Next's refusal of
+  a projection the provider's own message; none of it is a secret. WorkManager's name its worker
+  class; Coil, Ktor and OkHttp log nothing as configured — no logger, no logging plugin, no
+  interceptor.
 
 ### 15. Managing a TV from the phone
 
@@ -1227,6 +1345,43 @@ These are known, accepted and unfixed, because fixing them would cost more than 
   come, so a device on the same network that keeps opening connections can keep a phone out while
   the screen is on. It learns nothing and changes nothing; the TV's own settings stay usable, and
   the listener runs only while the screen is started and a phone is paired.
+- **An allowed adb key makes code in the launcher a shell.** Once the user has allowed the
+  launcher's key, its process can run commands as the shell's uid, so code that runs inside it gets
+  that too. The TV launcher's network surfaces — the phone channel of *Manage from phone*, the
+  Streaming Availability API's answers, and pictures decoded from addresses apps, the API and
+  YouTube's image server supply — are where a flaw would have to be. The key cannot leave the
+  Keystore, but the process can use it while it exists and the TV keeps it allowed; switching
+  YouTube resume detection off deletes it (while *Allow it with USB debugging* still waits on it,
+  that Allow getting through or being dropped does), *Revoke USB debugging authorizations* takes it
+  back, and uninstalling the launcher destroys it, while its public half stays on the TV's list.
+- **USB debugging opens port 5555 to the network and to other apps.** While it is on, the TV's adbd
+  listens on every interface, not only the loopback address the launcher uses, and any app on the TV
+  can dial `127.0.0.1:5555` as the launcher does. Only keys allowed in the TV's dialog get in, and
+  the launcher shows its own key's fingerprint so that a dialog raised from the network, or by
+  another app with a key of its own, at the same moment is not confirmed in its place; a user who
+  confirms one anyway has given that device or app the shell.
+- **adb does not authenticate the daemon.** Whatever answers on `127.0.0.1:5555` is taken for adbd.
+  The launcher dials only while USB debugging is on, and then adbd holds the port wherever the
+  launcher's adb features work at all; a TV where USB debugging is on but adbd does not listen on
+  that port leaves it to any app, which could then pass for adbd: it could make the link look ready,
+  learn the fixed commands with the APK's path and signing digest, and have the key sign tokens of
+  its choosing, which open an adbd only where one answers on another TCP port and takes that key. It
+  gets no shell from the launcher, and no helper says hello, so the YouTube switch shows it as not
+  running.
+- **The shell's uid can stand in for the helper.** Anyone with the shell — an allowed adb key — can
+  say hello to the provider in the helper's place, which cuts the real helper off, or deliver
+  made-up YouTube records, and any app can bind the abstract socket name that keeps a second helper
+  out, so that no helper starts. Each stops YouTube resume detection, which the switch shows as not
+  running; none reads anything from the launcher, and the shell can do more than that anyway.
+- **`AUTO_START`'s name is known only on a TCL.** The vendor op is looked up as
+  `android:auto_start`, `AUTO_START` and `android:AUTO_START`, and the grant writes `AUTO_START`,
+  the name a TCL uses; on a TV whose op is named otherwise the grant changes nothing, and the home
+  switch says it is not running.
+- **The home service sees every key.** Every key of the remote passes through the accessibility
+  service, as through any accessibility service that filters keys; it compares the key code and lets
+  everything but Home and Back through. Its window events name the package and class of what comes
+  to the front. Neither is stored or sent, but a flaw in the launcher's process would see them as
+  well.
 
 ## What this review did not cover
 
@@ -1260,7 +1415,9 @@ These are known, accepted and unfixed, because fixing them would cost more than 
   the Streaming Availability API; the rows real streaming apps write, a vendor's own Watch Next
   provider and the live API were not examined. The phone channel was exercised between two
   emulators, the phone's side pairing over `adb forward` and the emulator's `10.0.2.2`, not yet
-  between a phone and a TV on a real home network.
+  between a phone and a TV on a real home network. The background switches were checked on the
+  emulator with a stand-in app in YouTube's place, as YouTube does not play there, and with the
+  remote's keys injected through `uinput`; on a real TV they were tried on a TCL Google TV only.
 
 ## Tests that hold this in place
 
@@ -1332,9 +1489,43 @@ The properties above are not left to a future reader's memory:
   nothing until the prompt passes.
 - `BootManifestTest` — no boot permission and no boot receiver survive the manifest merge.
 - `TvManifestTest` — the TV launcher's manifest removes the WorkManager, OkHttp and EmojiCompat
-  initializers, exports only `HomeActivity` and the notification listener, keeps the listener behind
-  `BIND_NOTIFICATION_LISTENER_SERVICE` with the system's own binding of it turned off, and gives
-  nothing of its own a boot action; `verifyDebugMergedManifest` checks what the merge then adds.
+  initializers, exports only `HomeActivity`, the notification listener, the home service and the
+  helper's provider, keeps the listener behind `BIND_NOTIFICATION_LISTENER_SERVICE` with the
+  system's own binding of it turned off and the home service behind `BIND_ACCESSIBILITY_SERVICE`
+  without window content, holds the provider to the launcher's own authority, and gives a boot
+  action only to the helper's receiver, declared disabled and not exported;
+  `verifyDebugMergedManifest` checks what the merge then adds.
+- `AdbMessageTest`, `AdbClientTest`, `AdbKeyFormatTest`, `AdbLinkTest` — nothing is dialled while
+  USB debugging is off; a message with a wrong checksum, a broken magic or an oversized payload ends
+  the connection; the key is never offered unless the user's step allows it, and a refresh or a
+  check only signs; nothing automatic makes a key, and a forgotten key goes with its last connection
+  only once the attempt under way has ended, and a fingerprint asked meanwhile waits for the
+  deletion and is the new key's, while no key to delete leaves the last connection and the state
+  alone; the public key and the fingerprint match adb's own format byte for byte; a refused key
+  tells a lapsed authorization from one allowed without Always allow; and the screen's stop ends a
+  connection waiting on the dialog at once.
+- `HelperArgsTest`, `HelperRosterTest`, `HelperStartTest`, `HelperBootTest`, `HelperClassesTest` —
+  the helper's arguments are refused when anything is missing, repeated or malformed, and its start
+  detaches it from the connection with its heap capped; only the launcher's app id may call it and
+  only the main profile stop it, and it ends once the main profile's switch is off or the package is
+  gone; only the shell's hello of the very same build is attached; the boot receiver is enabled only
+  while the switch is on in the main profile, and a boot never retries what only the user can fix;
+  the helper's classes refer to no coroutines, DI or Compose.
+- `HelperLogTest`, `HelperTrackerTest`, `HelperTrackerOracleTest`, `YoutubeProgressTest`,
+  `ContinueMigrationTest` — logcat is asked for the navigation lines alone, and only the YouTube
+  app's own `cobalt` lines with a well-formed id, Cobalt's prefix or not, name a video; over
+  generated evenings of watching, nothing the tracker reports is ever another video's name, channel
+  or length or a place past where it was watched to, and the titles a log that names no route leaves
+  behind stay bounded; a record out of shape is never stored, and the history keeps only what its
+  rules allow; the Continue database migrates to version 2 with its hidden titles kept.
+- `HomeGuardTest`, `HomeServiceTest` — the home service swallows only Home, and Back on the
+  Assistant's results, and lets everything else through; Home over a screensaver ends it first,
+  and over the launcher does nothing more; without the consent every key passes and nothing opens;
+  a Google TV that renames its activities leaves only Home handled; the key path holds only plain
+  state; the `AUTO_START` grant and the service's rebind quote what they write and survive a cut
+  connection.
+- `TvConfigTest` — the background switches never reach a phone, and no write of a phone changes
+  them.
 - `BluetoothDisconnectManifestTest` — the disconnect receiver listens for `ACL_DISCONNECTED` alone,
   stays exported so the Bluetooth module can reach it, and asks its sender for no permission.
 - `LauncherConfigTest` — an exported configuration is the same, byte for byte, with the AI chat
@@ -1522,8 +1713,9 @@ The properties above are not left to a future reader's memory:
   with a member of the wrong type, an accent off the palette or a scene the validator turns down, or
   a key over 200 characters, changes nothing and says why; a key arrives sealed and is never read
   back, and its rejection by the API moves no version; the PIN is salted, five wrong tries lock it
-  with a growing wait, and a lost Keystore key reads as unreadable, not as wrong; and the code's URI
-  and its QR code read back whole.
+  with a growing wait that runs on the time since boot and that a reboot restarts rather than ends,
+  and a lost Keystore key reads as unreadable, not as wrong; and the code's URI and its QR code read
+  back whole.
 - `PairingOfferTest` (phone), `TvLinkTest`, `TvSyncFlowTest`, `TvStateCodecTest`,
   `TvSceneDraftTest`, `QrDecoderTest` — a code of another scheme, version, port or secret, a host
   name or an address outside the private and link-local ranges, a field given twice, a broken escape
@@ -1542,7 +1734,16 @@ The properties above are not left to a future reader's memory:
   a `file:` one included, falls back to the app or is reported, never thrown.
 - `NewsApiTest`, `NewsRefreshTest`, `NewsTextTest`, `NewsKeyTest` — the key goes to its provider's
   host in its own header with the documented parameters, error statuses map to what they mean for
-  the refresh, a show's pictures are kept only as web addresses, a title's link is followed only
-  when it is `https:`, and a key with whitespace inside is no key.
+  the refresh, an answer past the 4 MiB cap is a failure worth retrying, a show's pictures are kept
+  only as web addresses, a title's link is followed only when it is `https:`, and a key with
+  whitespace inside is no key.
+- `TvImageLoaderTest` — the image client's timeouts and size limit are set, and a picture whose body
+  declares or streams more than 8 MiB fails as an `IOException`.
+- `ScreenFeaturesKeyTest`, `KeyUnneededTest`, `FeatureSwitchesTest` — switching YouTube resume
+  detection off deletes the adb key with its last connection unless *Allow it with USB debugging*
+  still waits on it, and then deletes it once that Allow gets through or the home switch drops it,
+  while a failed Allow keeps it for Try again; a confirmation page left by Cancel, Back, Home or the
+  settings closing, but not by the screen's stop, deletes only a key that never got through; a page
+  that asked again keeps the key it shows, and a secondary profile deletes nothing.
 
 Run them with `./gradlew test detekt`; CI runs them together with the release build and lint.

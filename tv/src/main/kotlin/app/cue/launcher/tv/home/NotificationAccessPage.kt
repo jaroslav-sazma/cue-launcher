@@ -75,7 +75,7 @@ private fun AccessText(text: String, command: String? = null) {
 }
 
 @Composable
-private fun CodeLine(code: String) {
+internal fun CodeLine(code: String) {
     val role = TvTokens.Notifications.code
     Text(
         text = code,

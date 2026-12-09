@@ -1,6 +1,7 @@
 package app.cue.launcher.tv.home
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -82,6 +82,8 @@ class DockState {
 
     internal val confirm = ConfirmKey()
 
+    val scroll = ScrollState(0)
+
     private val requesters = HashMap<String, FocusRequester>()
 
     // In move mode the order being edited, otherwise the dock.
@@ -120,6 +122,11 @@ class DockState {
 
     fun onPendingFocusHandled() {
         pendingFocus = null
+    }
+
+    fun forget() {
+        rememberedKey = null
+        scroll.dispatchRawDelta(-scroll.value.toFloat())
     }
 
     fun startMove(packageName: String) {
@@ -168,7 +175,7 @@ internal fun Dock(
             modifier = Modifier
                 .onFocusChanged { state.hasFocus = it.hasFocus }
                 .onPreviewKeyEvent { event -> state.move != null && onMoveKey(state, event, onMoveDone) }
-                .horizontalScroll(rememberScrollState())
+                .horizontalScroll(state.scroll)
                 .padding(
                     horizontal = TvTokens.Size.DockTray.paddingH,
                     vertical = TvTokens.Size.DockTray.paddingV,

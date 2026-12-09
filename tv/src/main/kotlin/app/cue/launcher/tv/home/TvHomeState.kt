@@ -8,6 +8,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -40,6 +41,7 @@ import app.cue.launcher.tv.settings.normalizedNewsKey
 import app.cue.launcher.tv.system.ProfileInfo
 import app.cue.launcher.tv.system.SystemRoute
 import app.cue.launcher.tv.system.manageProfilesRoutes
+import app.cue.launcher.tv.system.searchRoutes
 import app.cue.launcher.tv.system.switchProfileRoutes
 
 enum class HomeArea { Continue, Dock, News, Inputs }
@@ -121,7 +123,7 @@ internal class OptionsRequest(
 // The screen's navigation: the page, which Home row the hero describes, the open panel, and every
 // move between them that has to land focus somewhere (01-UX-CHOVANI.md §4, §5.5, §7, §8, §9).
 // One entry point per key, panel choice and page switch the screen has; one source per thing it follows.
-@Suppress("TooManyFunctions", "LongParameterList")
+@Suppress("TooManyFunctions", "LongParameterList", "LargeClass")
 @Stable
 internal class TvHomeState(
     private val apps: State<List<TvApp>?>,
@@ -131,8 +133,17 @@ internal class TvHomeState(
     private val newsKey: State<NewsKeyStatus?> = mutableStateOf(NewsKeyStatus.Unset),
     notifications: NotificationSource = NoNotifications,
     private val sceneSource: SceneSource = NoScenes,
+    featureActions: FeatureActions = NoFeatureActions,
 ) {
     val row = ContinueRowState()
+    val features = FeatureSwitchesState(
+        featureActions,
+        this::showFeaturePage,
+        this::leaveFeaturePage,
+        { (panel as? HeaderPanel.Settings)?.page },
+    ) {
+        toast.show(actions.string(it))
+    }
     val dock = DockState()
     val grid = AppsGridState()
     val toast = TvToastState()
@@ -149,8 +160,10 @@ internal class TvHomeState(
     val sceneMenu = SceneMenu({ sceneSource.look.scenes }, sceneSource, actions, toast, { panel }, { panel = it })
 
     // Set when the screen stops, cleared when it resumes: a Home that arrives in between brought the
-    // screen back from an app, which is never "already at the start".
+    // screen back, which is never "already at the start". left only when the TV was on at the stop:
+    // standby stops the screen too, but the user did not leave it for another app.
     private var away = false
+    private var left = false
 
     private var storedNewsChoice: String? = null
 
@@ -160,6 +173,16 @@ internal class TvHomeState(
     var newsNow by mutableLongStateOf(System.currentTimeMillis())
 
     var page: TvPage by pageState
+        private set
+
+    // Counts the returns with Home that found another page shown; each cuts straight to Home, so the
+    // page left behind never fades out with its rows already rewound.
+    var pageCuts by mutableIntStateOf(0)
+        private set
+
+    // Counts every return with Home from another app, whatever page it found; the layout's moves snap
+    // to one rather than slide (see HeroCollapse.settle).
+    var returns by mutableIntStateOf(0)
         private set
 
     private var area by mutableStateOf(HomeArea.Continue)
@@ -303,7 +326,15 @@ internal class TvHomeState(
     // Off the filter card at once, or the hero would speak of the filter until the first card lands.
     fun firstHomeTarget(): FocusRequester {
         row.scrollToStart()
-        return row.content.keys.firstOrNull()?.let(row::requesterFor) ?: dock.requesterFor(dock.keys.first())
+        return homeTarget()
+    }
+
+    private fun homeTarget(): FocusRequester =
+        row.content.keys.firstOrNull()?.let(row::requesterFor) ?: dock.requesterFor(dock.keys.first())
+
+    private fun aimHome() {
+        homeArea = if (row.content.keys.isEmpty()) HomeArea.Dock else HomeArea.Continue
+        focus.request(homeTarget())
     }
 
     // The page may be one a configuration change kept, not Home.
@@ -333,7 +364,7 @@ internal class TvHomeState(
     fun onHeaderOk(item: HeaderItem) {
         when (item) {
             HeaderItem.Profile -> panel = HeaderPanel.Profiles(profileEntries(actions.profile()))
-            HeaderItem.Search -> openStoreSearch()
+            HeaderItem.Search -> openSearch()
             is HeaderItem.Tab -> selectPage(item.page)
             HeaderItem.Settings -> openSettings(PanelReturn.Settings, SettingsPage.Main)
             HeaderItem.Notifications -> bell.open()
@@ -509,9 +540,16 @@ internal class TvHomeState(
     }
 
     // Watch Next as read; a title watched to the end has left it, and 2× Home no longer resumes it.
+    // Trap: Home's focus may still be on its way to the row's first card when the reload after the
+    // screen's start changes it (see KeyedRowState.atStart): another title first, the access card in
+    // place of the titles, or no card at all. Landing on the old one would take the row off its start
+    // or find nothing, so it goes where Home would send it now.
     fun acceptContinue(state: ContinueState, permanentlyDenied: Boolean, hidden: Map<String, Long>) {
+        val start = row.content.keys.firstOrNull()?.takeIf { row.atStart }?.let(row::requesterFor)
+        val aimed = start != null && focus.pending?.requester === start
         row.accept(state, permanentlyDenied, hidden)
         if (state is ContinueState.Items) launches.onWatchNext(state.items)
+        if (aimed && homeTarget() !== start) aimHome()
     }
 
     // Play/Pause on a title opens it as OK does, anywhere else it says where it works
@@ -570,16 +608,19 @@ internal class TvHomeState(
         }
     }
 
-    // Home pressed at atMillis, uptime (01-UX-CHOVANI.md §10, 03-IMPLEMENTACE.md §6): the second press
+    // Home pressed at atMillis, elapsedRealtime (01-UX-CHOVANI.md §10, 03-IMPLEMENTACE.md §6): the second press
     // within the window starts the last launch again; any other resets the screen, and says so when
-    // it was already at the start. The first press of a pair has reset it already.
-    fun onHomeIntent(atMillis: Long): HomeOutcome {
+    // it was already at the start. The first press of a pair has reset it already. returning: the
+    // Home key's HOME intent, which may bring the screen back from another app — not the launcher's
+    // entry in the app list, nor the home service's sent with Cue: in front (IN_CUE_EXTRA).
+    fun onHomeIntent(atMillis: Long, returning: Boolean): HomeOutcome {
         val again = launches.press(atMillis)
         if (again != null) {
             relaunch(again)
             return HomeOutcome.Relaunched
         }
         val atStart = !away && isAtStart()
+        if (left && returning) forgetPositions()
         onHomePressed()
         if (atStart) toast.show(actions.string(R.string.tv_toast_home_at_start))
         return if (atStart) HomeOutcome.AlreadyAtStart else HomeOutcome.Reset
@@ -592,6 +633,19 @@ internal class TvHomeState(
 
     fun onResume() {
         away = false
+        left = false
+    }
+
+    // Back from another app with Home, every row starts afresh at its first item, by the owner's
+    // choice over 01-UX-CHOVANI.md §12; the profile's choices, the News genre among them, stay. Before
+    // goHome, which sets the page the cut is judged by.
+    private fun forgetPositions() {
+        if (page != TvPage.Home) pageCuts++
+        returns++
+        listOf(row, news, inputs).forEach(KeyedRowState::forget)
+        dock.forget()
+        grid.forget()
+        discover.forget()
     }
 
     private fun relaunch(target: LastLaunch) {
@@ -601,6 +655,7 @@ internal class TvHomeState(
             LaunchKind.Continue, LaunchKind.News -> R.string.tv_toast_open_failed
             LaunchKind.App -> R.string.tv_toast_app_failed
             LaunchKind.StoreSearch -> R.string.tv_toast_store_failed
+            LaunchKind.Search -> R.string.tv_toast_search_failed
             LaunchKind.Input -> R.string.tv_toast_input_failed
         }
         toast.show(actions.string(failed))
@@ -617,6 +672,7 @@ internal class TvHomeState(
         filters.onHome()
         titleOptions = null
         options = null
+        leaveConfirmation()
         panel = null
         dock.endMove()
         goHome()
@@ -627,9 +683,19 @@ internal class TvHomeState(
     }
 
     fun closePanel() {
+        leaveConfirmation()
+        dropPanel()
+    }
+
+    // The screen's stop closes the panel without leaving a confirmation (FeatureSwitchesState.left).
+    private fun dropPanel() {
         val shown = panel ?: return
         panel = null
         focus.request(returnRequester(shown.returnTo))
+    }
+
+    private fun leaveConfirmation() {
+        (panel as? HeaderPanel.Settings)?.let { features.left(it.page) }
     }
 
     // A dock the scene sets is not the user's to edit: the panel says whose it is and offers the
@@ -739,11 +805,12 @@ internal class TvHomeState(
         }
     }
 
-    // An inner page of the settings steps back to the main one, a dialog of the scenes page to its list
-    // and a license's text to the list of licenses.
+    // An inner page of the settings steps back to the main one (a confirmation as its Cancel does), a
+    // dialog of the scenes page to its list and a license's text to the list of licenses.
     private fun settingsPageBack(shown: HeaderPanel.Settings) {
         when {
             shown.page == SettingsPage.NewsKey -> leaveKeyPage()
+            isConfirmation(shown.page) -> features.cancel(shown.page)
             shown.scenes.dialog != null -> sceneMenu.closeDialog()
             else -> showSettingsPage(if (shown.licenses.reading) SettingsPage.Licenses else SettingsPage.Main)
         }
@@ -762,9 +829,11 @@ internal class TvHomeState(
     }
 
     // Leaving the screen ends what only makes sense on it: an open panel closes and hands focus back
-    // to where it came from, a move in progress is cancelled rather than left half done.
-    fun onStop() {
+    // to where it came from, a move in progress is cancelled rather than left half done. interactive:
+    // the TV was on at the stop, see left.
+    fun onStop(interactive: Boolean) {
         away = true
+        left = interactive
         editingBaseDock = false
         options?.let { open ->
             options = null
@@ -775,7 +844,7 @@ internal class TvHomeState(
             focus.request(titleRequester(open.origin))
         }
         filters.revert()
-        closePanel()
+        dropPanel()
         dock.endMove()
     }
 
@@ -791,8 +860,8 @@ internal class TvHomeState(
         page = TvPage.Home
         grid.hasFocus = false
         discover.hasFocus = false
-        homeArea = if (row.content.keys.isEmpty()) HomeArea.Dock else HomeArea.Continue
-        focus.request(firstHomeTarget())
+        row.scrollToStart()
+        aimHome()
     }
 
     private fun openApps() {
@@ -868,6 +937,15 @@ internal class TvHomeState(
     private fun openService(packageName: String) {
         if (!launches.record(LaunchKind.App, packageName, actions.launchApp(packageName))) {
             toast.show(actions.string(R.string.tv_toast_app_failed))
+        }
+    }
+
+    // The route that opened is the one 2× Home opens again.
+    private fun openSearch() {
+        val route = actions.open(searchRoutes)
+        val relaunch = route?.let { Relaunch { actions.open(listOf(it)) != null } }
+        if (!launches.record(LaunchKind.Search, LaunchKind.Search.name, relaunch)) {
+            toast.show(actions.string(R.string.tv_toast_search_failed))
         }
     }
 

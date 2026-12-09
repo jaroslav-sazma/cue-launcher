@@ -3,7 +3,6 @@ package app.cue.launcher.tv.home
 import androidx.compose.runtime.mutableStateOf
 import app.cue.launcher.tv.continuewatching.ContinueItem
 import app.cue.launcher.tv.continuewatching.ContinueKind
-import app.cue.launcher.tv.continuewatching.ContinueState
 import app.cue.launcher.tv.home.RowFiltersTest.Companion.JELLYFIN
 import app.cue.launcher.tv.home.RowFiltersTest.Companion.NETFLIX
 import app.cue.launcher.tv.home.RowFiltersTest.Companion.continueItem
@@ -18,16 +17,17 @@ import app.cue.launcher.tv.system.SystemRoute
 // A Home with a short Netflix episode, a long Jellyfin one and an untimed Netflix clip in Continue,
 // and two comedies and a crime title in News, for tests that only read what the state derives.
 internal object TvHomeStateFixture {
-    fun home(): TvHomeState {
+    fun home(features: FeatureActions = NoFeatureActions): TvHomeState {
         val state = TvHomeState(
             mutableStateOf(emptyList()),
             mutableStateOf(StoredDock(emptyList())),
             NoActions,
             mutableStateOf(TvPage.Home),
             mutableStateOf(NewsKeyStatus.Usable),
+            featureActions = features,
         )
         state.row.accept(
-            ContinueState.Items(
+            allRead(
                 listOf(
                     continueItem("n1", NETFLIX, "Netflix", ContinueKind.Series, remainingMinutes = 12),
                     continueItem("j1", JELLYFIN, "Jellyfin", ContinueKind.Series, remainingMinutes = 45),

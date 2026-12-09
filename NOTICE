@@ -75,10 +75,8 @@ licenses).
     GoogleSansFlex[ROND,opsz,slnt,wdth,wght].ttf from that repository, unchanged.
 
 - Public Suffix List, maintained by Mozilla and contributors — shipped inside OkHttp as
-  assets/PublicSuffixDatabase.list in the phone launcher's APK and, through Coil's OkHttp
-  network fetcher, as okhttp3/internal/publicsuffix/publicsuffixes.gz in the TV launcher's.
-  Mozilla Public License 2.0 (LICENSES/MPL-2.0.txt). The source form is available at
-  https://publicsuffix.org/list/.
+  assets/PublicSuffixDatabase.list in the APKs of both launchers. Mozilla Public License 2.0
+  (LICENSES/MPL-2.0.txt). The source form is available at https://publicsuffix.org/list/.
 
 - SLF4J API (org.slf4j:slf4j-api), which Ktor depends on. MIT License (LICENSES/MIT.txt),
   Copyright (c) 2004-2022 QOS.ch Sarl (Switzerland).

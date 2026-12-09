@@ -128,6 +128,12 @@ class AppsGridState {
     fun onPendingFocusHandled() {
         pendingFocus = null
     }
+
+    fun forget() {
+        rememberedKey = null
+        lastApp = null
+        gridState.requestScrollToItem(0)
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

@@ -2,7 +2,6 @@ package app.cue.launcher.tv
 
 import app.cue.launcher.tv.continuewatching.XmlText
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.w3c.dom.Element
 import java.io.File
@@ -46,17 +45,53 @@ class TvManifestTest {
     }
 
     @Test
-    fun `only the home screen and the listener are exported`() {
+    fun `only the home screen, the listener, the home service and the helper's provider are exported`() {
         val exported = elements.filter { it.attr("exported") == "true" }.map { it.attr("name") }
 
-        assertEquals(listOf(".HomeActivity", ".notifications.TvNotificationListener"), exported)
+        val expected = listOf(
+            ".HomeActivity",
+            ".notifications.TvNotificationListener",
+            ".homeservice.CueHomeService",
+            ".helper.HelperProvider",
+        )
+        assertEquals(expected.sorted(), exported.sorted())
     }
 
     @Test
-    fun `nothing of its own listens for boot`() {
-        val actions = elements.filter { it.tagName == "action" }.map { it.attr("name") }
+    fun `the home service is the system's to bind, and asks for no window content`() {
+        val service = named(".homeservice.CueHomeService")
+        assertEquals("android.permission.BIND_ACCESSIBILITY_SERVICE", service.attr("permission"))
+        val config = elements.single { it.attr("name") == "android.accessibilityservice" }.attr("resource")
+        assertEquals("@xml/cue_home_service", config)
 
-        assertTrue(actions.none { it.endsWith("BOOT_COMPLETED") }) { "a component of the launcher listens for boot" }
+        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        val xml = factory.newDocumentBuilder().parse(File(XmlText.MODULE_ROOT, "src/main/res/xml/cue_home_service.xml"))
+        val declared = xml.documentElement
+        assertEquals("false", declared.attr("isAccessibilityTool"))
+        assertEquals("false", declared.attr("canRetrieveWindowContent"))
+        assertEquals("typeWindowStateChanged", declared.attr("accessibilityEventTypes"))
+        assertEquals("flagRequestFilterKeyEvents", declared.attr("accessibilityFlags"))
+        assertEquals("true", declared.attr("canRequestFilterKeyEvents"))
+        assertEquals("@string/tv_home_service_description", declared.attr("description"))
+    }
+
+    @Test
+    fun `the helper's provider is the shell's alone, under the launcher's own authority`() {
+        val provider = named(".helper.HelperProvider")
+
+        assertEquals("android.permission.DUMP", provider.attr("permission"))
+        assertEquals("", provider.attr("readPermission") + provider.attr("writePermission"))
+        assertEquals("\${applicationId}.helper", provider.attr("authorities"))
+    }
+
+    @Test
+    fun `the one boot receiver is the helper's, declared disabled and unexported`() {
+        val boot = elements.filter { it.tagName == "action" && it.attr("name").endsWith("BOOT_COMPLETED") }
+            .map { it.parentNode.parentNode as Element }
+
+        assertEquals(listOf(".helper.HelperBootReceiver"), boot.map { it.attr("name") })
+        assertEquals("false", boot.single().attr("enabled"))
+        assertEquals("false", boot.single().attr("exported"))
     }
 
     private companion object {

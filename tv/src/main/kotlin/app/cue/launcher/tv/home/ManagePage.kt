@@ -214,8 +214,7 @@ private fun CodePlate(pairing: PairingView) {
 }
 
 @Composable
-internal fun Description(text: String) {
-    val role = TvTokens.Settings.description
+internal fun Description(text: String, role: TvTokens.TypeRole = TvTokens.Settings.description) {
     Text(
         text = text,
         modifier = Modifier

@@ -1,5 +1,7 @@
 package app.cue.launcher.tv.home
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -13,11 +15,15 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -35,6 +41,7 @@ import app.cue.launcher.tv.R
 import app.cue.launcher.tv.TvTokens
 import app.cue.launcher.tv.currentReducedMotion
 import app.cue.launcher.tv.moveSpec
+import app.cue.launcher.tv.spec
 import app.cue.launcher.tv.settings.LicenseNotice
 import app.cue.launcher.tv.settings.readLicenseNotice
 import kotlinx.coroutines.launch
@@ -60,12 +67,13 @@ internal fun ColumnScope.LicensesPage(
 @Composable
 private fun ColumnScope.LicenseList(state: TvHomeState, focused: LicenseNotice, first: FocusRequester) {
     PanelHeader(stringResource(R.string.tv_settings_title), stringResource(R.string.tv_settings_licenses))
+    val scroll = rememberScrollState()
     PanelList {
         Column(
             modifier = Modifier
                 .weight(1f, fill = false)
-                .panelListRoom()
-                .verticalScroll(rememberScrollState())
+                .panelListRoom(scroll)
+                .verticalScroll(scroll)
                 .padding(panelListPadding),
             verticalArrangement = Arrangement.spacedBy(TvTokens.Panel.itemGap),
         ) {
@@ -112,8 +120,7 @@ private fun ColumnScope.LicenseTextPage(state: TvHomeState, notice: LicenseNotic
             .weight(1f)
             .fillMaxWidth()
             .focusRequester(first)
-            .scrollOnArrows(list)
-            .focusable(),
+            .scrollingText(list),
     ) {
         val role = TvTokens.Licenses.text
         when (val shown = text) {
@@ -126,6 +133,7 @@ private fun ColumnScope.LicenseTextPage(state: TvHomeState, notice: LicenseNotic
             // The arrows scroll it from the box around it, which holds the focus.
             is LicenseText.Read -> LazyColumn(
                 state = list,
+                modifier = Modifier.fadingEnds(list),
                 userScrollEnabled = false,
                 verticalArrangement = Arrangement.spacedBy(TvTokens.Licenses.paragraphGap),
             ) {
@@ -143,6 +151,23 @@ private fun ColumnScope.LicenseTextPage(state: TvHomeState, notice: LicenseNotic
         label = stringResource(R.string.tv_settings_back),
         onClick = { state.showSettingsPage(SettingsPage.Licenses) },
     )
+}
+
+// Nothing inside a text that holds focus to scroll it lights up, so the box wears the cards' ring.
+@Composable
+internal fun Modifier.scrollingText(list: LazyListState, enabled: Boolean = true): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    val spec = TvTokens.Motion.focusScale.spring.spec<Float>(currentReducedMotion)
+    val ring by animateFloatAsState(if (focused) 1f else 0f, spec, label = "textFocus")
+    return scrollOnArrows(list)
+        .border(
+            TvTokens.Focus.Card.ring,
+            TvTokens.Colors.focusRing.copy(alpha = ring),
+            RoundedCornerShape(TvTokens.Size.SidePanel.itemRadius),
+        )
+        .padding(vertical = TvTokens.Licenses.ringInset)
+        .followFocus { focused = it }
+        .focusable(enabled)
 }
 
 @Composable

@@ -19,7 +19,7 @@ sealed interface PinCheck {
 
     data object Wrong : PinCheck
 
-    data class Locked(val until: Long) : PinCheck
+    data class Locked(val leftMillis: Long) : PinCheck
 
     // The Keystore no longer holds the key the PIN was stored under.
     data object Unreadable : PinCheck
@@ -28,9 +28,15 @@ sealed interface PinCheck {
 // The parent PIN of a child's profile. It is stored as an HMAC under a Keystore key that never
 // leaves the TV's Keystore, so the file alone cannot be tried offline; on the TV, five wrong tries
 // lock it, for 30 seconds and twice as long with every wrong try after.
+//
+// Trap: the lock runs on the time since boot (SystemClock.elapsedRealtime), not the wall clock, which
+// a child may set forward. That time starts over with a reboot, which shows as a lock that started
+// later than now; the lock then runs its whole length again from there, so a reboot never shortens it.
+// A reboot after which the time since boot is already past the start goes unseen and keeps the old
+// end, which still comes no earlier than the real one.
 class PinGate(
     private val mac: (salt: ByteArray, pin: String) -> ByteArray?,
-    private val clock: () -> Long,
+    private val sinceBoot: () -> Long,
     private val random: SecureRandom = SecureRandom(),
 ) {
 
@@ -46,10 +52,10 @@ class PinGate(
 
     fun check(state: ManageState, pin: String): PinCheck {
         val stored = state.pin
-        val locked = state.pinLockedUntil > clock()
-        val tag = stored?.takeUnless { locked }?.let { mac(decode(it.salt), pin) }
+        val left = lockLeft(state, sinceBoot())
+        val tag = stored?.takeUnless { left > 0 }?.let { mac(decode(it.salt), pin) }
         return when {
-            locked -> PinCheck.Locked(state.pinLockedUntil)
+            left > 0 -> PinCheck.Locked(left)
             stored == null || tag == null -> PinCheck.Unreadable
             MessageDigest.isEqual(tag, decode(stored.mac)) -> PinCheck.Right
             else -> PinCheck.Wrong
@@ -57,15 +63,25 @@ class PinGate(
     }
 
     // The state after a check: a right PIN clears the count, a wrong one adds to it and, from the
-    // fifth on, locks.
+    // fifth on, locks. A lock found after a reboot starts over from now.
     fun after(state: ManageState, check: PinCheck): ManageState = when (check) {
-        PinCheck.Right -> state.copy(pinFailures = 0, pinLockedUntil = 0)
+        PinCheck.Right -> state.copy(pinFailures = 0, pinLockStart = 0, pinLockMillis = 0)
         PinCheck.Wrong -> {
             val failures = state.pinFailures + 1
             val lock = if (failures < FREE_TRIES) 0 else lockMillis(failures - FREE_TRIES)
-            state.copy(pinFailures = failures, pinLockedUntil = if (lock > 0) clock() + lock else 0)
+            state.copy(pinFailures = failures, pinLockStart = if (lock > 0) sinceBoot() else 0, pinLockMillis = lock)
         }
-        is PinCheck.Locked, PinCheck.Unreadable -> state
+        is PinCheck.Locked -> {
+            val now = sinceBoot()
+            if (now < state.pinLockStart) state.copy(pinLockStart = now) else state
+        }
+        PinCheck.Unreadable -> state
+    }
+
+    private fun lockLeft(state: ManageState, now: Long): Long = when {
+        state.pinLockMillis <= 0 -> 0
+        now < state.pinLockStart -> state.pinLockMillis
+        else -> (state.pinLockStart + state.pinLockMillis - now).coerceAtLeast(0)
     }
 
     private fun lockMillis(beyond: Int): Long =

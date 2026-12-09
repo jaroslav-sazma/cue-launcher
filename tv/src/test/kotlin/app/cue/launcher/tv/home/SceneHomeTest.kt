@@ -8,7 +8,6 @@ import app.cue.launcher.data.scenario.TvPayload
 import app.cue.launcher.tv.R
 import app.cue.launcher.tv.apps.TvApp
 import app.cue.launcher.tv.continuewatching.ContinueItem
-import app.cue.launcher.tv.continuewatching.ContinueState
 import app.cue.launcher.tv.home.RowFiltersTest.Companion.continueItem
 import app.cue.launcher.tv.inputs.TvInput
 import app.cue.launcher.tv.news.NewsItem
@@ -409,7 +408,7 @@ class SceneHomeTest {
         )
 
         init {
-            state.row.accept(ContinueState.Items(listOf(continueItem("c1", NETFLIX))), permanentlyDenied = false)
+            state.row.accept(allRead(listOf(continueItem("c1", NETFLIX))), permanentlyDenied = false)
             if (newsAccepted) state.acceptNews(NewsInput(TITLES))
             sync()
         }

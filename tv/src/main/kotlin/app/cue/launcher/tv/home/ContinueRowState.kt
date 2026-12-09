@@ -22,8 +22,9 @@ sealed interface ContinueRowContent {
         override val keys: List<String> = listOf(PERMISSION_KEY)
     }
 
-    data class Items(val items: List<ContinueItem>) : ContinueRowContent {
-        override val keys: List<String> = items.map { it.key }
+    // access: Watch Next's request, a card after the titles other sources brought.
+    data class Items(val items: List<ContinueItem>, val access: Permission? = null) : ContinueRowContent {
+        override val keys: List<String> = items.map { it.key } + listOfNotNull(access?.let { PERMISSION_KEY })
     }
 
     companion object {
@@ -53,6 +54,15 @@ abstract class KeyedRowState {
 
     var hasFocus: Boolean = false
 
+    // Set by every move to the row's start and kept until focus steps on to another card. In a row
+    // that holdsStart a reload meanwhile keeps the row at its start, on whatever title is first now,
+    // so Home and OK still pick up the last one watched when Watch Next reloads after the screen
+    // comes back (01-UX-CHOVANI.md §10); any other row keeps the card focus stands on.
+    var atStart: Boolean = false
+        private set
+
+    protected open val holdsStart: Boolean = false
+
     val filterRequester = FocusRequester()
 
     // The filter card in front of the cards, set by PinnedRow: it shifts the cards' list indices and
@@ -68,16 +78,19 @@ abstract class KeyedRowState {
     fun onFocused(key: String) {
         rememberedKey = key
         filterFocused = false
+        if (key != cardKeys.firstOrNull()) atStart = false
     }
 
     fun onFilterFocused() {
         filterFocused = true
+        atStart = false
     }
 
     // The list back at its start for focus on its way to the first card, which the filter card no
     // longer holds.
     fun scrollToStart() {
         filterFocused = false
+        atStart = true
         listState.requestScrollToItem(0)
     }
 
@@ -97,8 +110,15 @@ abstract class KeyedRowState {
     fun rewind(): FocusRequester? {
         val first = cardKeys.firstOrNull() ?: return null
         rememberedKey = first
+        atStart = true
         listState.requestScrollToItem(0)
         return requesterFor(first)
+    }
+
+    fun forget() {
+        rememberedKey = null
+        filterFocused = false
+        rewind()
     }
 
     // Trap: a panel opened from a card holds focus, so the row believes it has none and a card the
@@ -154,11 +174,16 @@ abstract class KeyedRowState {
 
     protected fun moveKeys(oldKeys: List<String>, newKeys: List<String>) {
         val previous = rememberedKey
-        val kept = keptKey(oldKeys, newKeys, previous)
+        val start = holdsStart && atStart
+        val kept = if (start) newKeys.firstOrNull() else keptKey(oldKeys, newKeys, previous)
         rememberedKey = kept
         requesters.keys.retainAll(newKeys.toSet())
         val index = newKeys.indexOf(kept)
-        if (index >= 0 && oldKeys != newKeys) scrollToCard(index)
+        when {
+            oldKeys == newKeys -> Unit
+            start -> listState.requestScrollToItem(0)
+            index >= 0 -> scrollToCard(index)
+        }
         if (hasFocus && kept != previous) {
             pendingFocus = if (kept == null) PendingFocus.Away else PendingFocus.Card(kept)
         }
@@ -184,9 +209,11 @@ internal data class RowLead(val items: Int, val offsetPx: Int) {
     }
 }
 
-// The Continue row: Watch Next less what was hidden here, through the session's filter.
+// The Continue row: Watch Next and YouTube less what was hidden here, through the session's filter.
 @Stable
 class ContinueRowState : KeyedRowState() {
+
+    override val holdsStart: Boolean = true
 
     var content: ContinueRowContent by mutableStateOf(ContinueRowContent.Loading)
         private set
@@ -263,7 +290,12 @@ class ContinueRowState : KeyedRowState() {
                 }
                 val visible = unfiltered
                 if (visible.none(filter::matches)) filter = ContinueFilter.All
-                ContinueRowContent.Items(visible.filter(filter::matches))
+                val access = ContinueRowContent.Permission(permanentlyDenied).takeIf { state.access }
+                if (visible.isEmpty() && access != null) {
+                    access
+                } else {
+                    ContinueRowContent.Items(visible.filter(filter::matches), access)
+                }
             }
         }
         content = if (shownOnHome) derived else ContinueRowContent.Items(emptyList())

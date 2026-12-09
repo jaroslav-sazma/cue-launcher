@@ -1,7 +1,6 @@
 package app.cue.launcher.tv.home
 
 import app.cue.launcher.tv.continuewatching.ContinueKind
-import app.cue.launcher.tv.continuewatching.ContinueState
 import app.cue.launcher.tv.home.RowFiltersTest.Companion.NETFLIX
 import app.cue.launcher.tv.home.RowFiltersTest.Companion.continueItem
 import app.cue.launcher.tv.news.genreChoicesOf
@@ -26,7 +25,7 @@ class DerivationMemoTest {
 
         assertSame(options, home.row.filterOptions)
         val read = listOf(continueItem("n9", NETFLIX, "Netflix", ContinueKind.Movie, remainingMinutes = 5))
-        home.row.accept(ContinueState.Items(read), permanentlyDenied = false)
+        home.row.accept(allRead(read), permanentlyDenied = false)
         assertNotSame(options, home.row.filterOptions)
         assertEquals(1, home.row.filterOptions.first().count)
     }

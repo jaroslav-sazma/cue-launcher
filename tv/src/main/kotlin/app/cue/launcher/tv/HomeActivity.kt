@@ -1,6 +1,9 @@
 package app.cue.launcher.tv
 
+import android.app.ActivityManager
+import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
@@ -33,6 +36,7 @@ class HomeActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        closeOtherTasks(intent)
         // The stored accent holds back the first frame (see below); its read starts here, beside
         // Compose's own start, instead of once the first composition asks for it. The store keeps
         // what it read for that collector.
@@ -47,6 +51,31 @@ class HomeActivity : ComponentActivity() {
                 combine(settings.accent, scenes.state(minuteTicks(this)), ::HomeLook).stored()
             }.collectAsStateWithLifecycle(Stored.Unread)
             (stored as? Stored.Read)?.let { Root(it.value) }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        closeOtherTasks(intent)
+    }
+
+    // Trap: started as an app before the home task existed — from Google TV's apps row, then the home
+    // switch's first Home — the launcher stays a task of its own beside the home one, holding a
+    // second screen in a process the home service keeps alive, with its own launches for 2× Home;
+    // launchMode and taskAffinity cannot fold them, as the system looks for a task only among those of
+    // the same activity type. The HOME instance closes the others; without one — the home switch off,
+    // the launcher started from the apps row — none is closed.
+    private fun closeOtherTasks(intent: Intent) {
+        if (!intent.hasCategory(Intent.CATEGORY_HOME)) return
+        getSystemService(ActivityManager::class.java).appTasks.forEach { task ->
+            try {
+                val info = task.taskInfo ?: return@forEach
+                if (info.taskId != taskId && !info.baseIntent.hasCategory(Intent.CATEGORY_HOME)) {
+                    task.finishAndRemoveTask()
+                }
+            } catch (gone: IllegalArgumentException) {
+                Log.w(TAG, "A task went away before it was closed", gone)
+            }
         }
     }
 
@@ -72,3 +101,5 @@ class HomeActivity : ComponentActivity() {
         }
     }
 }
+
+private const val TAG = "HomeActivity"

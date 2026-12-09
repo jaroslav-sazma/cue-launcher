@@ -1740,14 +1740,17 @@ or newer, in English and Czech. It is a separate app from the same repository, w
 its banner on the TV carries the Cue: mark, and the label under it reads **Cue:**. Besides that look
 it shares only the scenario format with the phone, in which a TV reads [scenes](#scenes); no phone
 scenario runs on it, and it has no Home Assistant, no Mac bridge and no vault. It is built for the
-remote: Home and OK take you back to what you were watching, and nothing on the screen moves unless
-you move it.
+remote: once it is the TV's home, Home and OK take you back to what you were watching, and nothing
+on the screen moves unless you move it.
 
 ![The TV home screen: the header, the detail of the focused title, Continue watching, the dock and News.](fastlane/metadata/android/en-US/images/tvScreenshots/1.png)
 
 It installs from Google Play or from the signed APK under the releases;
-[Install on a TV](#install-on-a-tv) walks through that, and through making it the TV's own home
-screen.
+[Install on a TV](#install-on-a-tv) walks through that. One switch in its settings then makes it the
+TV's own home screen, with Google TV and its Assistant left as they are, see
+[Making it the TV's home](#making-it-the-tvs-home), and another brings the YouTube videos you left
+unfinished into Continue watching, see
+[YouTube in Continue watching](#youtube-in-continue-watching).
 
 ### The home screen
 
@@ -1758,9 +1761,8 @@ From the top, the home screen has the header, the detail of whatever has focus,
   the gear of the launcher's **Settings**, the notification bell, and the clock; a Home Assistant
   button arrives with the Home Assistant integration. ↑ from the rows lands on the section you are
   in, ← and → walk along the bar, and nothing on the page changes until you press OK. ↓ or Back
-  takes you back to the card you came from, which stays outlined while you are up there.
-  **Search** opens the search of Google Play, the same as **Search apps and games** under the Apps
-  grid.
+  takes you back to the card you came from, which stays outlined while you are up there. **Search**
+  opens Google TV's own search.
 - **Continue watching** is what the TV itself knows you have in progress: the list behind Google
   TV's own row of that name, newest first. Apps such as Netflix, Disney+, SkyShowtime or Jellyfin
   can fill the row in; which ones do depends on the app and the TV. Each card carries the service's
@@ -1768,7 +1770,9 @@ From the top, the home screen has the header, the detail of whatever has focus,
   19 min left*. OK, or Play/Pause, opens the title in its app where the app's link points, usually
   right where you stopped. An app that does not report what you watch there does not show up in the
   row. The first time, the row is a single card, *Allow access to what you're watching*: OK on it
-  brings Android's question, and saying no leaves just this row without titles.
+  brings Android's question, and saying no leaves just this row without titles. YouTube is one of
+  the apps that do not report, so its videos join the row only once you turn that on, see
+  [YouTube in Continue watching](#youtube-in-continue-watching).
 - **The dock** below is your apps in your order, icons only, and the last item, **All apps**, opens
   the Apps section. The launcher never reorders it. Hold OK on an icon for **Move** (← and → shift
   it, OK saves, Back puts it back), **Remove from the dock** and **Add an app…**.
@@ -1790,8 +1794,16 @@ From the top, the home screen has the header, the detail of whatever has focus,
   the apps that bring channels of their own as inputs, which are among your apps anyway. A TV that
   reports no inputs has no row, and the setting says so: *On · the TV reports no inputs*.
 
-**Home** always brings you to the first card of Continue watching, so Home and OK pick up the last
-thing you watched. **Home twice in quick succession** starts the last title, app or search you
+Once Cue: React & Act is [the TV's home](#making-it-the-tvs-home), **Home** always brings you to the
+first card of Continue watching, so Home and OK pick up the last thing you watched. Coming back from
+an app with Home also starts every row from its beginning — Continue watching, the dock, News,
+Inputs, the Discover rows and the Apps grid — so the screen looks as it does after the TV starts;
+the genre you chose for News stays. Back from an app, opening the launcher from the list of apps and
+waking the TV from standby with Home leave every row where you left it. Home while the screensaver
+shows ends it. If the screensaver came over the launcher, that is all it does: you are back where
+you were, on the same card — only a panel left open has closed — and the press does not count as
+Home. If it came over an app, the same press also brings up the launcher, as coming back from that
+app with Home does. **Home twice in quick succession** starts the last title, app or search you
 opened from the launcher again, the way switching back to the last app works on a computer. **Back**
 steps back towards the start: it closes a panel, then goes to the first card of a row, then to the
 start of the section, then to Home, and never leaves the launcher.
@@ -1849,8 +1861,15 @@ The gear in the header opens the launcher's settings: **System settings** (the T
 network, display, apps and more), **News and Discover** for the key, **Default genre** for the News
 row and **Catalogue country** for whose catalogues it shows, both once a key is in, **Inputs row**,
 off to begin with, **Scenes**, **Manage from phone**, **Accent colour** with eight colours, warm
-white to begin with, **Open-source licenses** to read the license texts the launcher carries, and
-**Close**.
+white to begin with, the two switches **Turn on YouTube resume detection** and **Turn on Cue: as the
+default home screen**, both off to begin with and each with its state under it, **Open-source
+licenses** to read the license texts the launcher carries, and **Close**. Apart from the daily News
+refresh, the two switches are the only parts of the launcher that work while it is not on the
+screen, which is why each is turned on through a page that says what it does, with **Confirm** and
+**Cancel**; a home screen service turned on directly in the TV's Accessibility settings gets that
+page the next time the launcher opens. [YouTube in Continue watching](#youtube-in-continue-watching)
+and [Making it the TV's home](#making-it-the-tvs-home) describe them. A phone that manages the
+profile cannot change them.
 
 ### Scenes
 
@@ -1911,10 +1930,11 @@ them again before it saves.
 In a child's profile — one where accounts cannot be added — the page first asks for a parent PIN of
 4 to 8 digits, chosen the first time and typed twice. Whoever opens the page first in that profile
 chooses it, so open it yourself when you set the profile up, before a child can. After five wrong
-tries it locks for half a minute, and for longer with every further wrong try. **Parent PIN for the
-code** on the page turns that off, for a household where a PIN gets in the way. A forgotten PIN is
-reset by clearing the launcher's storage in the TV's settings, which also removes that profile's
-paired phones and the rest of its settings.
+tries it locks for half a minute, and for longer with every further wrong try; changing the TV's
+clock does not shorten a lock, and restarting the TV may start it over, even one that had run out,
+until the right PIN is typed. **Parent PIN for the code** on the page turns that off, for a
+household where a PIN gets in the way. A forgotten PIN is reset by clearing the launcher's storage
+in the TV's settings, which also removes that profile's paired phones and the rest of its settings.
 
 ### News and Discover
 
@@ -1950,52 +1970,200 @@ added, as in a restricted profile — the News row starts on *Family*, and the A
 the apps that profile is allowed. Whether Google TV's own kids profile lets another launcher run is
 not known yet.
 
+The two switches of the settings work per profile too, as
+[Making it the TV's home](#making-it-the-tvs-home) and
+[YouTube in Continue watching](#youtube-in-continue-watching) describe.
+
 ### Install on a TV
 
-On the TV, install **Cue: React & Act** from Google Play — it is the TV side of the same listing,
-so the [closed test](#download-and-install) covers it too. Or sideload the signed TV APK attached
-to every [release](https://github.com/jaroslav-sazma/cue-launcher/releases): turn on the
-developer options on the TV and in them **USB debugging**, connect from a computer on the same
-network with `adb connect <ip>:5555` — the IP address is in the TV's network settings; allow the
-connection when the TV asks — and run `adb install` with the APK. Either way **Cue:** then
-appears among the TV's apps, and opening it from there is enough to look around: the TV's own
-home screen stays as it was until you take the step below.
+On the TV, install **Cue: React & Act** from Google Play — it is the TV side of the same listing, so
+the [closed test](#download-and-install) covers it too. Or sideload the signed TV APK attached to
+every [release](https://github.com/jaroslav-sazma/cue-launcher/releases): turn on the developer
+options on the TV and in them **USB debugging**, connect from a computer on the same network with
+`adb connect <ip>:5555` — the IP address is in the TV's network settings; allow the connection when
+the TV asks — and run `adb install` with the APK. Either way **Cue:** then appears among the TV's
+apps, and opening it from there is enough to look around: the TV's own home screen stays as it was
+until you select **Turn on Cue: as the default home screen** in its settings, see
+[Making it the TV's home](#making-it-the-tvs-home).
+
+On some TVs, an APK installed from a file may find **Cue:** greyed out in the TV's Accessibility
+settings, as a *restricted setting*, which keeps the home switch from being turned on; a copy from
+Google Play is not affected. This has not been seen on a TV yet. Should it happen, the same `adb`
+connection ought to lift it:
+
+```
+adb shell cmd appops set app.cue.launcher ACCESS_RESTRICTED_SETTINGS allow
+```
 
 ### Making it the TV's home
 
-Google TV keeps its own home screen, and the Home button goes there. To have the TV boot into
-Cue: React & Act and the Home button open it, hand it the home role and switch Google's home
-screen off — three commands from a computer with `adb` connected as above, undone at any time by
-the two `pm enable` lines below:
+Google TV keeps its own home screen, and the Home button goes there however many home apps are
+installed. **Settings → Turn on Cue: as the default home screen** makes Cue: React & Act answer
+instead: Home, switching the TV on and waking it from standby all lead to it. Google TV's home
+screen stays on behind it, so the Google Assistant keeps working, spoken or typed, and so do its
+results: a title opens from them as before, and Back on the results brings you back to Cue: React &
+Act rather than to Google TV's home. Whenever Google TV's home comes to the front on its own — after
+standby, as you leave an app with Back, or when another app sends the TV home — Cue: React & Act
+takes its place. Leaving an app the Assistant opened brings back its results, and Back there brings
+Cue: React & Act; only after half an hour away from the results, or after standby, does leaving it
+bring Cue: React & Act straight away. Holding Home down opens Cue: React & Act too, so the panel
+Google TV opens on a long press of Home can no longer be reached that way; the TV's own settings
+stay under **Settings → System settings**. As the TV starts, Google TV's home screen shows for a
+moment before Cue: React & Act takes over.
 
-```
-adb shell cmd package set-home-activity app.cue.launcher/app.cue.launcher.tv.HomeActivity
-adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
-adb shell pm disable-user --user 0 com.google.android.tungsten.setupwraith
-```
+The switch works through an accessibility service, the kind of app component Android lets see the
+remote's buttons before anything else does. To turn it on:
 
-The first names Cue: React & Act the TV's home app, the second switches off the Google TV home
-screen for the main profile, and the third switches off the setup wizard, whose protected
-recovery screen would otherwise catch the Home button. Worth knowing before: the Google Assistant
-stops working altogether while Google's home screen is off — every request, spoken or typed, ends
-with an error that the Assistant is having trouble processing it — and Android does not let you
-switch off only the home screen and keep the rest. A big system update may also switch both
-packages back on (the same commands then apply again), and a kids profile keeps Google's home
-screen — the commands act on the main profile only. Everything comes back with the two lines
-below; the home role may stay with the launcher, but once Google's home screen is on again the
-system prefers it for the Home button and the boot either way:
+1. Open the launcher's **Settings** with the gear in the header and select **Turn on Cue: as the
+   default home screen**.
+2. A page says what the switch does. **Confirm** opens the TV's **Accessibility** settings;
+   **Cancel**, or Back, leaves the switch off.
+3. Scroll down to **Services**, select **Cue:**, then **Enable**, and **OK** in the TV's warning.
+4. Press Back twice to return to the launcher. The switch now says **On**. On a TV that keeps apps
+   from starting on their own, the launcher puts up the page of **Allow it with USB debugging**
+   straight away, as described below.
 
-```
-adb shell pm enable com.google.android.apps.tv.launcherx
-adb shell pm enable com.google.android.tungsten.setupwraith
-```
+The TV's warning says that the service could collect the text you type, personal data included.
+Android TV says that of every accessibility service, whatever it does. What this one does: every
+button you press on the remote passes through it, it acts only on Home and Back and lets every other
+button through untouched, and it learns which app is in front, by the app's name, and when the
+screensaver starts and ends. It cannot read what is on the screen, it types nothing for you and
+presses only Back, to end the screensaver when you press Home over it, and it keeps and sends
+nothing, so nothing you type reaches it. It needs no USB debugging. While it is on, it stays on with
+the launcher off the screen; that is the exception this switch makes to the launcher's rule of doing
+nothing in the background, and switching it off ends it.
 
-**Tip:** to keep Google's home screen untouched, you can instead reach for a tool such as
-[Button Mapper](https://play.google.com/store/apps/details?id=flar2.homebutton) or anything
-similar that can remap the Home button, and point its single press at the app **Cue:** — leave
-the double press alone, the launcher counts two Home presses itself. This path is not something
-this project has tried; the TV then still boots into Google's home screen, and one press of Home
-leads away from it, but the Assistant keeps working.
+To switch it off, select the switch again: the service switches itself off at once, and Home goes to
+Google TV's home screen again. When the service is not running, the same selection opens the TV's
+Accessibility settings, where you turn **Cue:** off; you can always turn it off there yourself as
+well. A service turned on in the Accessibility settings directly, without the launcher's page, is
+fine too: the next time the launcher opens, it shows the page first, and **Confirm** keeps the
+service on while **Cancel** switches it off.
+
+Under the switch it says **Off** or **On**. *On · not running yet* means the service is on in the
+TV's settings but the TV has not started it; selecting the switch and turning **Cue:** off and on
+again in Accessibility usually fixes that. Some TVs, TCL's among them, start only the apps they
+allow to start on their own, and until Cue: React & Act is one of them its service does not run,
+however it is set. Where the launcher can tell, the switch then says *Your TV blocks Cue: from
+starting automatically*; where it cannot, *On · not running yet* adds that the TV may be the reason.
+Such a TV may also start the service while the launcher is open and refuse it after its next
+restart, when Home would go to Google TV's home screen again; the switch then says *On · won't start
+after the TV restarts*, and when you have just turned it on, the launcher puts the page below up by
+itself. In each case it offers **Allow it with USB debugging**: a page explains it, and **Confirm**
+asks for USB debugging just as [YouTube in Continue watching](#youtube-in-continue-watching)
+describes, with the same dialog and fingerprint. The launcher then allows itself to start, once and
+for every profile on the TV that has it, and has the TV start this profile's service again if it is
+not running. That is needed only once: afterwards USB debugging may be switched off again, unless
+YouTube resume detection uses it. A profile other than the main one says *Your TV blocks Cue: from
+starting automatically. Allow it under this switch in the TV's main profile.*, or *On · won't start
+after the TV restarts. Allow it under this switch in the TV's main profile.* An attempt that fails
+says *Couldn't allow Cue: to start* and offers **Try again**.
+
+Each profile turns the service on in its own Accessibility settings, and the switch in one profile
+changes nothing in another. This was tested on a TCL Google TV with Android TV 14. It should work
+the same on a Google TV without a vendor's changes, such as the Chromecast with Google TV, but that
+has not been tried. Should a future Google TV rename the parts of its home screen, Home keeps
+working, but Back on the Assistant's results may lead to Google TV's home screen again.
+
+### YouTube in Continue watching
+
+YouTube's app for TVs does not tell the TV what you watch, so its videos never show up in Continue
+watching by themselves. **Settings → Turn on YouTube resume detection** brings them in: a YouTube
+video you started and did not finish appears in the row under YouTube's name, with a bar for how far
+you got, and OK opens it in YouTube a few seconds before the point where you stopped. It is there as
+soon as you leave YouTube — with Home, with Back or for another app — and a video you move on from
+inside YouTube as soon as the next one starts. It takes part in the row like any other title: the
+row's filter lists YouTube among the services, and **Hide from Continue watching** hides a video
+until you watch it again.
+
+To know which video you watch and how far you got, a small helper runs on the TV, also while the
+launcher is not on the screen, and follows what the YouTube app itself reports while it plays: the
+address of the video, which YouTube writes into the TV's system log, and its title, channel, length
+and position, which it hands to the TV's media controls. Nothing of it leaves the TV. The only
+download is the video's thumbnail, from YouTube's image server, as for any picture in the row. The
+helper is the exception this switch makes to the launcher's rule of doing nothing in the background,
+and switching the switch off ends it.
+
+What it keeps, in the profile's own storage on the TV, is for each video its title, channel, length,
+where you stopped and when — only for videos of at least two minutes, and only once you got at least
+30 seconds in. There is one entry per video, which watching it again moves on. A video watched to
+its last minute, or 95 % through, is removed at once, and so is any entry not watched for 30 days;
+of the rest, the list keeps the 30 watched last. Live streams are left out. Switching the switch off
+deletes the whole list right away, together with the YouTube videos hidden from the row.
+
+Its limits:
+
+- **One list per Google TV profile.** The launcher cannot tell YouTube's accounts apart, so all the
+  accounts used in YouTube within one Google TV profile share its list. Only Google TV profiles keep
+  people's videos apart.
+- **A video already playing when the helper starts** — right after you turn the switch on, or as the
+  TV starts — is not recorded; the next one is.
+- **Ads** are left out. Leaving a video during a long ad before it, after half a minute of the ad,
+  may record the ad's title and length in place of the video's.
+- **Short watches.** A video you leave within its first 30 seconds is not recorded, and an earlier
+  entry for it stays as it was.
+
+The helper needs rights the launcher does not have as an app, and only the TV's own USB debugging
+can start it with them. Nothing connects from outside for that: the launcher connects to its own TV.
+To turn it on:
+
+1. Turn on **USB debugging** in the TV's Developer options. To show Developer options, go to the
+   TV's Settings → System → About and press **Android TV OS build** seven times.
+2. In the launcher's **Settings**, select **Turn on YouTube resume detection**. A page says what it
+   does and shows a fingerprint, pairs of letters and digits joined by colons; **Open Developer
+   options** on it leads to the TV's switch where the TV has it.
+3. Select **Confirm**. The TV asks *Allow USB debugging?* and shows the fingerprint of the key
+   asking, which here is the launcher's. Check that it is the one the launcher showed, tick **Always
+   allow from this computer**, and confirm.
+4. The switch says *On · starting the helper…*, then *On · helper running*.
+
+Confirm only a dialog showing the fingerprint the launcher shows. While USB debugging is on, the TV
+also takes adb connections from your home network and from other apps on the TV, but only with a key
+allowed in that dialog — and another app may raise the same dialog with a key of its own, which is
+why the fingerprint has to match.
+
+The TV forgets an allowed key after 7 days without a connection. The launcher renews it by itself
+whenever its home screen opens in the main profile two days or more after the last one, so as long
+as the TV is in use that does not happen. After a longer break — a holiday with the TV unplugged —
+the dialog may come back, and ticking **Always allow from this computer** again is all it takes;
+**Disable adb authorization timeout** in Developer options keeps the key from expiring at all.
+USB debugging has to stay on for as long as you want YouTube videos recorded: switching it off stops
+the helper at once, and it stays away until USB debugging is on again, when the launcher starts it
+the next time its home screen opens, or with **Try again**. On a TV that starts only the apps it
+allows to, the launcher also allows itself to start over the same connection, so that the helper
+comes back after a restart.
+
+Under the switch it says:
+
+- *On · helper running* — everything works.
+- *On · checking USB debugging…* and *On · starting the helper…* — on the way there.
+- *On · helper not running* — the helper did not start, or stopped; **Try again** starts it.
+- *Waiting for USB debugging approval* — the dialog is on the screen, and the fingerprint to compare
+  is shown under the switch.
+- *USB debugging is off* — turn it on, which **Open Developer options** leads to, then **Try
+  again**.
+- *USB debugging wasn't allowed* — the dialog was declined or left to time out; **Try again** brings
+  it back.
+- *Always allow wasn't ticked* — the connection was allowed only once; **Try again**, and tick it.
+- *Permission expired* — the 7 days above ran out; **Try again** brings the dialog back.
+- *Can't reach USB debugging* — the launcher could not talk to it; **Try again**.
+- *YouTube can't be read on this TV* — the TV does not let the helper follow YouTube's playback.
+- *YouTube reports no video · this YouTube version isn't supported* — YouTube plays videos but no
+  longer logs which ones, so nothing can be recorded.
+- *Turn it on in the TV's main profile first* — in another profile, while no helper runs.
+
+Profiles: the helper belongs to the TV's main profile, the only one whose USB debugging dialog can
+be confirmed, and it serves every profile that has the switch on, each with its own list. Turn the
+switch on in the main profile first; in another profile, its page then only says that it works while
+the same switch is on in the main profile, and no USB debugging is asked for there. Switching it off
+in the main profile stops the helper for every profile and deletes the launcher's key, so turning it
+on again shows a new fingerprint and the TV asks for **Always allow from this computer** once more;
+another profile's list stays until that profile switches it off too. Switching off needs no USB
+debugging anywhere.
+
+This was tested on a TCL Google TV with Android TV 14. It should work the same on a Google TV
+without a vendor's changes, such as the Chromecast with Google TV, but that has not been tried, and
+a YouTube update may change what its app reports, which the switch then says.
 
 ---
 

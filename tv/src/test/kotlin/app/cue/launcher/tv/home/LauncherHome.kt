@@ -4,7 +4,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.focus.FocusRequester
 import app.cue.launcher.tv.apps.TvApp
 import app.cue.launcher.tv.continuewatching.ContinueItem
-import app.cue.launcher.tv.continuewatching.ContinueState
 import app.cue.launcher.tv.home.RowFiltersTest.Companion.JELLYFIN
 import app.cue.launcher.tv.home.RowFiltersTest.Companion.NETFLIX
 import app.cue.launcher.tv.home.RowFiltersTest.Companion.continueItem
@@ -52,7 +51,7 @@ class LauncherHome {
     init {
         state.grid.accept(state.installedApps.orEmpty())
         state.syncDock()
-        state.acceptContinue(ContinueState.Items(titles), permanentlyDenied = false, hidden = emptyMap())
+        state.acceptContinue(allRead(titles), permanentlyDenied = false, hidden = emptyMap())
         state.feed.accept(NewsInput(newsItems))
     }
 

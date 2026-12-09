@@ -5,6 +5,7 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import android.os.Process
+import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
 import android.util.Log
@@ -91,7 +92,7 @@ class TvManage(
 
     private val random = SecureRandom()
     private val pairCipher = KeystoreCipher(alias = "cue.tv.manage.pairs", tag = TAG)
-    private val pinGate = PinGate(KeystorePinMac::mac, System::currentTimeMillis)
+    private val pinGate = PinGate(KeystorePinMac::mac, SystemClock::elapsedRealtime)
     private val server = ManageServer(this, ::onBound)
     private val nsd by lazy { application.getSystemService(NsdManager::class.java) }
     private val direct = Executor(Runnable::run)
@@ -167,7 +168,7 @@ class TvManage(
 
     suspend fun createPin(pin: String): Boolean {
         val stored = withContext(Dispatchers.IO) { pinGate.create(pin) } ?: return false
-        store.update { it.copy(pin = stored, pinFailures = 0, pinLockedUntil = 0) }
+        store.update { it.copy(pin = stored, pinFailures = 0, pinLockStart = 0, pinLockMillis = 0) }
         return true
     }
 

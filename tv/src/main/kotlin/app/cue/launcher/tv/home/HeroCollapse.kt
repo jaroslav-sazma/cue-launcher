@@ -33,6 +33,7 @@ internal class HeroCollapse {
     private val covered by derivedStateOf { progress.value >= COLLAPSED }
     private var last: HeroContent? = null
     private var settledOnHome = false
+    private var settledReturns = 0
 
     // Collapsing, Home's hero keeps what it said until the rising rows have covered it, rather than
     // blanking at once and leaving the hole to close afterwards. It takes the collapse as asked, not
@@ -44,13 +45,15 @@ internal class HeroCollapse {
         else -> null
     }
 
-    // Only a change on the Home page in view moves; Home switching in, or its first known state,
-    // shows up already settled. A null target (still loading) keeps the layout where it is.
-    suspend fun settle(collapsed: Boolean?, onHome: Boolean, spec: AnimationSpec<Float>?) {
+    // Only a change on the Home page in view moves; Home switching in, its first known state, or a
+    // return from another app with Home (TvHomeState.returns) shows up already settled. A null
+    // target (still loading) keeps the layout where it is.
+    suspend fun settle(collapsed: Boolean?, onHome: Boolean, spec: AnimationSpec<Float>?, returns: Int) {
         if (collapsed == null) return
         val target = if (collapsed) COLLAPSED else EXPANDED
-        val move = settledOnHome && onHome && spec != null
+        val move = settledOnHome && onHome && spec != null && returns == settledReturns
         settledOnHome = onHome
+        settledReturns = returns
         if (move) progress.animateTo(target, spec) else progress.snapTo(target)
     }
 }
@@ -61,12 +64,13 @@ internal class HeroCollapse {
 internal fun rememberHeroCollapse(
     collapsed: Boolean?,
     onHome: Boolean,
+    returns: Int,
     transition: TvTokens.Transition = TvTokens.Motion.heroCollapse,
 ): HeroCollapse {
     val collapse = remember { HeroCollapse() }
     val reduced = currentReducedMotion
     val spec = transition.spring.spec<Float>(reduced).takeUnless { reduced }
-    LaunchedEffect(collapse, collapsed, onHome) { collapse.settle(collapsed, onHome, spec) }
+    LaunchedEffect(collapse, collapsed, onHome, returns) { collapse.settle(collapsed, onHome, spec, returns) }
     return collapse
 }
 

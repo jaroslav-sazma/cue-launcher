@@ -73,7 +73,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
         }
     }
@@ -125,9 +125,9 @@ ksp {
 }
 
 // The token contract test, the Continue text test, the phone channel's test of the bridge's L2CAP
-// vectors and the license list's test read these straight from the repository, outside the test
-// classpath; without declaring them, a change to only tokens.json or a translation would leave the
-// tests UP-TO-DATE.
+// vectors, the license list's test and the Continue database's migration test read these straight
+// from the repository, outside the test classpath; without declaring them, a change to only
+// tokens.json, a translation or an exported schema would leave the tests UP-TO-DATE.
 val testedRepositoryFiles = listOf("fixtures/bridge/l2cap.json", "LICENSE", "NOTICE", "LICENSES")
     .map(rootProject::file) +
     listOf(
@@ -135,6 +135,7 @@ val testedRepositoryFiles = listOf("fixtures/bridge/l2cap.json", "LICENSE", "NOT
         "src/main/res/values/colors.xml",
         "src/main/res/values/strings.xml",
         "src/main/res/values-cs/strings.xml",
+        "schemas/app.cue.launcher.tv.continuewatching.ContinueDatabase",
     ).map(::file)
 
 tasks.withType<Test>().configureEach {
@@ -146,8 +147,12 @@ tasks.withType<Test>().configureEach {
 // The merged manifest, which the source manifest test cannot see: what a library adds to start itself
 // at process start, a boot receiver it leaves enabled, or a component it exports to any app. Each of
 // them fails `check` until it is removed in AndroidManifest.xml or allowlisted here once it is known
-// to stay inert. WorkManager's boot receiver is the one boot path, declared disabled: WorkManager
-// enables it while the News job is scheduled, which background-audit.sh --tv holds.
+// to stay inert. The boot paths are declared disabled: WorkManager's, which it enables while the News
+// job is scheduled (background-audit.sh --tv holds it), and HelperBootReceiver, enabled only while
+// YouTube's switch is on in the main profile. The helper's provider is exported behind DUMP, so it
+// needs no entry here; DUMP can be granted to an app that asks for it, and the provider's own check of
+// the shell's uid is what admits the helper alone. The home switch's accessibility service is exported
+// behind BIND_ACCESSIBILITY_SERVICE, which only the system holds.
 mergedManifest {
     allowedProviders.add("androidx.startup.InitializationProvider")
     allowedInitializers.addAll(
@@ -198,6 +203,7 @@ dependencies {
 
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.client.mock)
+    testImplementation(libs.sqlite.jdbc)
 
     baselineProfile(project(":baselineprofile:tv"))
 }

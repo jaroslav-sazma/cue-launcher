@@ -13,6 +13,9 @@
          needs Watch Next. -->
     <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- HelperBootReceiver's own, though WorkManager's manifest brings it too; the receiver stays
+         disabled while YouTube's switch is off. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Package visibility for listing the TV apps, narrowly; QUERY_ALL_PACKAGES is not needed. The
          second entry lets the profile panel see whether Google TV's profile chooser is there. -->
@@ -31,6 +34,10 @@
         <intent>
             <action android:name="android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS" />
         </intent>
+        <!-- The background switches' confirmation offers Developer options only where they resolve. -->
+        <intent>
+            <action android:name="android.settings.APPLICATION_DEVELOPMENT_SETTINGS" />
+        </intent>
     </queries>
 
     <application
@@ -43,9 +50,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.CueTv">
 
-        <!-- No excludeFromRecents: as a HOME task it never shows in recents anyway, and on the
-             Button Mapper path the system may trim a backgrounded excluded task, which would drop
-             the kept focus. -->
+        <!-- No excludeFromRecents: as a HOME task, which the home service's HOME intent makes it too,
+             it never shows in recents anyway, and started as an app the system may trim a
+             backgrounded excluded task, which would drop the kept focus. -->
         <activity
             android:name=".HomeActivity"
             android:exported="true"
@@ -79,6 +86,43 @@
                 android:name="android.service.notification.default_autobind_listenerservice"
                 android:value="false" />
         </service>
+
+        <!-- The helper's only way in (design §4.6). DUMP keeps out the apps that do not ask for it,
+             yet an app that does can be granted it with pm grant (it is a development permission);
+             what lets only the helper in is HelperProvider's check of the shell's uid. Exported,
+             since the helper calls it from outside the app. -->
+        <provider
+            android:name=".helper.HelperProvider"
+            android:authorities="${applicationId}.helper"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+
+        <!-- The home switch's accessibility service. Exported with the permission only the system
+             holds, as the listener is; it is bound only while the user has it on in the TV's
+             accessibility settings, which is the home switch. -->
+        <service
+            android:name=".homeservice.CueHomeService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/cue_home_service" />
+        </service>
+
+        <!-- The helper's one boot path: disabled here, enabled only while YouTube is on in the main
+             profile (BootReceiverSwitch). -->
+        <receiver
+            android:name=".helper.HelperBootReceiver"
+            android:enabled="false"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Same trade as :app: EmojiCompat's initializer costs main-thread time at process start
              and the system font renders emoji on this API level anyway. androidx.startup reaches
