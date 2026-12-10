@@ -1,0 +1,1 @@
+Two optional switches in the settings: Cue: as the TV's home screen, with Google TV and its Assistant left working, and YouTube videos you left unfinished in Continue watching. Coming back with Home starts every row from its beginning.

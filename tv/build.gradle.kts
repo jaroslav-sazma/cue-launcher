@@ -29,8 +29,8 @@ android {
         targetSdk = 37
         // Play requires unique version codes across every artifact of app.cue.launcher; the phone
         // counts from 1, the TV module owns the 100000 range.
-        versionCode = 100002
-        versionName = "1.0.1"
+        versionCode = 100003
+        versionName = "1.1.0"
     }
 
     buildFeatures {
