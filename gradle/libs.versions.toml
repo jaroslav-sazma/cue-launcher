@@ -43,7 +43,7 @@ work = "2.12.0"                  # the TV launcher's daily News refresh, :tv onl
 haze = "2.2.0"                   # the TV launcher's live glass blur, :tv only
 zxing = "3.5.4"                  # the pairing code of Manage from phone: drawn by :tv, read by :app
 camerax = "1.7.0"                # the phone's scanner of that code, :app only
-sqliteJdbc = "3.41.2.2"          # tests only: :tv's Continue database migrated on a real SQLite
+sqliteJdbc = "3.55.0.0"          # tests only: :tv's Continue database migrated on a real SQLite
 
 [libraries]
 # The BOM drives the version of every Compose artifact — none of them is pinned by hand.
