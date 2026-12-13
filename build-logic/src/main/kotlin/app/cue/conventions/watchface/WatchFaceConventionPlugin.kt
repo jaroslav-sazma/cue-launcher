@@ -16,15 +16,12 @@ class WatchFaceConventionPlugin : Plugin<Project> {
             this.kind.set(kind)
             output.set(layout.buildDirectory.dir("generated/watchFace/$name"))
         }
-        val generators = mapOf(
-            VERIFY_BUILD_TYPE to generator("generateVerifyWatchFace", FaceKind.VERIFY),
-            CALIBRATE_BUILD_TYPE to generator("generateCalibrateWatchFace", FaceKind.CALIBRATE),
-        )
+        val verify = generator("generateVerifyWatchFace", FaceKind.VERIFY)
         val live = generator("generateWatchFace", FaceKind.LIVE)
         pluginManager.withPlugin("com.android.application") {
             extensions.configure<ApplicationAndroidComponentsExtension> {
                 onVariants { variant ->
-                    val task = generators[variant.buildType] ?: live
+                    val task = if (variant.buildType == VERIFY_BUILD_TYPE) verify else live
                     variant.sources.res?.addGeneratedSourceDirectory(task, GenerateWatchFace::output)
                 }
             }
@@ -33,6 +30,5 @@ class WatchFaceConventionPlugin : Plugin<Project> {
 
     companion object {
         const val VERIFY_BUILD_TYPE = "verify"
-        const val CALIBRATE_BUILD_TYPE = "calibrate"
     }
 }

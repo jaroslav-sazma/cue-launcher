@@ -11,8 +11,6 @@ data class Option(val id: String, val key: String)
 
 data class AccentOption(val id: String, val key: String, val colors: List<String>)
 
-data class DepthOption(val id: String, val key: String, val k: Double)
-
 data class DigitVariant(val padLeft: Double, val baselineFromTop: Double, val height: Int)
 
 data class DigitMetrics(
@@ -33,13 +31,6 @@ data class InfoLayout(
 
 enum class Mode { ACTIVE, AMBIENT }
 
-data class Gyro(
-    val translatePerT: Double? = null,
-    val lightPerT: Double? = null,
-    val rotatePerT: List<Double>? = null,
-    val alphaPerT: Double? = null,
-)
-
 sealed interface Node {
     val dependsOnRotation: Boolean
 }
@@ -48,16 +39,31 @@ data class Background(val color: String) : Node {
     override val dependsOnRotation = false
 }
 
+data class ShadeStop(val radius: Double, val alpha: Double)
+
+data class RadialShade(val name: String, val color: String, val stops: List<ShadeStop>) : Node {
+    override val dependsOnRotation = false
+
+    init {
+        require(stops.isNotEmpty() && stops.zipWithNext().all { (a, b) -> a.radius < b.radius }) { "$name needs rising stops" }
+    }
+
+    fun alphaAt(radius: Double): Double {
+        val outer = stops.indexOfFirst { it.radius >= radius }
+        if (outer <= 0) return if (outer == 0) stops.first().alpha else stops.last().alpha
+        val (a, b) = stops[outer - 1] to stops[outer]
+        return a.alpha + (b.alpha - a.alpha) * (radius - a.radius) / (b.radius - a.radius)
+    }
+}
+
 data class Image(
     val name: String,
     val file: String,
     val rect: Rect?,
     val byRotation: Map<String, Rect>?,
-    val centerPivot: Boolean,
     val alpha: Double?,
     val tinted: Boolean,
     val mask: Boolean,
-    val gyro: Gyro?,
 ) : Node {
     override val dependsOnRotation = byRotation != null || "{rot}" in file
 
@@ -80,7 +86,6 @@ data class Group(
     val alpha: Double?,
     val scale: Double?,
     val rotated: Boolean,
-    val gyro: Gyro?,
     val children: List<Node>,
 ) : Node {
     override val dependsOnRotation = rotated || children.any { it.dependsOnRotation }
@@ -108,8 +113,6 @@ class WatchFaceDesign(
     val size: Int,
     val accents: List<AccentOption>,
     val accentDefault: String,
-    val depths: List<DepthOption>,
-    val depthDefault: String,
     val rotations: List<Rotation>,
     val rotationDefault: String,
     val active: List<Node>,
@@ -128,8 +131,7 @@ class WatchFaceDesign(
             val layout = json(directory.resolve("layout_measured.json"))
             val canvas = scene.map("canvas")
             val accent = scene.map("accent")
-            val depth = scene.map("tilt_model").map("depth")
-            val frame = scene.map("tilt_frame")
+            val frame = scene.map("dial_rotation")
             return WatchFaceDesign(
                 size = canvas.int("width"),
                 accents = accent.list("options").map {
@@ -137,11 +139,6 @@ class WatchFaceDesign(
                     AccentOption(option.string("id"), option.string("key"), option.list("colors").map(Any?::toString))
                 },
                 accentDefault = accent.string("default"),
-                depths = depth.list("options").map {
-                    val option = it.asMap()
-                    DepthOption(option.string("id"), option.string("key"), option.double("k"))
-                },
-                depthDefault = depth.string("default"),
                 rotations = frame.map("options").map { (id, value) ->
                     val option = value.asMap()
                     Rotation(id, option.int("angle_deg"), option.string("files"), option.string("key"))
@@ -198,6 +195,14 @@ class WatchFaceDesign(
             val rotated = item["rotate_deg"] == "ROT"
             return when (val type = item.string("type")) {
                 "background" -> Background(item.string("color"))
+                "radial_shade" -> RadialShade(
+                    name = name,
+                    color = item.string("color"),
+                    stops = item.list("stops").map { stop ->
+                        val (radius, alpha) = (stop as List<*>).map { (it as Number).toDouble() }
+                        ShadeStop(radius, alpha)
+                    },
+                )
                 "image", "mask" -> Image(
                     name = name,
                     file = item.string("file"),
@@ -205,11 +210,9 @@ class WatchFaceDesign(
                     byRotation = (item["by_rotation"] as Map<*, *>?)?.entries?.associate { (key, value) ->
                         key.toString() to value.asMap().rect()
                     },
-                    centerPivot = "pivot" in item,
                     alpha = (item["alpha"] as Number?)?.toDouble(),
                     tinted = item["tint"] == "accent",
                     mask = type == "mask",
-                    gyro = gyro(item),
                 )
                 "group" -> Group(
                     name = name,
@@ -218,7 +221,6 @@ class WatchFaceDesign(
                     alpha = (item["alpha"] as Number?)?.toDouble(),
                     scale = (item["scale"] as Number?)?.toDouble(),
                     rotated = rotated,
-                    gyro = gyro(item),
                     children = nodes(item.list("children"), name),
                 )
                 "dynamic" -> when (name) {
@@ -235,16 +237,6 @@ class WatchFaceDesign(
                 }
                 else -> error("unknown node type $type")
             }
-        }
-
-        private fun gyro(item: Map<String, Any?>): Gyro? {
-            val gyro = item["gyro"] as Map<*, *>? ?: return null
-            return Gyro(
-                translatePerT = (gyro["translate_per_t"] as Number?)?.toDouble(),
-                lightPerT = (gyro["light_per_t"] as Number?)?.toDouble(),
-                rotatePerT = (gyro["rotate_per_t"] as List<*>?)?.map { (it as Number).toDouble() },
-                alphaPerT = (gyro["alpha_per_t"] as Number?)?.toDouble(),
-            )
         }
 
         private fun json(file: File): Map<String, Any?> = JsonSlurper().parse(file).asMap()

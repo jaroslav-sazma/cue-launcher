@@ -52,7 +52,7 @@ val debugFaceKey = tasks.register<DebugFaceKey>("debugFaceKey") {
     keystore.set(debugFaceKeystore)
     keytool.set(File(System.getProperty("java.home"), "bin/keytool").absolutePath)
 }
-val debugKeyTasks = listOf("Debug", "Verify", "Calibrate").flatMap { listOf("validateSigning$it", "package$it") }
+val debugKeyTasks = listOf("Debug", "Verify").flatMap { listOf("validateSigning$it", "package$it") }
 tasks.named { it in debugKeyTasks }.configureEach {
     dependsOn(debugFaceKey)
 }
@@ -71,8 +71,8 @@ android {
         applicationId = "app.cue.launcher.watchfacepush.cue"
         minSdk = 37
         targetSdk = 37
-        versionCode = 3
-        versionName = "3"
+        versionCode = 4
+        versionName = "4"
         manifestPlaceholders["faceLabel"] = "@string/face_name"
     }
 
@@ -106,16 +106,11 @@ android {
             isMinifyEnabled = true
             signingConfig = signingConfigs.findByName("faceRelease")
         }
-        // Two faces installed by hand under ids of their own (design/README.md); :watch never packs
-        // them. verify freezes the time and every readout to the reference renders', calibrate
-        // prints the accelerometer angles the tilt reads.
+        // A face installed by hand under an id of its own (design/README.md); :watch never packs
+        // it. It freezes the time and every readout to the reference renders'.
         create("verify") {
             initWith(getByName("debug"))
             manifestPlaceholders["faceLabel"] = "Cue: Watch verify"
-        }
-        create("calibrate") {
-            initWith(getByName("debug"))
-            manifestPlaceholders["faceLabel"] = "Cue: Watch calibrate"
         }
     }
 
@@ -150,7 +145,6 @@ androidComponents {
         when (variant.buildType) {
             "debug" -> variant.applicationId.set("app.cue.launcher.debug.watchfacepush.cue")
             "verify" -> variant.applicationId.set("app.cue.launcher.debug.watchface.verify")
-            "calibrate" -> variant.applicationId.set("app.cue.launcher.debug.watchface.calibrate")
         }
         val configuration = watchFaceApkConfigurations[variant.buildType.orEmpty()] ?: return@onVariants
         configuration.outgoing.artifact(variant.artifacts.get(SingleArtifact.APK))

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
 import app.cue.launcher.watch.home.WatchHome
@@ -27,6 +28,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val graph = (application as WatchApplication).graph
         val taps = TapSession(graph.tapRunner, this, lifecycleScope)
+        // Back, the swipe included, closes the app onto the watch face rather than the carousel the
+        // widget opened it from. The dialogs are windows of their own and keep their back. Trap: the
+        // watch's home returns to the page it last showed on a plain home intent, and to the face
+        // only on the extra the home button's own intent carries (measured on Wear OS 7.1). A plain
+        // finish() would leave the task in the recents.
+        onBackPressedDispatcher.addCallback(this) {
+            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).putExtra(FROM_HOME_KEY, true))
+            finishAndRemoveTask()
+        }
         setContent {
             WatchTheme {
                 WatchHome(graph.phoneLink, graph.contentStore, graph.haStates, requests, fastUntil) { card, button ->
@@ -42,5 +52,10 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         requests.update { StackRequest(it.nonce + 1) }
+    }
+
+    private companion object {
+        // Intent.EXTRA_FROM_HOME_KEY, hidden in the SDK.
+        const val FROM_HOME_KEY = "android.intent.extra.FROM_HOME_KEY"
     }
 }

@@ -11,11 +11,6 @@
     <string name="accent_gold">Gold</string>
     <string name="accent_pink">Pink</string>
     <string name="accent_violet">Violet</string>
-    <string name="cfg_depth">Depth on tilt</string>
-    <string name="depth_off">Off</string>
-    <string name="depth_subtle">Subtle</string>
-    <string name="depth_medium">Medium</string>
-    <string name="depth_strong">Strong</string>
     <string name="cfg_rotation">Dial rotation</string>
     <string name="rotation_right">Tilted right 10°</string>
     <string name="rotation_straight">Straight</string>

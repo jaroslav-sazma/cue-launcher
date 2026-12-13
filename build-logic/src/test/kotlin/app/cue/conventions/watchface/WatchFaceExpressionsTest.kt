@@ -7,7 +7,6 @@ import org.junit.jupiter.params.provider.ValueSource
 import java.awt.Font
 import java.awt.font.FontRenderContext
 import java.io.File
-import kotlin.math.sin
 
 class WatchFaceExpressionsTest {
 
@@ -69,50 +68,7 @@ class WatchFaceExpressionsTest {
         }
     }
 
-    @ParameterizedTest
-    @ValueSource(doubles = [-90.0, -35.0, -2.0, 0.0, 12.5, 35.0, 62.0, 90.0])
-    fun `the accelerometer reading turns back into degrees`(degrees: Double) {
-        val angle = ExpressionEvaluator(mapOf("[ACCELEROMETER_ANGLE_Y]" to reading(degrees)))
-            .evaluate(Tilt.degrees("[ACCELEROMETER_ANGLE_Y]"))
-
-        assertEquals(degrees, angle, 1e-9)
-    }
-
-    @Test
-    fun `a reading beyond gravity stays a right angle`() {
-        val scale = Tilt.G_SCALE ?: return
-        val angle = ExpressionEvaluator(mapOf("[ACCELEROMETER_ANGLE_X]" to scale + 3))
-            .evaluate(Tilt.degrees("[ACCELEROMETER_ANGLE_X]"))
-
-        assertEquals(90.0, angle, 1e-9)
-    }
-
-    @Test
-    fun `the tilt is still at the neutral angle and inside the dead zone, and stops at full tilt`() {
-        fun tx(degrees: Double) = ExpressionEvaluator(mapOf("[ACCELEROMETER_ANGLE_X]" to reading(degrees))).evaluate(Tilt.tx)
-        val neutral = Tilt.NEUTRAL_X
-
-        assertEquals(0.0, tx(neutral), 1e-12)
-        assertEquals(0.0, tx(neutral + Tilt.DEAD_ZONE / 2), 1e-12)
-        assertEquals(Tilt.SIGN_X.toDouble(), tx(neutral + Tilt.FULL_TILT), 1e-9)
-        assertEquals(Tilt.SIGN_X.toDouble(), tx(neutral + 2 * Tilt.FULL_TILT))
-        assertEquals((Tilt.FULL_TILT / 2 - Tilt.DEAD_ZONE) / (Tilt.FULL_TILT - Tilt.DEAD_ZONE), tx(neutral + Tilt.FULL_TILT / 2) * Tilt.SIGN_X, 1e-9)
-    }
-
-    @Test
-    fun `the tilt leaves the dead zone without a jump`() {
-        fun ty(degrees: Double) = ExpressionEvaluator(mapOf("[ACCELEROMETER_ANGLE_Y]" to reading(degrees))).evaluate(Tilt.ty)
-        val edge = Tilt.NEUTRAL_Y - Tilt.DEAD_ZONE
-
-        assertEquals(0.0, ty(edge), 1e-12)
-        assertEquals(0.1 / (Tilt.FULL_TILT - Tilt.DEAD_ZONE), ty(edge - 0.1) * -Tilt.SIGN_Y, 1e-9)
-        assertEquals(-Tilt.SIGN_Y.toDouble(), ty(Tilt.NEUTRAL_Y - Tilt.FULL_TILT), 1e-9)
-        assertEquals(Tilt.SIGN_Y.toDouble(), ty(Tilt.NEUTRAL_Y + Tilt.FULL_TILT), 1e-9)
-    }
-
     companion object {
-        fun reading(degrees: Double) = Tilt.G_SCALE?.let { it * sin(Math.toRadians(degrees)) } ?: degrees
-
         val DESIGN: File = generateSequence(File("").absoluteFile) { it.parentFile }
             .map { it.resolve("watchface/design") }
             .first { it.resolve("scene.json").isFile }

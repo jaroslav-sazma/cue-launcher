@@ -13,7 +13,7 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 
-enum class FaceKind { LIVE, VERIFY, CALIBRATE }
+enum class FaceKind { LIVE, VERIFY }
 
 @CacheableTask
 abstract class GenerateWatchFace : DefaultTask() {
@@ -39,11 +39,6 @@ abstract class GenerateWatchFace : DefaultTask() {
         val raw = target.resolve("raw/watchface.xml").apply { parentFile.mkdirs() }
         val fonts = target.resolve("font").apply { mkdirs() }
         val ttfs = root.resolve("fonts").listFiles { file -> file.extension == "ttf" }.orEmpty()
-        if (kind.get() == FaceKind.CALIBRATE) {
-            raw.writeText(CalibrationFace.render(model.size))
-            ttfs.filter { it.nameWithoutExtension == CalibrationFace.FONT }.forEach { it.copyTo(fonts.resolve(it.name)) }
-            return
-        }
         val face = WatchFaceXml(model, if (kind.get() == FaceKind.VERIFY) Sources.VERIFY else Sources.LIVE)
         raw.writeText(face.render())
 

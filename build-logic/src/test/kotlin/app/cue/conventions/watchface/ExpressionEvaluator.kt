@@ -1,13 +1,12 @@
 package app.cue.conventions.watchface
 
 import kotlin.math.abs
-import kotlin.math.asin
 import kotlin.math.floor
 import kotlin.math.roundToLong
 
 // Just enough of the Watch Face Format's arithmetic expressions to run what the generator writes:
 // numbers, quoted ids read as numbers, data sources given as values, + - * / %, comparisons,
-// && || !, ?: and six functions.
+// && || !, ?: and four functions.
 class ExpressionEvaluator(private val values: Map<String, Double> = emptyMap()) {
     private lateinit var tokens: List<String>
     private var position = 0
@@ -98,8 +97,6 @@ class ExpressionEvaluator(private val values: Map<String, Double> = emptyMap()) 
                     "floor" -> floor(arguments[0])
                     "round" -> arguments[0].roundToLong().toDouble()
                     "abs" -> abs(arguments[0])
-                    "asin" -> asin(arguments[0])
-                    "deg" -> Math.toDegrees(arguments[0])
                     else -> arguments[0].coerceIn(arguments[1], arguments[2])
                 }
             }
@@ -128,6 +125,6 @@ class ExpressionEvaluator(private val values: Map<String, Double> = emptyMap()) 
     private companion object {
         val TOKEN = Regex("""\[[A-Za-z0-9_.]+]|"\d+"|\d+(\.\d+)?|[a-z]+|==|!=|<=|>=|&&|\|\||[-+*/%<>!?:(),]|\s+""")
         val COMPARISONS = setOf("==", "!=", "<", "<=", ">", ">=")
-        val FUNCTIONS = setOf("floor", "round", "abs", "clamp", "asin", "deg")
+        val FUNCTIONS = setOf("floor", "round", "abs", "clamp")
     }
 }

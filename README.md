@@ -2216,9 +2216,9 @@ texts and its icons, without the scenario's name — and a scenario with the 1×
 as that one button alone. It opens at the top whether you start it from the widget or from the
 watch's list of apps, and a tap on the widget while it is open brings you back to the top. An icon
 you cannot use at the moment is greyed out — *Lock the Mac* while the Mac is not nearby. Scroll with
-a swipe or the crown, and swipe right to close it. The list follows the phone while it is open — a
-scenario that starts appears and one that ends goes — and asks the phone for the latest each time it
-opens.
+a swipe or the crown, and swipe right or go back to close it: you are on the watch face again, even
+when you came from the widget. The list follows the phone while it is open — a scenario that starts
+appears and one that ends goes — and asks the phone for the latest each time it opens.
 
 > **A widget for the morning.** *Home controls* with four icons, *Watch only* and no condition, sits
 > in the widget all day. A time window from 8:00 to 8:30 with *Stand-up in room 4* takes the widget
@@ -2347,22 +2347,25 @@ the watch, which takes it from the phone. Installing the watch app adds it to th
 updating the app updates the face. To use it, touch and hold the current watch face, swipe to **Add
 new** and pick **Cue: Watch**.
 
-The face looks like a watch with layers under its glass: a ring of clear glass around the edge, a
-dial with a sunburst finish, and on it a plate of milk glass that carries the time in large digits,
-the hours above the minutes. The hours always have two digits (08:15), the time is in 24 hours, and
-the hands sit on top. Left of the plate are the readouts: the weather icon and the temperature, the
-steps, the heart rate and the battery. The temperature is in the unit the watch takes from the phone
-— **Temperature** under the phone's *Regional preferences*, or its region's default: *29°* in
-Celsius, *84°F* in Fahrenheit. Without weather data the temperature reads `--°` under a crossed-out
-cloud, and without a heart-rate reading the heart rate reads `--`. Right of the plate are the day of
-the week and the date, the date in the accent's colour.
+The face looks like a watch with layers under its glass: a ring of dark glass around the edge that
+fades into the watch's black bezel, a dial with a sunburst finish, and on it a plate of smoky milk
+glass that carries the time in large digits, the hours above the minutes. The digits run on under
+the ring to the very edge, where its glass magnifies them a little. The hours always have two digits
+(08:15), the time is in 24 hours, and the hands sit on top. Left of the plate are the readouts: the
+weather icon and the temperature, the steps, the heart rate and the battery. The temperature is in
+the unit the watch takes from the phone — **Temperature** under the phone's *Regional preferences*,
+or its region's default: *29°* in Celsius, *84°F* in Fahrenheit. The weather is the one Wear OS
+keeps for the watch's location, which the watch learns from the phone or the network rather than its
+own GPS. Without weather data the temperature reads `--°` under a crossed-out cloud: check that
+location is on for the watch and the phone, and that the watch's own weather (its Weather tile or
+app) shows the current conditions. Without a heart-rate reading the heart rate reads `--`. Right of
+the plate are the day of the week and the date, the date in the accent's colour.
 
 Touch and hold the face and tap the pencil to change its settings:
 
 | Setting | What it does |
 |---|---|
 | **Accent** | the colour of the minute and second hands, the hub, the heart and the date: *Mint* (the default), *Turquoise*, *Blue*, *Green*, *Orange*, *Gold*, *Pink* or *Violet*. With *Orange* the date is a lighter orange, so it stays easy to read. |
-| **Depth on tilt** | *Off*, *Subtle*, *Medium* (the default) or *Strong*: how far the layers move apart as you tilt the watch. Tip the edge at 3 o'clock towards you and the dial slides right under the ring, the ring narrows on that side and widens on the other, where its inner wall shows; the shadows shift with the light, and a soft reflection of a lamp glides across the cover glass the other way. Held as you normally read it, the face rests in the middle, and it keeps still through the first couple of degrees; the layers reach their furthest at about 27° from there. Every level but *Off* reads the watch's motion sensor while the screen is on; *Off* leaves the face completely still, without the reflection, and reads no sensor at all. When the watch dims, nothing moves whatever the setting. |
 | **Dial rotation** | *Tilted right 10°* (the default), *Straight* or *Tilted left 10°*: the plate, the digits, the readouts and the date turn by that much, which reads straighter on a wrist that is rarely turned exactly towards the eyes; *Tilted left* suits the watch on the right hand. The ring and the hands stay as they are. |
 
 When the watch dims, the face turns black and keeps only outlines: the digits, the edge of the
@@ -2378,9 +2381,9 @@ it was given, without waking anything; a tap on it only opens the watch app. The
 the phone only while it is open, and asks the phone for Home Assistant states only while it is open
 and shows one. Something new from the phone wakes the watch app for a moment to store it, a tap
 lasts only until the phone has answered, and *Remember the place* reads one location per tap, only
-while its screen is open. The watch face reads the motion sensor only for *Depth on tilt*, only
-while the screen is on, and not at all with *Off*. On the phone, a connected watch adds a few short
-wake-ups, described under [Battery and background](#battery-and-background).
+while its screen is open. The watch face runs nothing of its own: Wear OS draws it from the time and
+the readings the watch already keeps. On the phone, a connected watch adds a few short wake-ups,
+described under [Battery and background](#battery-and-background).
 
 ---
 

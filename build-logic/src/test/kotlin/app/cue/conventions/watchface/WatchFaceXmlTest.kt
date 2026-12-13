@@ -1,7 +1,6 @@
 package app.cue.conventions.watchface
 
 import app.cue.conventions.watchface.WatchFaceExpressionsTest.Companion.DESIGN
-import app.cue.conventions.watchface.WatchFaceExpressionsTest.Companion.reading
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -9,6 +8,7 @@ import org.junit.jupiter.api.Test
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.math.hypot
 
 class WatchFaceXmlTest {
 
@@ -46,30 +46,45 @@ class WatchFaceXmlTest {
     }
 
     @Test
-    fun `the temperature names Fahrenheit only, and exactly one branch holds`() {
-        val conditions = document.all("Condition").filter { condition ->
-            condition.children("Expressions").single().children("Expression")
-                .any { it.getAttribute("name") == "temperature_fahrenheit" }
+    fun `the weather shows its icon and temperature, or the missing ones without data`() {
+        val readouts = Mode.entries.map { mode ->
+            document.all("Group").single { it.getAttribute("name") == "readouts_${mode.name.lowercase()}" }
         }
 
-        assertEquals(design.depths.size + 1, conditions.size)
-        conditions.forEach { condition ->
-            val expressions = condition.children("Expressions").single().children("Expression")
-            fun shown(available: Double, unit: Double): String {
+        readouts.forEach { group ->
+            val weather = group.children("Condition").first()
+            fun shown(available: Double, condition: Double = 6.0, day: Double = 1.0, unit: Double = 1.0): List<String> {
                 val evaluator = ExpressionEvaluator(
-                    mapOf("[WEATHER.IS_AVAILABLE]" to available, "[WEATHER.TEMPERATURE_UNIT]" to unit),
+                    mapOf(
+                        "[WEATHER.IS_AVAILABLE]" to available,
+                        "[WEATHER.CONDITION]" to condition,
+                        "[WEATHER.IS_DAY]" to day,
+                        "[WEATHER.TEMPERATURE_UNIT]" to unit,
+                    ),
                 )
-                val holding = expressions.filter { evaluator.evaluate(it.textContent) != 0.0 }.map { it.getAttribute("name") }
-                assertTrue(holding.size <= 1) { "$holding" }
-                val branch = holding.singleOrNull()
-                    ?.let { name -> condition.children("Compare").single { it.getAttribute("expression") == name } }
-                    ?: condition.children("Default").single()
-                return branch.all("Font").single().textContent.trim()
+                return visible(weather, evaluator).map { leaf ->
+                    if (leaf.tagName == "Image") leaf.getAttribute("resource") else leaf.textContent.trim()
+                }
             }
 
-            assertEquals("%d°", shown(available = 1.0, unit = 1.0))
-            assertEquals("%d°F", shown(available = 1.0, unit = 2.0))
-            assertEquals("--°", shown(available = 0.0, unit = 2.0))
+            assertEquals(listOf("w_rain", "%d°"), shown(available = 1.0))
+            assertEquals(listOf("w_rain", "%d°F"), shown(available = 1.0, unit = 2.0))
+            assertEquals(listOf("w_clear_day", "%d°"), shown(available = 1.0, condition = 1.0))
+            assertEquals(listOf("w_clear_night", "%d°"), shown(available = 1.0, condition = 1.0, day = 0.0))
+            assertEquals(listOf("w_unknown", "%d°"), shown(available = 1.0, condition = 0.0))
+            assertEquals(listOf("w_unknown", "--°"), shown(available = 0.0, unit = 2.0))
+        }
+    }
+
+    @Test
+    fun `no expression negates or chains, as the watch's runtime may not take it`() {
+        val expressions = document.all("Expression").map { it.textContent } +
+            document.all("Transform").map { it.getAttribute("value") } +
+            document.all("Parameter").map { it.getAttribute("expression") }
+
+        expressions.forEach { expression ->
+            assertFalse(Regex("!(?!=)").containsMatchIn(expression)) { expression }
+            assertFalse("&&" in expression || "||" in expression) { expression }
         }
     }
 
@@ -82,71 +97,45 @@ class WatchFaceXmlTest {
     }
 
     @Test
-    fun `the rotation never becomes a nested configuration`() {
-        val nested = document.all("ListConfiguration")
-            .filter { it.parentNode.nodeName != "UserConfigurations" }
-            .map { it.getAttribute("id") }
-            .toSet()
+    fun `the rotation is read in the scene, never a configuration of its own there`() {
+        val inScene = document.all("ListConfiguration").filter { it.parentNode.nodeName != "UserConfigurations" }
 
-        assertEquals(setOf("depth"), nested)
+        assertEquals(emptyList<Element>(), inScene)
     }
 
     @Test
-    fun `the glare shows only while the depth is on`() {
-        val options = document.all("ListConfiguration").single { it.parentNode.nodeName != "UserConfigurations" }
-            .children("ListOption")
-            .associate { option -> option.getAttribute("id") to option.all("Image").map { it.getAttribute("resource") } }
+    fun `the edge shade turns black at the display's edge and leaves the readouts clear`() {
+        val gradient = document.all("RadialGradient").single()
+        val colors = gradient.getAttribute("colors").split(' ')
+        val positions = gradient.getAttribute("positions").split(' ').map(String::toDouble)
 
-        assertEquals(design.depths.map { it.id }.toSet(), options.keys)
-        design.depths.forEach { depth -> assertEquals(depth.k > 0, "glare" in options.getValue(depth.id)) }
+        val radius = gradient.getAttribute("radius").toDouble()
+        val center = design.size / 2.0
+        val corners = design.info.texts.values.flatMap { listOf(it.x to it.y, it.right to it.y + it.h, it.x to it.y + it.h, it.right to it.y) } +
+            design.info.icons.values.flatMap { listOf(it.x to it.y, it.x + it.w to it.y + it.h, it.x to it.y + it.h, it.x + it.w to it.y) }
+        val readouts = corners.maxOf { (x, y) -> hypot(x - center, y - center) }
+
+        assertEquals(colors.size, positions.size)
+        assertEquals(design.size / 2.0, radius)
+        assertEquals("#FF000000", colors.last())
+        assertEquals(1.0, positions.last())
+        positions.zipWithNext().forEach { (a, b) -> assertEquals(positions[1], b - a, 1e-3) }
+        colors.zip(positions).filter { (_, position) -> position * radius <= readouts }
+            .forEach { (color, position) -> assertEquals("#00", color.take(3)) { "at r ${position * radius}" } }
+        val lastClear = positions[colors.indexOfFirst { !it.startsWith("#00") } - 1] * radius
+        assertTrue(lastClear >= readouts) { "the shade fades in from r $lastClear, inside the readouts' r $readouts" }
     }
 
     @Test
-    fun `only a depth above Off tilts, and Off never reads the accelerometer`() {
-        val trees = depthTrees()
-
-        design.depths.forEach { depth ->
-            val tree = trees.getValue(depth.id)
-            assertEquals(depth.k > 0, tree.all("Gyro").isNotEmpty()) { depth.key }
-            assertEquals(depth.k > 0, "ACCELEROMETER" in tree.textContent + attributes(tree)) { depth.key }
-        }
-    }
-
-    @Test
-    fun `at full tilt the layers move by the design's amounts`() {
-        val medium = design.depths.single { it.key == "medium" }
-        val tree = depthTrees().getValue(medium.id)
-        val fullTilt = ExpressionEvaluator(
-            mapOf(
-                "[ACCELEROMETER_ANGLE_X]" to reading(Tilt.NEUTRAL_X + Tilt.SIGN_X * Tilt.FULL_TILT),
-                "[ACCELEROMETER_ANGLE_Y]" to reading(Tilt.NEUTRAL_Y),
-            ),
-        )
-        fun gyro(group: String) = tree.all("Group").first { it.getAttribute("name") == group }
-            .children("Gyro").single()
-
-        assertEquals(12.0, fullTilt.evaluate(gyro("dial").getAttribute("x")), 1e-9)
-        assertEquals(0.0, fullTilt.evaluate(gyro("dial").getAttribute("y")), 1e-9)
-        assertEquals(4.5, fullTilt.evaluate(gyro("ring").getAttribute("x")), 1e-9)
-        assertEquals(4.5, fullTilt.evaluate(gyro("hands").getAttribute("x")), 1e-9)
-        val glare = tree.all("PartImage").single { it.children("Image").single().getAttribute("resource") == "glare" }
-        assertEquals(-180.0, fullTilt.evaluate(glare.children("Gyro").single().getAttribute("x")), 1e-9)
-        val glint = tree.all("PartImage").first { "plate_edge_glint" in it.children("Image").single().getAttribute("resource") }
-        assertEquals("", glint.getAttribute("alpha"))
-        assertEquals((0.44 - 0.22 * 1.5) * 255, fullTilt.evaluate(glint.children("Gyro").single().getAttribute("alpha")), 1e-9)
-    }
-
-    @Test
-    fun `ambient mode has no second hand, no motion and no glass`() {
+    fun `ambient mode has no second hand and no glass`() {
         val ambient = document.all("Group").single { it.getAttribute("name") == "ambient" }
         val resources = ambient.all("Image").map { it.getAttribute("resource") } +
             ambient.all("MinuteHand").map { it.getAttribute("resource") }
 
         assertTrue(ambient.all("SecondHand").isEmpty())
-        assertTrue(ambient.all("Gyro").isEmpty())
-        assertFalse((ambient.textContent + attributes(ambient)).contains("ACCELEROMETER"))
+        assertTrue(ambient.all("RadialGradient").isEmpty())
         assertFalse(attributes(ambient).contains("MILLISECOND"))
-        assertTrue(resources.none { it.startsWith("ring_") || it == "glare" || it.startsWith("dial_") }) { "$resources" }
+        assertTrue(resources.none { it.startsWith("ring_") || it.startsWith("dial_") }) { "$resources" }
     }
 
     @Test
@@ -168,10 +157,20 @@ class WatchFaceXmlTest {
         assertEquals("weekday_2", shown.getAttribute("name"))
     }
 
-    private fun depthTrees(): Map<String, Element> =
-        document.all("ListConfiguration").single { it.parentNode.nodeName != "UserConfigurations" }
-            .children("ListOption")
-            .associate { it.getAttribute("id") to it }
+    // The images and texts the runtime draws: in each Condition the first Compare that holds, or its
+    // Default.
+    private fun visible(element: Element, evaluator: ExpressionEvaluator): List<Element> = when (element.tagName) {
+        "Image", "Font" -> listOf(element)
+        "Condition" -> {
+            val expressions = element.children("Expressions").single().children("Expression")
+                .associate { it.getAttribute("name") to it.textContent }
+            val branch = element.children("Compare")
+                .firstOrNull { evaluator.evaluate(expressions.getValue(it.getAttribute("expression"))) != 0.0 }
+                ?: element.children("Default").singleOrNull()
+            branch?.let { visible(it, evaluator) }.orEmpty()
+        }
+        else -> element.children("*").flatMap { visible(it, evaluator) }
+    }
 
     private fun attributes(element: Element): String =
         element.all("*").joinToString(" ") { child ->
@@ -190,6 +189,6 @@ class WatchFaceXmlTest {
 
     private fun Element.children(tag: String): List<Element> {
         val nodes = childNodes
-        return (0 until nodes.length).mapNotNull { nodes.item(it) as? Element }.filter { it.tagName == tag }
+        return (0 until nodes.length).mapNotNull { nodes.item(it) as? Element }.filter { tag == "*" || it.tagName == tag }
     }
 }

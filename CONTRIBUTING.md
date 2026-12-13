@@ -713,18 +713,14 @@ approved design as data — `scene.json` with the layers in drawing order, `asse
 resource directory, so a change to the face is a change to the design or to the generator in
 `build-logic/src/main/kotlin/app/cue/conventions/watchface/`, and `versionCode` of `:watchface` goes
 up with it, since the watch updates a pushed face only to a higher version.
-`watchface/design/README.md` describes the layer model, the settings, the tilt and its calibration
-and how to rebuild the icons. The face has two more build types, which no other module consumes and
-which install beside the real face under ids of their own: `verify`, frozen at the reference
-renders' 10:10:48 with their readouts, for comparing screenshots with the renders, and `calibrate`,
-a plain face that prints the accelerometer readings the tilt reads and the angles in degrees it
-makes of them, for setting the tilt's neutral position and directions on a real wrist; that README
-shows both. They are checked on two Wear OS 7 emulators of the Pixel Watch 4, the 45 mm one (454 px)
-and a 41 mm one (384 px, the AVD `Pixel_Watch_4_41mm`, a copy of the first's `config.ini` with the
-small round skin and display), where `adb -s <serial> emu sensor set acceleration <x>:<y>:<z>` tilts
-the face. Set the vector before waking the screen: a change of the sensor while the screen is on
-sends the emulator to ambient. The face follows the watch's language, which an emulator without a
-phone keeps, but
+`watchface/design/README.md` describes the layer model, the settings, how dark the ring and the
+plate are and why, and how to rebuild the icons. The face has one more build type, `verify`, which
+no other module consumes and which installs beside the real face under an id of its own: frozen at
+the reference renders' 10:10:48 with their readouts, it is for comparing screenshots with the
+renders, as that README shows. The face is checked on two Wear OS 7 emulators of the Pixel Watch 4,
+the 45 mm one (454 px) and a 41 mm one (384 px, the AVD `Pixel_Watch_4_41mm`, a copy of the first's
+`config.ini` with the small round skin and display). The face follows the watch's language, which
+an emulator without a phone keeps, but
 `adb -s <serial> shell cmd locale set-app-locales com.google.wear.watchface.runtime --locales cs-CZ`
 gives the face runtime Czech of its own, and `--locales ''` takes it back. Beyond the validator,
 which the `:watch` build runs, Google's `memory-footprint.jar` from the releases of

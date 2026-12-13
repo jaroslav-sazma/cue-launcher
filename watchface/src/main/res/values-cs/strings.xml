@@ -10,11 +10,6 @@
     <string name="accent_gold">Zlatá</string>
     <string name="accent_pink">Růžová</string>
     <string name="accent_violet">Fialová</string>
-    <string name="cfg_depth">Hloubka při naklonění</string>
-    <string name="depth_off">Vypnuto</string>
-    <string name="depth_subtle">Jemná</string>
-    <string name="depth_medium">Střední</string>
-    <string name="depth_strong">Výrazná</string>
     <string name="cfg_rotation">Natočení ciferníku</string>
     <string name="rotation_right">Doprava 10°</string>
     <string name="rotation_straight">Rovně</string>

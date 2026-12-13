@@ -1,21 +1,20 @@
 package app.cue.conventions.watchface
 
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
 // Every node of scene.json becomes exactly one element, so a node whose images differ per dial
 // rotation is wrapped whole in a Condition on [CONFIGURATION.rotation], and one that only turns
-// reads its angle from it in a Transform: the rotation setting cannot be a nested ListConfiguration
-// inside the depth one.
+// reads its angle from it in a Transform.
 class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sources) {
 
     private val used = sortedSetOf<String>()
 
     val resources: Set<String> get() = used
 
-    // k is the depth factor, null where nothing tilts.
-    private data class Context(val rotation: Rotation?, val mode: Mode, val k: Double?)
+    private data class Context(val rotation: Rotation?, val mode: Mode)
 
     fun render(): String {
         used.clear()
@@ -26,29 +25,17 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
             element("Metadata", "key" to "PREVIEW_TIME", "value" to PREVIEW_TIME)
             userConfigurations()
             element("Scene", "backgroundColor" to "#FF000000") {
-                active()
+                element("Group", "name" to "active", *full()) {
+                    element("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to "0")
+                    design.active.forEach { node(it, Context(null, Mode.ACTIVE)) }
+                }
                 element("Group", "name" to "ambient", *full(), "alpha" to 0) {
                     element("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to "255")
-                    design.ambient.forEach { node(it, Context(null, Mode.AMBIENT, null)) }
+                    design.ambient.forEach { node(it, Context(null, Mode.AMBIENT)) }
                 }
             }
         }
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n$xml"
-    }
-
-    // A tree per depth, though a Gyro can read k from [CONFIGURATION.depth] itself: the runtime
-    // samples the accelerometer whenever the built tree holds a Gyro, even in a Condition branch it
-    // does not draw, so Off has to be a ListOption without one. The runtime builds only the chosen
-    // option, so the copies cost no memory.
-    private fun Xml.active() = element("ListConfiguration", "id" to "depth") {
-        design.depths.forEach { depth ->
-            element("ListOption", "id" to depth.id) {
-                element("Group", "name" to "active", *full()) {
-                    element("Variant", "mode" to "AMBIENT", "target" to "alpha", "value" to "0")
-                    design.active.forEach { node(it, Context(null, Mode.ACTIVE, depth.k.takeIf { it > 0 })) }
-                }
-            }
-        }
     }
 
     private fun Xml.userConfigurations() = element("UserConfigurations") {
@@ -66,11 +53,6 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
                     "colors" to option.colors.joinToString(" ") { argb(it) },
                 )
             }
-        }
-        // The renders show the face at rest without the glare, so the verify build starts at Off.
-        val depthDefault = if (sources.frozenTime != null) design.depths.first { it.k == 0.0 }.id else design.depthDefault
-        element("ListConfiguration", "id" to "depth", "displayName" to "cfg_depth", "defaultValue" to depthDefault) {
-            design.depths.forEach { element("ListOption", "id" to it.id, "displayName" to "depth_${it.key}") }
         }
         element(
             "ListConfiguration",
@@ -103,7 +85,8 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
     private fun Xml.single(node: Node, context: Context) {
         when (node) {
             is Background -> background(node)
-            is Image -> if (node.name !in DEPTH_ONLY || context.k != null) image(node, context)
+            is RadialShade -> shade(node)
+            is Image -> image(node, context)
             is Group -> group(node, context)
             is Digits -> digits(node, context)
             is Clock -> clock(node, context.mode)
@@ -116,6 +99,27 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
         element("Rectangle", *full()) { element("Fill", "color" to argb(node.color)) }
     }
 
+    // Trap: the runtime ignores a gradient's positions and spreads its colours evenly from the
+    // centre (measured on the emulator), so the stops are sampled every SHADE_STEP px and the
+    // positions written are the even ones it uses anyway.
+    private fun Xml.shade(node: RadialShade) = element("PartDraw", "name" to node.name, *full()) {
+        val half = design.size / 2.0
+        val steps = ceil(half / SHADE_STEP).toInt()
+        val samples = (0..steps).map { it.toDouble() / steps }
+        element("Rectangle", *full()) {
+            element("Fill", "color" to argb(node.color)) {
+                element(
+                    "RadialGradient",
+                    "centerX" to half.format(),
+                    "centerY" to half.format(),
+                    "radius" to half.format(),
+                    "colors" to samples.joinToString(" ") { argb(node.color, node.alphaAt(it * half)) },
+                    "positions" to samples.joinToString(" ") { it.format() },
+                )
+            }
+        }
+    }
+
     private fun Xml.image(node: Image, context: Context) {
         val rect = node.rect(context.rotation)
         partImage(
@@ -124,33 +128,10 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
             y = rect.y,
             w = rect.w.roundToInt(),
             h = rect.h.roundToInt(),
-            centerPivot = node.centerPivot,
-            // A Gyro's alpha multiplies the element's own, so a tilting alpha lives in the Gyro alone.
-            alpha = if (node.gyro?.alphaPerT != null && context.k != null) null else node.alpha,
+            alpha = node.alpha,
             tint = if (node.tinted) ACCENT else null,
             mask = node.mask,
-            gyro = gyro(node.gyro, context, node.alpha ?: 1.0),
         )
-    }
-
-    private fun gyro(gyro: Gyro?, context: Context, alpha: Double = 1.0): Array<Pair<String, Any?>>? {
-        val k = context.k ?: return null
-        if (gyro == null) return null
-        val tx = Tilt.tx
-        val ty = Tilt.ty
-        val shift = gyro.translatePerT ?: gyro.lightPerT?.let { -it }
-        val attributes = buildList<Pair<String, Any?>> {
-            if (shift != null) {
-                add("x" to "${(shift * k).format()} * $tx")
-                add("y" to "${(shift * k).format()} * $ty")
-            }
-            gyro.rotatePerT?.let { (rx, ry) -> add("angle" to "${(rx * k).format()} * $tx + ${(ry * k).format()} * $ty") }
-            gyro.alphaPerT?.let {
-                val sign = if (it < 0) "-" else "+"
-                add("alpha" to "clamp(${alpha.format()} $sign ${abs(it * k).format()} * $tx, 0, 1) * 255")
-            }
-        }
-        return attributes.toTypedArray().takeIf { it.isNotEmpty() }
     }
 
     private fun Xml.partImage(
@@ -159,13 +140,11 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
         y: Double,
         w: Int,
         h: Int,
-        centerPivot: Boolean = false,
         alpha: Double? = null,
         tint: String? = null,
         mask: Boolean = false,
         angle: Double? = null,
         transformX: String? = null,
-        gyro: Array<Pair<String, Any?>>? = null,
     ) {
         used += resource
         element(
@@ -174,8 +153,8 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
             "y" to floor(y).toInt(),
             "width" to w,
             "height" to h,
-            "pivotX" to if (centerPivot || angle != null) "0.5" else null,
-            "pivotY" to if (centerPivot || angle != null) "0.5" else null,
+            "pivotX" to if (angle != null) "0.5" else null,
+            "pivotY" to if (angle != null) "0.5" else null,
             "angle" to angle?.format(),
             "alpha" to alpha?.let(::alpha255),
             "tintColor" to tint,
@@ -183,7 +162,6 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
         ) {
             fraction(x, y)
             if (transformX != null) element("Transform", "target" to "x", "value" to transformX)
-            if (gyro != null) element("Gyro", *gyro)
             element("Image", "resource" to resource)
         }
     }
@@ -206,7 +184,6 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
         ) {
             fraction(node.x, node.y)
             turn(node.rotated, context)
-            gyro(node.gyro, context)?.let { element("Gyro", *it) }
             node.children.forEach { node(it, context) }
         }
     }
@@ -306,20 +283,6 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
         val icons = design.info.icons
         element("Group", "name" to "readouts_${mode.name.lowercase()}", *full()) {
             weather(palette)
-            val temperature = texts.getValue("temperature")
-            val available = "(${sources.weatherAvailable})"
-            val fahrenheit = "(${sources.temperatureUnit}) == $FAHRENHEIT"
-            // Each Compare excludes the other: with a plain "available" second, the runtime drew the
-            // Default whenever the first failed (seen on the emulator).
-            condition(
-                listOf(
-                    "temperature_fahrenheit" to "$available && $fahrenheit",
-                    "weather_available" to "$available && !($fahrenheit)",
-                ),
-                default = { text(temperature, palette.text, "$MISSING°") },
-            ) { index ->
-                text(temperature, palette.text, if (index == 0) "%d°F" else "%d°", sources.temperature)
-            }
             row("steps", sources.steps, palette)
             val heart = texts.getValue("heart")
             val heartIcon = icons.getValue("heart")
@@ -346,27 +309,39 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
         }
     }
 
+    // Shaped like Google's Weather sample: each Compare reads one data source or one comparison, and
+    // the other case is its Default. A Pixel Watch 4 drew both Defaults of the earlier form, whose
+    // Compares chained && and ! (design/README.md).
     private fun Xml.weather(palette: Palette) {
         val box = design.info.icons.getValue("weather")
-        val available = "(${sources.weatherAvailable})"
-        val isDay = "(${sources.weatherIsDay})"
-        val branches = WEATHER_ICONS.flatMap { (code, icons) ->
-            val (day, night) = icons
-            val matches = "$available && (${sources.weatherCondition} == $code)"
-            if (night == null) {
-                listOf(Triple("weather_$code", matches, day))
-            } else {
-                listOf(
-                    Triple("weather_${code}_day", "$matches && $isDay", day),
-                    Triple("weather_${code}_night", "$matches && !$isDay", night),
-                )
-            }
-        }
+        val temperature = design.info.texts.getValue("temperature")
         val icon: Xml.(String) -> Unit = { name ->
             partImage(name, box.x, box.y, box.w.roundToInt(), box.h.roundToInt(), tint = argb(palette.icon))
         }
-        condition(branches.map { it.first to it.second }, default = { icon(UNKNOWN_WEATHER) }) { index ->
-            icon(branches[index].third)
+        condition(listOf("weather_available" to sources.weatherAvailable), default = {
+            element("Group", "name" to "weather_missing", *full()) {
+                icon(UNKNOWN_WEATHER)
+                text(temperature, palette.text, "$MISSING°")
+            }
+        }) { _ ->
+            element("Group", "name" to "weather_shown", *full()) {
+                val codes = WEATHER_ICONS.map { (code, _) -> "weather_$code" to "${sources.weatherCondition} == $code" }
+                condition(codes, default = { icon(UNKNOWN_WEATHER) }) { index ->
+                    val (code, icons) = WEATHER_ICONS[index]
+                    val (day, night) = icons
+                    if (night == null) {
+                        icon(day)
+                    } else {
+                        condition(listOf("weather_${code}_day" to sources.weatherIsDay), default = { icon(night) }) { _ ->
+                            icon(day)
+                        }
+                    }
+                }
+                val fahrenheit = listOf("temperature_fahrenheit" to "${sources.temperatureUnit} == $FAHRENHEIT")
+                condition(fahrenheit, default = { text(temperature, palette.text, "%d°", sources.temperature) }) { _ ->
+                    text(temperature, palette.text, "%d°F", sources.temperature)
+                }
+            }
         }
     }
 
@@ -402,7 +377,7 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
             "x" to (box.right - width).roundToInt(),
             "y" to box.y.roundToInt(),
             "width" to width,
-            "height" to kotlin.math.ceil(box.h).toInt(),
+            "height" to ceil(box.h).toInt(),
         ) {
             element("Text", "align" to "END") {
                 val font = arrayOf(
@@ -478,12 +453,12 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
         private const val TEXT_BOX_WIDTH = 100
         private const val TEXT_SIZE_LIMIT = 30.0
         private const val EPSILON = 1e-6
+        private const val SHADE_STEP = 2.0
         private const val MISSING = "--"
         private const val UNKNOWN_WEATHER = "w_unknown"
 
         // [WEATHER.TEMPERATURE_UNIT]: 1 Celsius, 2 Fahrenheit.
         private const val FAHRENHEIT = 2
-        private val DEPTH_ONLY = setOf("glare")
 
         // [WEATHER.CONDITION] → the icon by day and, where it differs, by night.
         val WEATHER_ICONS: List<Pair<Int, Pair<String, String?>>> = listOf(
@@ -508,6 +483,8 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
             require(color.matches(Regex("#[0-9A-Fa-f]{6}"))) { "expected #RRGGBB, got $color" }
             return "#FF" + color.substring(1).uppercase()
         }
+
+        fun argb(color: String, alpha: Double): String = "#%02X".format(alpha255(alpha)) + argb(color).substring(3)
 
         fun alpha255(alpha: Double) = (alpha * 255).roundToInt()
     }

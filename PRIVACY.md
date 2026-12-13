@@ -1,6 +1,6 @@
 # Privacy Policy — Cue: React & Act
 
-*Last updated: 2026-12-12. Applies to the Android app `app.cue.launcher`, on phones, on Wear OS
+*Last updated: 2026-12-13. Applies to the Android app `app.cue.launcher`, on phones, on Wear OS
 watches and on TVs, developed by Jaroslav Sazma ([contact](#contact)).*
 
 **Cue: React & Act itself sends nothing to its developer or to any third party.** The app has no
@@ -181,9 +181,8 @@ never contacts Home Assistant itself, and while it is closed nothing is asked.
 
 The watch face the watch app brings, Cue: Watch, is a package of images and text with no code at
 all: Wear OS draws it and fills in the time, the date, the battery level, the step count, the heart
-rate and the weather the watch already has, and, unless *Depth on tilt* is *Off*, how the watch is
-tilted while its screen is on, which moves the face's layers. The face only shows them; it stores
-nothing, sends nothing and contacts nothing.
+rate and the weather the watch already has. The face only shows them; it stores nothing, sends
+nothing and contacts nothing.
 
 ## The vault
 

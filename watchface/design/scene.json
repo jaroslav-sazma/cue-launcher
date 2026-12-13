@@ -78,8 +78,8 @@
    }
   ]
  },
- "tilt_frame": {
-  "setting": "ListConfiguration id=\"rotation\" (Dial rotation); configurations must not nest in the scene, so the tree reads it through a Condition on [CONFIGURATION.rotation]",
+ "dial_rotation": {
+  "setting": "ListConfiguration id=\"rotation\" (Dial rotation); the tree reads it through Conditions and Transforms on [CONFIGURATION.rotation]",
   "options": {
    "0": {
     "angle_deg": 10,
@@ -107,39 +107,6 @@
   ],
   "note": "Digits, plate, well with its readouts and the date are drawn in a frame rotated by the rotation angle (clockwise) around the centre. Groups with \"rotate_deg\": \"ROT\" turn by the chosen option's angle. Images and masks with \"{rot}\" in the file name have a file and a position of their own per option (by_rotation, keys r10 / r0 / rm10)."
  },
- "tilt_model": {
-  "depth": {
-   "setting": "ListConfiguration id=\"depth\" (Depth on tilt)",
-   "default": "2",
-   "options": [
-    {
-     "id": "0",
-     "key": "off",
-     "k": 0
-    },
-    {
-     "id": "1",
-     "key": "subtle",
-     "k": 1.0
-    },
-    {
-     "id": "2",
-     "key": "medium",
-     "k": 1.5
-    },
-    {
-     "id": "3",
-     "key": "strong",
-     "k": 2.0
-    }
-   ]
-  },
-  "t": "tx, ty in -1..1: tx = clamp((angle_x - neutral_x) / 27°, -1, 1), ty likewise, with the angles in degrees and a dead zone of ±2° around the neutral. tx = +1 when the edge at 3 o'clock comes closer to the eye; ty = +1 when the edge at 6 o'clock does. Signs and the neutral angle are calibrated on the watch (README.md).",
-  "translate": "group offset = (a·k·tx, a·k·ty), a in px is the group's gyro.translate_per_t",
-  "light": "light-driven shadow offsets = (-h·k·tx, -h·k·ty), h is the element's gyro.light_per_t (the minus sign is already in the formula)",
-  "rotate": "angle = (rx·tx + ry·ty)·k degrees clockwise, gyro.rotate_per_t = [rx, ry]",
-  "alpha": "alpha = clamp(alpha + p·k·tx, 0, 1), p is the element's gyro.alpha_per_t and alpha its own alpha"
- },
  "active": [
   {
    "type": "background",
@@ -149,9 +116,6 @@
    "type": "group",
    "name": "wall",
    "comment": "The ring's inner wall as a whole disc. The dial above it is clipped by the r 209 mask, so the wall only shows between the ring and the dial.",
-   "gyro": {
-    "translate_per_t": 3
-   },
    "children": [
     {
      "type": "image",
@@ -160,27 +124,27 @@
      "x": -28,
      "y": -28,
      "w": 512,
-     "h": 512,
-     "gyro": {
-      "rotate_per_t": [
-       20,
-       18
-      ]
-     },
-     "pivot": [
-      0.5,
-      0.5
-     ]
+     "h": 512
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "name": "wall_digits",
+   "comment": "The digits run on over the ring's inner wall, between the dial (r 209) and the ring (r 214), which hide them everywhere else, so they reach the edge unbroken.",
+   "children": [
+    {
+     "type": "dynamic",
+     "name": "digits",
+     "variant": "fill",
+     "rotate_deg": "ROT"
     }
    ]
   },
   {
    "type": "group",
    "name": "dial",
-   "comment": "The dial with the plate: one rigid piece, depth 16 px.",
-   "gyro": {
-    "translate_per_t": 8
-   },
+   "comment": "The dial with the plate, 16 px below the cover glass.",
    "masked_by": "mask_dial",
    "children": [
     {
@@ -200,17 +164,7 @@
      "y": -28,
      "w": 512,
      "h": 512,
-     "gyro": {
-      "rotate_per_t": [
-       40,
-       36
-      ]
-     },
-     "pivot": [
-      0.5,
-      0.5
-     ],
-     "comment": "sunburst; only its sheen turns"
+     "comment": "sunburst"
     },
     {
      "type": "group",
@@ -230,9 +184,6 @@
        "type": "image",
        "name": "well_shadow_under",
        "file": "layers/well_shadow_under_{rot}.png",
-       "gyro": {
-        "light_per_t": 2
-       },
        "by_rotation": {
         "r10": {
          "x": 41,
@@ -264,10 +215,7 @@
      "y": -92,
      "w": 640,
      "h": 640,
-     "gyro": {
-      "light_per_t": 10
-     },
-     "comment": "the ring's inner shadow, the light-dependent part"
+     "comment": "the ring's inner shadow, the part the light casts"
     },
     {
      "type": "image",
@@ -340,9 +288,6 @@
        "type": "image",
        "name": "well_shadow_over",
        "file": "layers/well_shadow_over_{rot}.png",
-       "gyro": {
-        "light_per_t": 2
-       },
        "by_rotation": {
         "r10": {
          "x": 51,
@@ -388,16 +333,6 @@
        "y": -28,
        "w": 512,
        "h": 512,
-       "gyro": {
-        "rotate_per_t": [
-         40,
-         36
-        ]
-       },
-       "pivot": [
-        0.5,
-        0.5
-       ],
        "comment": "sunburst seen through the milk glass (blurred beforehand)"
       }
      ]
@@ -406,7 +341,8 @@
      "type": "image",
      "name": "plate",
      "file": "layers/plate_{rot}.png",
-     "comment": "milk glass: gradient, milk, grain",
+     "alpha": 0.4,
+     "comment": "milk glass: gradient, milk, grain; its alpha darkens it towards the dial, and ring_milk takes the same",
      "by_rotation": {
       "r10": {
        "x": 91,
@@ -446,9 +382,6 @@
        "type": "group",
        "x": -5,
        "y": 9,
-       "gyro": {
-        "light_per_t": 3
-       },
        "children": [
         {
          "type": "dynamic",
@@ -471,9 +404,6 @@
      "name": "plate_edge_glint",
      "file": "layers/plate_edge_glint_{rot}.png",
      "alpha": 0.44,
-     "gyro": {
-      "alpha_per_t": -0.22
-     },
      "by_rotation": {
       "r10": {
        "x": 91,
@@ -552,10 +482,7 @@
      "x": -92,
      "y": -92,
      "w": 640,
-     "h": 640,
-     "gyro": {
-      "light_per_t": 10
-     }
+     "h": 640
     },
     {
      "type": "image",
@@ -585,9 +512,6 @@
        "x": -4.8,
        "y": 8,
        "alpha": 0.55,
-       "gyro": {
-        "light_per_t": 8
-       },
        "children": [
         {
          "type": "dynamic",
@@ -621,9 +545,6 @@
        "x": -6,
        "y": 10,
        "alpha": 0.62,
-       "gyro": {
-        "light_per_t": 10
-       },
        "children": [
         {
          "type": "dynamic",
@@ -658,10 +579,7 @@
   {
    "type": "group",
    "name": "ring",
-   "comment": "Ring of clear glass, depth 6 px.",
-   "gyro": {
-    "translate_per_t": 3
-   },
+   "comment": "Ring of clear glass, 6 px thick.",
    "children": [
     {
      "type": "image",
@@ -674,9 +592,86 @@
     },
     {
      "type": "group",
-     "name": "ring_refraction",
+     "name": "ring_plate",
      "masked_by": "mask_ring",
-     "comment": "Plate and digits seen through the ring's glass: apparent depth 12.7 px from refraction. The mask moves with the ring, the content 3.35·k more.",
+     "comment": "The plate seen through the ring's glass.",
+     "children": [
+      {
+       "type": "mask",
+       "name": "mask_ring",
+       "file": "masks/mask_ring.png",
+       "x": -28,
+       "y": -28,
+       "w": 512,
+       "h": 512
+      },
+      {
+       "type": "image",
+       "name": "ring_milk",
+       "file": "layers/ring_milk_{rot}.png",
+       "alpha": 0.4,
+       "by_rotation": {
+        "r10": {
+         "x": 92,
+         "y": -24,
+         "w": 388,
+         "h": 504
+        },
+        "r0": {
+         "x": 138,
+         "y": -24,
+         "w": 342,
+         "h": 504
+        },
+        "rm10": {
+         "x": 92,
+         "y": -24,
+         "w": 388,
+         "h": 504
+        }
+       }
+      }
+     ]
+    },
+    {
+     "type": "image",
+     "name": "ring_sheen",
+     "file": "layers/ring_sheen.png",
+     "x": -28,
+     "y": -28,
+     "w": 512,
+     "h": 512,
+     "alpha": 0.2
+    },
+    {
+     "type": "image",
+     "name": "ring_edge",
+     "file": "layers/ring_edge.png",
+     "alpha": 0.35,
+     "x": 12,
+     "y": 12,
+     "w": 432,
+     "h": 432
+    },
+    {
+     "type": "radial_shade",
+     "name": "edge_shade",
+     "color": "#000000",
+     "stops": [
+      [210, 0],
+      [212, 0.5],
+      [214, 0.92],
+      [217, 1],
+      [228, 1]
+     ],
+     "comment": "Darkens the ring's glass to black from r 217, so the face melts into the black bezel. It lies above wall_digits and darkens them by 25–90 % over r 211–214; only ring_digits, drawn above it, stay clear of it. Stops are [radius px, alpha], linear between them; it starts at r 210, outside the dial (r 209) and the readouts' and the date's boxes (r 201)."
+    },
+    {
+     "type": "group",
+     "name": "ring_digits",
+     "masked_by": "mask_ring",
+     "alpha": 0.6,
+     "comment": "The digits seen through the ring's glass, magnified by its refraction.",
      "children": [
       {
        "type": "mask",
@@ -689,92 +684,28 @@
       },
       {
        "type": "group",
-       "gyro": {
-        "translate_per_t": 3.35
-       },
+       "scale": 1.018,
+       "pivot": [
+        228,
+        228
+       ],
        "children": [
         {
-         "type": "image",
-         "name": "ring_milk",
-         "file": "layers/ring_milk_{rot}.png",
-         "by_rotation": {
-          "r10": {
-           "x": 92,
-           "y": -24,
-           "w": 388,
-           "h": 504
-          },
-          "r0": {
-           "x": 138,
-           "y": -24,
-           "w": 342,
-           "h": 504
-          },
-          "rm10": {
-           "x": 92,
-           "y": -24,
-           "w": 388,
-           "h": 504
-          }
-         }
-        },
-        {
-         "type": "group",
-         "scale": 1.018,
-         "pivot": [
-          228,
-          228
-         ],
-         "children": [
-          {
-           "type": "dynamic",
-           "name": "digits",
-           "variant": "ring",
-           "rotate_deg": "ROT"
-          }
-         ]
+         "type": "dynamic",
+         "name": "digits",
+         "variant": "ring",
+         "rotate_deg": "ROT"
         }
        ]
       }
      ]
-    },
-    {
-     "type": "image",
-     "name": "ring_sheen",
-     "file": "layers/ring_sheen.png",
-     "x": -28,
-     "y": -28,
-     "w": 512,
-     "h": 512,
-     "gyro": {
-      "rotate_per_t": [
-       20,
-       18
-      ]
-     },
-     "pivot": [
-      0.5,
-      0.5
-     ]
-    },
-    {
-     "type": "image",
-     "name": "ring_edge",
-     "file": "layers/ring_edge.png",
-     "x": 12,
-     "y": 12,
-     "w": 432,
-     "h": 432
     }
    ]
   },
   {
    "type": "group",
    "name": "hands",
-   "comment": "The hands lie at the height of the ring's top face and are the highest moving layer.",
-   "gyro": {
-    "translate_per_t": 3
-   },
+   "comment": "The hands lie at the height of the ring's top face.",
    "children": [
     {
      "type": "dynamic",
@@ -805,29 +736,6 @@
      "h": 456
     }
    ]
-  },
-  {
-   "type": "image",
-   "name": "vignette",
-   "file": "layers/vignette.png",
-   "x": -1,
-   "y": -1,
-   "w": 458,
-   "h": 458,
-   "comment": "fixed darkening at the display edge"
-  },
-  {
-   "type": "image",
-   "name": "glare",
-   "file": "layers/glare.png",
-   "x": 125,
-   "y": -1,
-   "w": 332,
-   "h": 203,
-   "gyro": {
-    "translate_per_t": -120
-   },
-   "comment": "the lamp's reflection on the cover glass; only while tilt is on"
   }
  ],
  "ambient": [
