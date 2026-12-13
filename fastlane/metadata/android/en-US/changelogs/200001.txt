@@ -1,0 +1,1 @@
+First release of Cue: React & Act for Wear OS 7, together with the phone launcher 1.4.0: the Cue: Watch face (glass dial, accent, depth on tilt, dial rotation), the Cue: widget with your phone's most important scenario and the watch app with all of them — tap to run an action, confirm a gate with a double pinch, save and find your parking spot.
