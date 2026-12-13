@@ -1790,14 +1790,16 @@ back into something readable — keep the copy that belongs to the build you are
    changed and the current one of the other, which Play otherwise withdraws. Upload
    `tv/build/outputs/bundle/release/tv-release.aab` there, and on a TV, or the TV emulator, check
    that the release APK installs over the previous one. A release of the TV launcher alone is tagged
-   `tv-v<versionName>` rather than `v<versionName>`; either way the GitHub release carries the TV's
-   APK, its SHA-256 and `tv/build/outputs/mapping/release/mapping.txt` when the TV launcher changed.
+   `tv-v<versionName>` rather than `v<versionName>`.
 7. Check that the APK carries the certificate published under
    [Verifying a download](README.md#verifying-a-download)
    (`apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk`), tag the commit
-   `v<versionName>` and attach to the GitHub release the APK, its SHA-256 (`shasum -a 256`) and the
-   `mapping.txt` of that build — for a release that brings the watch app, its APK, SHA-256 and
-   `watch/build/outputs/mapping/release/mapping.txt` too.
+   `v<versionName>` and attach to the GitHub release the current APK of every launcher — the
+   phone's, the TV's and the watch's, the ones that did not change included — each with its SHA-256
+   (`shasum -a 256`) and the `mapping.txt` of its build (`app/`, `tv/` and
+   `watch/build/outputs/mapping/release/`), so the latest release always holds all three for
+   someone downloading by hand and for Obtainium, which looks only at the latest one. An unchanged
+   launcher's files are the ones its own release carried.
 8. Read `SECURITY.md`, `PRIVACY.md` and `docs/security-audit.md` against what the release changed.
 
 ---
