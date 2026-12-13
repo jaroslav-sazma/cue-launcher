@@ -13,6 +13,7 @@ import app.cue.launcher.engine.haEventKeys
 import app.cue.launcher.engine.haEventOf
 import app.cue.launcher.engine.haEventSecretAccepted
 import app.cue.launcher.engine.haExtraText
+import app.cue.launcher.system.watch.WatchTrigger
 
 // Every extra is the sender's to choose, and the generic Bundle getter would instantiate whatever class
 // a value names: an unknown Parcelable throws out of onReceive, a Serializable runs its readObject. So
@@ -49,6 +50,7 @@ class HaEventReceiver : BroadcastReceiver() {
         }
         Log.i(TAG, "HA event: ${event.code} (op=${event.op}, fields=${event.fields.size})")
         graph.conditionMonitor.onHaEvent(event)
+        graph.watchMirror.publish(WatchTrigger.STEP)
     }
 
     private fun extrasOf(extras: Bundle): Map<String, Any?> {

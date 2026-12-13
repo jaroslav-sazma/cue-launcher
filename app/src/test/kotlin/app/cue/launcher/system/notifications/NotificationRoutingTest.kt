@@ -3,6 +3,7 @@ package app.cue.launcher.system.notifications
 import app.cue.launcher.data.scenario.Condition
 import app.cue.launcher.data.scenario.EndEvent
 import app.cue.launcher.data.scenario.Scenario
+import app.cue.launcher.data.scenario.Surface
 import app.cue.launcher.data.scenario.TemplateItem
 import app.cue.launcher.data.scenario.TemplateLayout
 import app.cue.launcher.data.scenario.TileContent
@@ -10,6 +11,7 @@ import app.cue.launcher.data.scenario.TileSize
 import app.cue.launcher.engine.PostedNotification
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -64,10 +66,30 @@ class NotificationRoutingTest {
         assertFalse(Watched(listOf(ending.copy(enabled = false)), waiting = emptyList()).listensTo(PARCEL_APP))
     }
 
+    @Test
+    fun `only a post a scenario on the watch listens to concerns the watch`() {
+        val parcel = scenarios.single().copy(
+            id = "parcel",
+            conditions = listOf(Condition.NotificationFrom(packageName = PARCEL_APP, durationSec = 600)),
+        )
+        val chat = parcel.copy(id = "chat", conditions = listOf(Condition.NotificationFrom(packageName = CHAT_APP)))
+        val onWatch = chat.copy(surfaces = listOf(Surface.PHONE, Surface.WATCH))
+
+        val phoneOnly = Watched(listOf(parcel, chat), waiting = emptyList())
+        val mixed = Watched(listOf(parcel, onWatch), waiting = emptyList())
+
+        assertNull(phoneOnly.forWatch)
+        assertTrue(mixed.wants(post(text = "Delivered")))
+        assertFalse(mixed.forWatch!!.wants(post(text = "Delivered")))
+        assertFalse(mixed.forWatch!!.listensTo(PARCEL_APP))
+        assertTrue(mixed.forWatch!!.wants(post(text = "Hi").copy(packageName = CHAT_APP)))
+    }
+
     private fun post(text: String) =
         PostedNotification(key = "k", packageName = PARCEL_APP, title = "Parcel", text = text)
 
     private companion object {
         const val PARCEL_APP = "com.example.parcel"
+        const val CHAT_APP = "com.example.chat"
     }
 }

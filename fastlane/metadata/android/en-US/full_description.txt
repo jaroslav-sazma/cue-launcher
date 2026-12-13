@@ -1,23 +1,28 @@
 Cue: React & Act is a launcher that shows what you need right now, and you are the one who decides what "right now" means. Every tile at the top of the home screen is a small scenario of your own: a few conditions, and the tile that should appear while they hold. A meeting in your calendar starts and a button to silence the phone is there; once the meeting ends, a button to turn the sound back on takes its place. You come home and connect to your Wi-Fi, and a button to unlock the front door appears, because Cue: React & Act can optionally talk to your own Home Assistant. Nothing is guessed or learned behind your back: if a tile is on the screen, one of your rules put it there.
 
-THE HOME SCREEN
+ON YOUR PHONE
+
+The home screen
 The home screen has three parts. At the top is the dynamic area your scenarios fill. Its tiles come and go as your day moves along, and a tile can be a button, a piece of text taken from a notification (a pickup code, an amount, a time), the launcher's clock, calendar or media player, or any app widget. Below it is a calm, static zone for the apps and widgets you always want in the same place; the launcher never rearranges them. At the bottom sits the dock with your everyday apps. A swipe up from anywhere opens the app drawer with search.
 
-THE WIDGET PAGE
-Left of the home screen there is a page just for widgets: a scrollable column where you stack as many as you like, in the order you like, with a dock of its own at the bottom. The idea is to keep the home screen light and give the organised side of your day a place of its own: mail, calendar, tasks, notes, whatever helps you plan and get work done.
+The widget page
+Left of the home screen there is a page just for widgets: a scrollable column where you stack as many as you like, in the order you like, with a dock of its own at the bottom. It keeps the home screen light and gives mail, calendar, tasks and notes a place of their own.
+
+Make it yours
+Icons can stay as they are, come from an icon pack, or be drawn as tinted monochrome icons for a calmer screen. If you prefer solid surfaces to the frosted glass, switch to the opaque design. A swipe from right to left opens whatever you pick. Your setup, scenarios included, exports to a single file, so you can back it up or share a scenario.
+
+The Mac bridge
+Pair Cue: React & Act with Cue: Relay & Reply, its free companion app for the Mac, and the notifications you choose appear on the Mac, where a reply or a dismissal flows back to the phone. Swap selected text and the clipboard with the Mac, let scenarios react to the Mac being nearby or locked, or lock it. The two devices talk directly to each other, end-to-end encrypted — no server in between.
 
 ON YOUR TV
-Cue: React & Act also comes as a launcher for Google TV and Android TV, built for the remote and for speed. Continue watching gathers what you have in progress across your streaming apps into one row, with a filter by service or by how much time you have; OK takes you straight back into the title. News and Discover show what is new in your country's catalogues, with a Streaming Availability API key of your own. Add a row of the TV's inputs, let scenes reshape the home screen by time of day, and manage it all from the phone over your own network. Optional switches make it the TV's home screen, with Google TV's Assistant still working, and bring unfinished YouTube videos into Continue watching.
+Cue: React & Act also comes as a launcher for Google TV and Android TV, built for the remote and for speed. Continue watching gathers what you have in progress across your streaming apps into one row; OK takes you straight back into the title. News and Discover show what is new in your country's catalogues, with a Streaming Availability API key of your own. Add a row of the TV's inputs, let scenes reshape the home screen by time of day, and manage it all from the phone over your own network. Optional switches make it the TV's home screen, with Google TV's Assistant still working, and bring unfinished YouTube videos into Continue watching.
 
-MAKE IT YOURS
-In the settings you can shape how the launcher looks and behaves. Icons can stay as they are, come from an icon pack, or be drawn as tinted monochrome icons for a calmer screen. If you prefer solid surfaces to the frosted glass, switch to the opaque design. And a swipe from right to left can do whatever you pick, for example open the Home Assistant app or any other app you reach for often. Your setup, scenarios included, exports to a single file, so you can back it up or share a scenario with someone else.
-
-THE MAC BRIDGE
-Pair Cue: React & Act with Cue: Relay & Reply, its free companion app for the Mac, and the notifications you choose appear on the Mac, where a reply or a dismissal flows back to the phone. Send selected text or your clipboard to the Mac, fetch the Mac's clipboard, and use the new scenario pieces: the conditions "Mac nearby" and "Mac locked", and the action "Lock the Mac". The two devices talk directly to each other, end-to-end encrypted — no server in between.
+ON YOUR WATCH
+A Wear OS watch can show your scenarios too: the one that matters most sits in the Cue: widget beside the watch face, and the watch app lists them all — a tap runs the action on the phone in your pocket. Remember where you parked from the wrist. The watch app brings its own face, Cue: Watch.
 
 PRIVATE BY DESIGN
 No account, no ads, no telemetry. Everything happens on your device; the only network traffic goes to your own Home Assistant, if you set one up, to your own Mac, if you pair one, and, on the TV, to the news API with your own key and, with YouTube resume detection on, to YouTube for thumbnails. Permissions are asked for only when you set up something that needs them, and saying no turns off just that one thing.
 
-Requires Android 17 or newer on phones; the TV launcher runs on Google TV and Android TV 14 or newer. Free software under GPL-3.0-or-later.
+Requires Android 17 or newer on phones; the TV launcher runs on Google TV and Android TV 14 or newer, the watch app on Wear OS 7 or newer. Free software under GPL-3.0-or-later.
 
 Cue: React & Act is not affiliated with Home Assistant, Nabu Casa, Google or Apple.

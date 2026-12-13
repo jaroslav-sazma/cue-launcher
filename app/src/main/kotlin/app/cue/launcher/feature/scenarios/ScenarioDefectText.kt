@@ -78,6 +78,11 @@ fun defectText(defect: ScenarioDefect): String = when (defect) {
     is ScenarioDefect.InvalidHaEntity -> stringResource(R.string.defect_ha_entity, defect.entity)
 
     is ScenarioDefect.TooLong -> stringResource(R.string.defect_too_long, defect.field, defect.max)
+
+    ScenarioDefect.NoSurface -> stringResource(R.string.defect_no_surface)
+
+    is ScenarioDefect.WatchUnsupported ->
+        stringResource(R.string.defect_watch_unsupported, watchBlocksText(defect.blocks))
 }
 
 @Composable

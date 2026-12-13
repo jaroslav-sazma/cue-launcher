@@ -39,6 +39,7 @@ internal const val FIELD_EXTRACT = "extract"
 internal const val FIELD_EXTRACT_KIND = "kind"
 internal const val FIELD_CONTENT = "content"
 internal const val FIELD_TV = "tv"
+internal const val FIELD_SURFACES = "surfaces"
 
 // A missing type reads as an empty name. An until that is not an object is left to the decoder,
 // which rejects the scenario as unreadable.

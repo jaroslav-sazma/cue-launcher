@@ -289,6 +289,21 @@ private fun ScenarioBadge(
                     contentDescription = stringResource(R.string.scenarios_pinned_badge, position + 1),
                 )
             }
+            // A scenario only on the watch is still listed under its size, though the phone never shows it.
+            if (scenario.showsOnWatch) {
+                GlyphIcon(
+                    name = GLYPH_WATCH,
+                    size = Tokens.Settings.badgeGlyph,
+                    tint = LocalContentColor.current,
+                    contentDescription = stringResource(
+                        if (scenario.showsOnPhone) {
+                            R.string.scenarios_watch_badge
+                        } else {
+                            R.string.scenarios_watch_only_badge
+                        },
+                    ),
+                )
+            }
             Text(text = text, style = MaterialTheme.typography.labelSmall)
         }
     }
@@ -315,3 +330,4 @@ internal fun MenuItem(
 
 internal const val GLYPH_MENU = "dots-vertical"
 private const val GLYPH_PIN = "pin"
+private const val GLYPH_WATCH = "watch"

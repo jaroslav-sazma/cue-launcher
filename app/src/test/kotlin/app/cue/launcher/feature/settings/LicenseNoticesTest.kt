@@ -34,6 +34,31 @@ class LicenseNoticesTest {
         assertTrue(notice.contains("section 7(c)") && notice.contains("section 7(e)"))
     }
 
+    // Licensee admits the Play services libraries only by exact version, on the strength of this
+    // permission; without it the phone launcher's APK could not be conveyed under the GPL.
+    @Test
+    fun `the notice permits linking the Play services libraries the app is built with`() {
+        val notice = File(REPO_ROOT, "NOTICE").readText().replace(Regex("\\s+"), " ")
+        val build = File(REPO_ROOT, "app/build.gradle.kts").readText()
+        val pinned = Regex("\"(play-services-[a-z]+)\" to").findAll(build).map { it.groupValues[1] }.toList()
+
+        assertTrue(notice.contains("Additional permission under section 7"))
+        assertTrue(pinned.isNotEmpty()) { "no Play services library pinned in app/build.gradle.kts" }
+        pinned.forEach { artifact -> assertTrue(notice.contains(artifact)) { "$artifact is not named in NOTICE" } }
+    }
+
+    // The phone and the watch link the same Play services client, so a bump has to move both pins.
+    @Test
+    fun `the phone and the watch pin the same Play services libraries at the same versions`() {
+        fun pins(module: String): List<String> {
+            val build = File(REPO_ROOT, "$module/build.gradle.kts").readText()
+            return Regex("\"(play-services-[a-z]+)\" to ([^,\\n]+)").findAll(build).map { it.value }.toList()
+        }
+
+        assertTrue(pins("app").isNotEmpty())
+        assertEquals(pins("app"), pins("watch"))
+    }
+
     private fun sourceOf(asset: String): File =
         File(REPO_ROOT, asset).takeIf(File::isFile) ?: File(REPO_ROOT, "LICENSES/$asset")
 

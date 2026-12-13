@@ -1,15 +1,16 @@
 # Privacy Policy — Cue: React & Act
 
-*Last updated: 2026-12-09. Applies to the Android app `app.cue.launcher`, on phones and on TVs,
-developed by Jaroslav Sazma ([contact](#contact)).*
+*Last updated: 2026-12-12. Applies to the Android app `app.cue.launcher`, on phones, on Wear OS
+watches and on TVs, developed by Jaroslav Sazma ([contact](#contact)).*
 
 **Cue: React & Act itself sends nothing to its developer or to any third party.** The app has no
 telemetry, no analytics, no ads, no crash reporting and no accounts. Everything it reads is
 processed on your device. The only data the app sends goes to your own Home Assistant, if you set
-one up, to your own Mac, if you pair one through the optional Mac bridge, and to your own TV, if you
-manage one from the phone; on a TV, to the streaming catalogue you ask with a key of your own, if
-you turn News on, and to the servers the pictures in its rows come from. All of it is listed below;
-the TV under [On a TV](#on-a-tv).
+one up, to your own Mac, if you pair one through the optional Mac bridge, to your own TV, if you
+manage one from the phone, and to your own watch, if you pair one with Cue: React & Act on it; on a
+TV, to the streaming catalogue you ask with a key of your own, if you turn News on, and to the
+servers the pictures in its rows come from. All of it is listed below; the watch under
+[A Wear OS watch](#a-wear-os-watch), the TV under [On a TV](#on-a-tv).
 
 ## On-device processing
 
@@ -21,13 +22,13 @@ search), notifications (for notification triggers, including the end of one, for
 app's current notifications as a sample when you build a rule that pulls a value out of them, and,
 if you switch them on, the count badges on app icons), what the music player you picked for the
 media widget is playing — title, artist, cover — so the widget can show and control it, and the
-phone's location at the moment you tap a tile that remembers a place. This information is used
-solely to decide which tiles to show, what to display on them and which icons carry a badge, and to
-open a remembered place in your maps app when you ask for it. The location is read once per tap,
-never in the background and never followed. A sample notification is held only while the rule's
-form is open and is never saved; the rule keeps only the word or two it looks for, never anything
-from the notification's title, where a sender's name usually is. Denying a permission only disables
-the feature that needs it.
+phone's location at the moment you tap a tile that remembers a place (or the watch's, for a tap on
+the watch, below). This information is used solely to decide which tiles to show, what to display on
+them and which icons carry a badge, and to open a remembered place in your maps app when you ask for
+it. The location is read once per tap, never in the background and never followed. A sample
+notification is held only while the rule's form is open and is never saved; the rule keeps only the
+word or two it looks for, never anything from the notification's title, where a sender's name
+usually is. Denying a permission only disables the feature that needs it.
 
 To scan a TV's pairing code the app uses the camera, after you allow it, and only while the
 scanner is on screen: each frame is searched for the code on the phone and dropped, and nothing of
@@ -110,6 +111,79 @@ to that configuration, a scene you switch on or off, and the News key if you ent
 the phone's device name, which the TV lists among its paired phones. Everything on the connection is
 encrypted with keys only the two devices hold. If the TV is not at its last address, the phone
 looks for it on the home network for a few seconds by the service it announces.
+
+## A Wear OS watch
+
+Cue: React & Act also comes as an app for Wear OS watches. It works only together with the app on
+the phone the watch is paired with and evaluates nothing itself: what it shows comes from the phone,
+and what you tap on it goes back to the phone. The two exchange the version of each app, so that
+each can tell whether the other has Cue: React & Act installed and up to date, and, once you have
+scenarios that show on the watch, what the watch is to show: for each such scenario its name, the
+texts of its tile — with what the event that started it brought, such as a notification's title and
+text, and a dash in place of a Home Assistant state — the labels of its buttons, the names of their
+icons, whether each button runs on the phone or opens an app or a link on the watch and which, and
+the times from and until which the tile shows. A notification's title and text go to the watch this
+way whatever the phone's lock screen hides of them and whether or not Wear OS passes that app's
+notifications to the watch: what reaches the watch is what the scenarios you put on it show, so
+choose them with that in mind. If a button shows a place you saved, its coordinates go with it, and
+only as part of that tile: they leave the watch with the tile, when the place's scenario ends or you
+close it — with the phone out of reach, once the watch hears from it again, and at the latest after
+the 48 hours the watch is told ahead. The phone sends this whenever it changes and while the watch
+app is open, and only to the paired watch; a phone without a watch with the app sends nothing. Of
+the exchange the phone remembers that a watch with the app has answered once, so that the scenario
+builder offers the watch, a fingerprint of what it last sent, so that it does not send the same
+again, and when you last closed each tile, so that a closed tile does not come back on the watch; it
+forgets those closings after nine days. *Remove watch* on its Watch screen forgets all three at
+once, deletes the scenarios that show only on the watch and leaves the ones that show on both on the
+phone alone.
+
+The phone and the watch talk through the Wear OS Data Layer of Google Play services, the channel
+Wear OS gives apps for this, and only with each other: the Data Layer connects only the same app,
+signed with the same key, on the phone and on the watches paired with it. Google Play services
+carries the messages over Bluetooth and, when the watch is not connected to the phone over
+Bluetooth, may carry them over Wi-Fi or relay them through Google's servers; that transport is
+Google's, under Google's own privacy policy. Google Play services keeps the last content the phone
+sent on both devices until the next replaces it, or until *Remove watch* deletes it, which clears it
+on the watch too. The watch app contacts nothing else and keeps only the last content the phone
+sent, so that it can show it without the phone, what it last learnt about the phone's app — whether
+it is installed and whether its version fits the watch app's — so that the widget can say so without
+asking again, and whether you have refused its precise location, so that it offers the watch's
+settings rather than ask in vain. *Install on watch* asks the watch to open the Play Store there, or
+opens it on the phone instead.
+
+A tap on the watch sends the phone only which scenario and which button you tapped, a short
+fingerprint of that button as the phone drew it (made from its label and actions, so the phone can
+tell it changed), and whether you confirmed it on the watch; the phone runs what its own scenario
+has there and answers whether it worked. Nothing is queued: with the phone out of reach the tap is
+simply refused. A button that opens something on the phone's screen first gets a single-use link
+from the phone, a random code that the phone keeps in memory for at most a minute and that names
+nothing; the watch hands it to the phone's Wear OS companion app, which opens it on the phone. An
+app or a link the watch can open itself opens on the watch, and nothing about it reaches the phone.
+*Remember the place* tapped on the watch reads the watch's location, once, at that tap and only
+while its screen is in front: the watch first asks the phone whether a scenario waits for a place,
+asks for its precise location permission if it does not have it yet, with the reason shown first,
+and then sends the phone that one position — latitude, longitude, its accuracy and when it was taken
+— over the same Data Layer, together with which button you tapped. The phone saves it as it saves a
+place read on the phone, in the scenario the save starts, and the watch keeps nothing of it but the
+tile that then shows the place. Wear OS may take that position from the phone while the watch is
+connected to it, and takes it from the watch's own GPS otherwise. Denying the permission on the
+watch only stops remembering the place from the watch; everything else works. A button whose other
+actions need the phone's screen still asks you to do it in Cue: on the phone.
+
+While the watch app is open and shows a scenario with a Home Assistant state — a value in its text,
+or a button that follows its entity — it asks the phone for those states every 3 seconds, and every
+second for a few seconds after you tap such a scenario. The question names only the scenarios and
+the fingerprints of their buttons. The phone reads the states from your Home Assistant, as it does
+for its own tiles, and answers with them: each state, the name of the icon it draws, whether it is
+active, and the scenario's texts and labels with the values filled in. The watch keeps the answer in
+memory only, shows it for at most 10 seconds and forgets it when you leave the app; the watch app
+never contacts Home Assistant itself, and while it is closed nothing is asked.
+
+The watch face the watch app brings, Cue: Watch, is a package of images and text with no code at
+all: Wear OS draws it and fills in the time, the date, the battery level, the step count, the heart
+rate and the weather the watch already has, and, unless *Depth on tilt* is *Off*, how the watch is
+tilted while its screen is on, which moves the face's layers. The face only shows them; it stores
+nothing, sends nothing and contacts nothing.
 
 ## The vault
 
@@ -309,10 +383,11 @@ layout and the list of hidden apps.
 
 ## Network
 
-On a phone, the app's own network traffic goes only to your Home Assistant instance, to the Mac
-you paired and to the TVs you manage, and only if you set them up; what a TV contacts is described
-under [On a TV](#on-a-tv). What goes to the Mac and to a TV is described under *The Mac bridge* and
-*Managing a TV* above; for Home Assistant:
+On a phone, the app's own network traffic goes only to your Home Assistant instance, to the Mac you
+paired and to the TVs you manage, and only if you set them up; what a TV contacts is described under
+[On a TV](#on-a-tv), and what goes to a paired watch travels through Google Play services as
+described under [A Wear OS watch](#a-wear-os-watch). What goes to the Mac and to a TV is described
+under *The Mac bridge* and *Managing a TV* above; for Home Assistant:
 
 - **Finding the instance.** When you tap *Find my Home Assistant*, Android searches the local
   network for Home Assistant instances and shows you the ones it finds; the app learns only the one
@@ -324,7 +399,9 @@ under [On a TV](#on-a-tv). What goes to the Mac and to a TV is described under *
   you are also at home, follows those entities live. When an event — a notification, an alarm, a
   Bluetooth disconnect, a Home Assistant event — fires a scenario that also holds itself to such a
   state, the app reads the states of only the entities the fired scenarios' conditions name, once,
-  and gives up after three seconds. While you edit a Home Assistant action or condition it also
+  and gives up after three seconds. While the watch app is open, the phone reads the states its
+  cards show once each time the watch asks, every few seconds, as described under
+  [A Wear OS watch](#a-wear-os-watch). While you edit a Home Assistant action or condition it also
   reads the list of your entities once, and for an action the services your instance offers — with
   their Czech names too when the app is in Czech — to offer them in the form, and for a condition
   the current state of the one entity you typed in, to show it to you as you edit; the lists stay in

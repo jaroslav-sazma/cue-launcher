@@ -7,6 +7,7 @@ import app.cue.launcher.data.scenario.Scenario
 import app.cue.launcher.data.scenario.TapAction
 import app.cue.launcher.data.scenario.TemplateItem
 import app.cue.launcher.data.scenario.TileContent
+import app.cue.launcher.data.scenario.TriggerPayload
 
 fun haStateRefs(scenarios: List<Scenario>, activations: List<Activation>, now: Long): Set<String> {
     val byScenario = activations.associateBy(Activation::scenarioId)
@@ -14,7 +15,8 @@ fun haStateRefs(scenarios: List<Scenario>, activations: List<Activation>, now: L
         // A payload field whose name happens to contain a dot looks exactly like an entity id. The
         // event already carried its value, so reading it over REST would be a request for nothing.
         .flatMapTo(mutableSetOf()) { scenario ->
-            (haStateRefs(scenario.content) + haIconRefs(scenario.content)) - suppliedRefs(byScenario[scenario.id])
+            val supplied = byScenario[scenario.id]?.payload?.let(::suppliedRefs).orEmpty()
+            (haStateRefs(scenario.content) + haIconRefs(scenario.content)) - supplied
         }
 }
 
@@ -24,7 +26,7 @@ internal fun visibleScenarios(
     now: Long,
 ): List<Scenario> = scenarios.filter { scenario ->
     val activation = byScenario[scenario.id]
-    scenario.enabled && scenario.size in BENTO_SIZES &&
+    scenario.enabled && scenario.showsOnPhone && scenario.size in BENTO_SIZES &&
         (scenario.isFallback || activation?.isExpired(now) == false)
 }
 
@@ -61,8 +63,7 @@ fun haIconEntity(item: TemplateItem): String? {
 // that is on. Everything else keeps the ordinary icon colour.
 fun haAccentedEntities(content: TileContent, values: Map<String, String>): Set<String> =
     haIconRefs(content).filterTo(mutableSetOf()) { entity ->
-        val state = values["$HA_VALUE_NAMESPACE:$entity"]?.trim()?.lowercase()
-        state != null && state in ACTIVE_HA_STATES
+        values["$HA_VALUE_NAMESPACE:$entity"]?.trim()?.lowercase() in ACTIVE_HA_STATES
     }
 
 fun haStateRefOf(key: String): String? {
@@ -74,10 +75,10 @@ fun haStateRefOf(key: String): String? {
 fun haStateValues(states: Map<String, String>): Map<String, String> =
     states.mapKeys { (entity, _) -> "$HA_VALUE_NAMESPACE:${entity.trim().lowercase()}" }
 
-private fun suppliedRefs(activation: Activation?): Set<String> =
-    activation?.payload?.fields?.keys.orEmpty().mapNotNullTo(mutableSetOf(), ::haStateRefOf)
+internal fun suppliedRefs(payload: TriggerPayload): Set<String> =
+    payload.fields.keys.mapNotNullTo(mutableSetOf(), ::haStateRefOf)
 
-private val ACTIVE_HA_STATES = setOf(
+internal val ACTIVE_HA_STATES = setOf(
     "on",
     "open",
     "opening",

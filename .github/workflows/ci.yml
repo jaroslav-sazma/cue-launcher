@@ -41,8 +41,9 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
-          # android-37.1: Compose 1.13, and thus material3 1.5, needs minor API 37.1.
-          packages: 'platforms;android-37.1 build-tools;37.0.0'
+          # android-37.1: Compose 1.13, and thus material3 1.5, needs minor API 37.1; android-37.2:
+          # the watch launcher's Wear Compose 1.8 needs minor API 37.2.
+          packages: 'platforms;android-37.1 platforms;android-37.2 build-tools;37.0.0'
 
       # gradle/actions stays on v5 on purpose: from v6 its caching is a proprietary component under
       # Gradle's terms of use. renovate.json holds both uses below 6.
@@ -53,10 +54,11 @@ jobs:
       # missing keep rule shows up as a broken release, never as a broken debug build. Without
       # keystore.properties it comes out unsigned, which is all CI needs. The merged manifest,
       # dependency floor and license checks are named on their own rather than through `check`,
-      # which would also pull in the screenshot tests. :engine is a JVM module without variants, so
-      # lintRelease skips it and its lint is named as :engine:lint.
+      # which would also pull in the screenshot tests. :engine and :wearcontract are JVM modules
+      # without variants, so lintRelease skips them and their lint is named as :engine:lint and
+      # :wearcontract:lint.
       - name: Build + lint + tests + detekt + manifest, dependency floor and license checks
-        run: ./gradlew assembleDebug assembleRelease lintRelease :engine:lint test detekt verifyDebugMergedManifest verifyReleaseDependencyFloors licensee --stacktrace
+        run: ./gradlew assembleDebug assembleRelease lintRelease :engine:lint :wearcontract:lint test detekt verifyDebugMergedManifest verifyReleaseDependencyFloors licensee --stacktrace
 
       # Screenshot tests render through layoutlib and image parity between macOS (local) and Linux
       # (CI) is not verified yet, so this step does not block the build. Drop continue-on-error once
@@ -87,6 +89,10 @@ jobs:
             engine/build/test-results/**
             tv/build/reports/**
             tv/build/test-results/**
+            watch/build/reports/**
+            watch/build/test-results/**
+            wearcontract/build/reports/**
+            wearcontract/build/test-results/**
           if-no-files-found: ignore
 
   # The vault format's reference script against its shared vectors. It needs no Gradle, so it runs
@@ -113,7 +119,8 @@ jobs:
 
   # Sends the resolved Gradle dependency graph to GitHub, which is what lets Dependabot alerts see
   # vulnerable libraries in a Gradle project at all. Only for the default branch and only the
-  # release runtime of the app: alerts are about what ships, not about test or build tooling.
+  # release runtime of the phone and watch launchers: alerts are about what ships, not about test or
+  # build tooling.
   dependencies:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -135,10 +142,10 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
-          packages: 'platforms;android-37.1 build-tools;37.0.0'
+          packages: 'platforms;android-37.1 platforms;android-37.2 build-tools;37.0.0'
 
       - name: Submit the dependency graph
         uses: gradle/actions/dependency-submission@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
-          dependency-graph-include-projects: '^:app$'
+          dependency-graph-include-projects: '^:(app|watch)$'
           dependency-graph-include-configurations: '^releaseRuntimeClasspath$'

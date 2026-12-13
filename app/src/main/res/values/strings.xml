@@ -576,6 +576,7 @@
 
     <string name="builder_priority_section">Priority</string>
     <string name="builder_priority_note">A higher number = further left. It is only compared with scenarios of the same size.</string>
+    <string name="builder_priority_note_watch">A higher number = higher in the watch\'s list. It is compared with every scenario on the watch, whatever its size.</string>
     <string name="builder_priority_tiebreak">The same number = the one that activated later wins.</string>
     <string name="builder_priority_this">this scenario</string>
     <string name="builder_priority_fallback">behind scenarios with conditions</string>
@@ -593,6 +594,32 @@
     <string name="builder_position_note_floating">The tile lands wherever its priority takes it.</string>
     <string name="builder_position_note_fixed">The tile always sits in this slot and the rest flow around it. More scenarios can share the slot — the one with conditions comes before static content, then the higher priority decides. The last slot stays reserved for what overflows.</string>
     <string name="builder_position_shared">Position %1$d is shared with: %2$s. Whichever of them is running is drawn there.</string>
+
+    <string name="builder_surface_section">Where it shows</string>
+    <string name="builder_surface_phone">Phone</string>
+    <string name="builder_surface_both">Phone and watch</string>
+    <string name="builder_surface_both_short">Both</string>
+    <string name="builder_surface_watch">Watch only</string>
+    <string name="builder_surface_note_phone">The tile shows on this phone\'s home screen.</string>
+    <string name="builder_surface_note_watch">On the watch it shows in the Cue: widget, in the same order as here: scenarios with conditions first, then the higher priority.</string>
+    <string name="builder_surface_note_watch_only">Only the watch shows it; the phone\'s home screen leaves it out.</string>
+    <string name="builder_surface_blocked">It cannot show on the watch: %1$s.</string>
+    <string name="builder_surface_invalid">Not for the watch any more: %1$s. Choose Phone, or change it back.</string>
+    <string name="builder_surface_not_saved">Not saved — it cannot show on the watch: %1$s. Choose Phone, or undo the change.</string>
+    <string name="edit_watch_unsaved_title">Leave without saving?</string>
+    <string name="edit_watch_unsaved_detail">As it is now, the scenario could not show on the watch, so it has not been saved: %1$s. What was saved before stays.</string>
+    <string name="edit_watch_unsaved_fix">Go back and fix it</string>
+    <string name="edit_watch_unsaved_discard">Discard the changes</string>
+    <string name="builder_priority_watch_peers">On the watch</string>
+    <string name="builder_summary_surface">WHERE</string>
+    <string name="watch_block_launcher_widget">the watch shows Cue:\'s own layouts, not the clock, calendar or media widget</string>
+    <string name="watch_block_app_widget">an app\'s widget cannot be shown on a watch</string>
+    <string name="watch_block_large_tile">a large tile does not fit a watch</string>
+    <string name="watch_block_state">%1$s can change while you are not using the phone, without the phone noticing, so the watch could still show the scenario after it stopped holding</string>
+    <string name="watch_block_gate">%1$s is checked only when the event comes, so the tile may stay on the watch at most 15 minutes after it — keep “How long it stays visible” at 15 minutes or less</string>
+    <string name="watch_block_vault_unlock">a button unlocks the vault, which the watch never does</string>
+    <string name="watch_block_wifi_hint">for “at home”, a Home Assistant zone event works on the watch</string>
+    <string name="watch_block_ringer_hint">of the ringer modes only Do Not Disturb works on the watch</string>
 
     <string name="builder_summary_section">Summary · tap to edit</string>
     <string name="builder_summary_when">WHEN</string>
@@ -991,7 +1018,7 @@
     <string name="licenses_intro">Cue: and what it is built from, each under its own license. Tap one to read it in full.</string>
     <string name="licenses_missing">This license text is missing from the app. It is in the source repository.</string>
     <string name="licenses_notice_title">Notices and additional terms</string>
-    <string name="licenses_notice_covers">Copyright, the name and icon of Cue:, third-party material</string>
+    <string name="licenses_notice_covers">Copyright, the name and icon of Cue:, Google Play services, third-party material</string>
     <string name="licenses_gpl_title">GNU General Public License v3.0</string>
     <string name="licenses_gpl_covers">Cue: itself, version 3 or any later version</string>
     <string name="licenses_pictogrammers_title">Pictogrammers Free License</string>
@@ -1035,6 +1062,8 @@
     <string name="scenarios_row_meta">%1$s · priority %2$d</string>
     <string name="scenarios_row_meta_pinned">%1$s · priority %2$d · position %3$d</string>
     <string name="scenarios_pinned_badge">pinned to position %1$d</string>
+    <string name="scenarios_watch_badge">also on the watch</string>
+    <string name="scenarios_watch_only_badge">on the watch only</string>
     <string name="scenarios_incomplete_badge">!</string>
     <string name="scenarios_incomplete_hint">Missing: %1$s</string>
 
@@ -1170,6 +1199,8 @@
     <string name="defect_extract_marker_length">The until field of the value “%1$s” is longer than %2$d characters.</string>
     <string name="defect_ha_entity">“%1$s” is not a Home Assistant entity id, which looks like media_player.living_room.</string>
     <string name="defect_too_long">The field %1$s is longer than %2$d characters.</string>
+    <string name="defect_no_surface">The scenario shows neither on the phone nor on the watch — “surfaces” has to name at least one.</string>
+    <string name="defect_watch_unsupported">It cannot show on the watch: %1$s.</string>
     <string name="ha_title">Home Assistant</string>
     <string name="ha_section_connection">The connection</string>
     <string name="ha_section_credential">Access</string>
@@ -1493,6 +1524,38 @@
 
     <!-- TVs: managing Cue: React & Act on a TV from the phone -->
     <string name="scenarios_menu_tv">TVs</string>
+    <string name="scenarios_menu_watch">Watch</string>
+    <string name="watch_title">Watch</string>
+    <string name="watch_intro">Cue: React &amp; Act has an app for Wear OS watches that shows on the wrist what this phone sends it. Pair the watch with this phone in the watch\'s own companion app first.</string>
+    <string name="watch_checking">Looking for a watch…</string>
+    <string name="watch_no_play_services">Google Play services are missing or out of date on this phone. A watch reaches the phone only through them, so Cue: React &amp; Act cannot find one here. Everything else keeps working.</string>
+    <string name="watch_none">No watch is connected. Pair a Wear OS watch with this phone, keep it nearby and open this screen again.</string>
+    <string name="watch_section_connected">Connected watches</string>
+    <string name="watch_app_installed">Cue: installed</string>
+    <string name="watch_app_missing">Cue: not installed</string>
+    <string name="watch_app_watch_outdated">Cue: on the watch needs an update</string>
+    <string name="watch_app_phone_outdated">Cue: on the watch is newer: update Cue: React &amp; Act on this phone</string>
+    <string name="watch_install">Install on watch</string>
+    <string name="watch_update">Update on watch</string>
+    <string name="watch_check_again">Check again</string>
+    <string name="watch_remove_note">If you no longer use a watch with Cue:, remove it here, and this phone carries on as if it never had one.</string>
+    <string name="watch_remove">Remove watch</string>
+    <string name="watch_remove_title">Remove the watch?</string>
+    <string name="watch_remove_deleted">These scenarios show only on the watch and will be deleted:</string>
+    <string name="watch_remove_item">• %1$s</string>
+    <string name="watch_remove_none_deleted">No scenario shows only on the watch, so none will be deleted.</string>
+    <string name="watch_remove_phone_only">Scenarios set to Phone and watch will show on the phone only, and the builder will no longer offer the watch.</string>
+    <string name="watch_remove_comes_back">If Cue: stays installed on a watch, the phone finds it again the next time they connect and the watch option returns. Deleted scenarios don\'t.</string>
+    <string name="watch_remove_confirm">Remove</string>
+    <string name="watch_remove_cancel">Cancel</string>
+    <string name="watch_removed">Watch removed</string>
+    <string name="watch_remove_failed">The watch couldn\'t be removed. Try again.</string>
+    <string name="watch_store_opened">The Play Store opened on the watch</string>
+    <string name="watch_store_on_phone">Choose the watch in the Play Store to install it there</string>
+    <string name="watch_store_failed">Neither the watch nor this phone can open the Play Store</string>
+    <string name="watch_open_needs_launcher">Open Cue: to finish this — it needs a permission or a setting</string>
+    <string name="watch_open_locked">Nothing ran from your watch — the phone stayed locked</string>
+    <string name="watch_open_changed">Nothing ran from your watch — it changed on this phone. Try again.</string>
     <string name="tv_title">TVs</string>
     <string name="tv_intro">Edit the scenes, the dock, News and the look of Cue: React &amp; Act on a TV from here. The TV keeps the settings: what you edit here waits on this phone until the TV takes it.</string>
     <string name="tv_section_paired">Paired TVs</string>

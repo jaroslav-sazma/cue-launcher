@@ -106,6 +106,12 @@ import app.cue.launcher.system.safe.SafeVault
 import app.cue.launcher.system.safe.safeCopyDirectory
 import app.cue.launcher.system.notifications.NotificationListenerLink
 import app.cue.launcher.system.tvmanage.TvManagement
+import app.cue.launcher.system.watch.WatchHaStates
+import app.cue.launcher.system.watch.WatchMirror
+import app.cue.launcher.system.watch.WatchRemoval
+import app.cue.launcher.system.watch.WatchSeen
+import app.cue.launcher.system.watch.WatchTaps
+import app.cue.launcher.system.watch.WatchWakes
 import app.cue.launcher.system.UserProfiles
 import app.cue.launcher.system.logUnexpected
 import app.cue.launcher.system.widget.WidgetCatalog
@@ -217,6 +223,21 @@ interface AppGraph {
 
     // Resolved only when the TV screen opens; nothing of it runs anywhere else.
     val tvManagement: TvManagement
+
+    // Its every step reads the settings first and stops there while no watch was ever seen.
+    val watchMirror: WatchMirror
+
+    val watchWakes: WatchWakes
+
+    val watchSeen: WatchSeen
+
+    val watchRemoval: WatchRemoval
+
+    // Built at a watch's tap only; the executor behind it is the home screen's own.
+    val watchTaps: WatchTaps
+
+    // Built at the watch app's first request for Home Assistant states.
+    val watchHaStates: WatchHaStates
 
     @Provides
     @SingleIn(AppScope::class)

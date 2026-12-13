@@ -3,14 +3,17 @@ package app.cue.launcher.data.scenario
 import app.cue.launcher.engine.NOTIFICATION_VALUE_NAMESPACE
 import app.cue.launcher.engine.PostedNotification
 import app.cue.launcher.engine.notificationPayload
+import app.cue.launcher.engine.WatchRun
 import app.cue.launcher.engine.notificationTrigger
 import app.cue.launcher.engine.resolveTemplateValues
+import app.cue.launcher.engine.watchProjection
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
 import java.io.File
+import java.time.ZoneOffset
 
 class ScenarioFixturesTest {
 
@@ -337,6 +340,21 @@ class ScenarioFixturesTest {
         const val NOTIFICATION_UNTIL_WATCH = "notification-until-watch.json"
         const val VAULT = "vault-office.json"
         const val VAULT_OPEN = "vault-open.json"
+        const val WATCH_DOORBELL = "watch-doorbell.json"
+    }
+
+    @Test
+    fun `the watch doorbell opens the camera on the watch and asks before the gate`() {
+        val scenario = importedFixture(FixtureFile.WATCH_DOORBELL).single().scenario
+        val now = 1_000_000L
+        val ring = Activation(scenario.id, since = now, expiresAt = now + 120_000)
+
+        val entry = watchProjection(listOf(scenario), listOf(ring), now, ZoneOffset.UTC).entries.single()
+
+        assertEquals(listOf(Surface.PHONE, Surface.WATCH), scenario.surfaces)
+        assertEquals(listOf(WatchRun.WATCH_FIRST, WatchRun.ON_PHONE), entry.items.map { it.run })
+        assertEquals(listOf(false, true), entry.items.map { it.protected })
+        assertEquals(now + 120_000, entry.validUntil)
     }
 
     private companion object {

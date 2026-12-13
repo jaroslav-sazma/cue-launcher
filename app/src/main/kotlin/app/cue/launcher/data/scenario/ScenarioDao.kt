@@ -1,9 +1,10 @@
 package app.cue.launcher.data.scenario
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -24,12 +25,35 @@ interface ScenarioDao {
     @Query("SELECT COUNT(*) FROM scenario")
     suspend fun count(): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(scenario: ScenarioEntity)
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // Never a REPLACE: it deletes the row before inserting it, and the activation's cascade takes the
+    // scenario's tile with it. An upsert updates a stored row in place.
+    @Upsert
     suspend fun upsertAll(scenarios: List<ScenarioEntity>)
+
+    // A stored scenario keeps its showing tile through any other change, as the tile is drawn from it
+    // anew. Switched off, or started by other conditions, the old tile goes: the engine would keep a
+    // state's tile that an event's conditions now hold up. Compared with the stored row inside the
+    // write's transaction, so an activation the engine writes meanwhile is never deleted by an older
+    // comparison, and an autosave after such a change keeps the tile the engine started since.
+    @Transaction
+    suspend fun save(scenarios: List<Scenario>) {
+        val ending = scenarios.filter { saved ->
+            scenario(saved.id)?.toScenario()?.let { stored -> endsTile(stored, saved) } == true
+        }
+        upsertAll(scenarios.map(Scenario::toEntity))
+        ending.forEach { deleteActivation(it.id) }
+    }
+
+    // As an upsert, but a row that is gone is skipped.
+    @Update
+    suspend fun updateAll(scenarios: List<ScenarioEntity>): Int
+
+    @Query("DELETE FROM scenario_activation WHERE scenarioId = :id")
+    suspend fun deleteActivation(id: String): Int
 
     @Query("DELETE FROM scenario WHERE id = :id")
     suspend fun deleteById(id: String): Int
 }
+
+private fun endsTile(stored: Scenario, saved: Scenario): Boolean =
+    !saved.enabled || saved.conditions != stored.conditions || saved.match != stored.match

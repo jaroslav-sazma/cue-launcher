@@ -19,4 +19,13 @@
         <item name="android:windowDisablePreview">true</item>
     </style>
 
+    <!-- For an activity that only passes something on and finishes: nothing of it is ever seen. -->
+    <style name="Theme.Cue.Invisible" parent="Theme.Cue">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+
 </resources>

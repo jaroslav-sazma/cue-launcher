@@ -28,3 +28,9 @@ plugins {
     alias(libs.plugins.licensee) apply false
     alias(libs.plugins.android.screenshot) apply false
 }
+
+// The convention plugins are an included build, which `test` does not reach on its own; their tests,
+// the watch face generator's among them, run with everyone else's.
+tasks.register("test") {
+    dependsOn(gradle.includedBuild("build-logic").task(":test"))
+}

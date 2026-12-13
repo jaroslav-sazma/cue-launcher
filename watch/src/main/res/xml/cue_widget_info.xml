@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The full-screen container is not declared here: the parser rejects TILE_COMPAT, which comes from
+     the service's tiles action and its androidx.wear.tiles.PREVIEW instead. These two serve a host
+     whose picker offers widget sizes. -->
+<wearwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    description="@string/widget_description"
+    icon="@mipmap/ic_launcher"
+    label="@string/widget_label"
+    preferredType="LARGE">
+    <container
+        type="SMALL"
+        previewImage="@drawable/cue_widget_preview_small" />
+    <container
+        type="LARGE"
+        previewImage="@drawable/cue_widget_preview_large" />
+</wearwidget-provider>

@@ -18,6 +18,8 @@ import app.cue.launcher.engine.notificationEnd
 import app.cue.launcher.engine.notificationEndCandidates
 import app.cue.launcher.engine.notificationListeners
 import app.cue.launcher.engine.notificationPackages
+import app.cue.launcher.engine.watchScenarios
+import app.cue.launcher.system.watch.WatchTrigger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -61,6 +63,7 @@ class CueNotificationListener : NotificationListenerService() {
         link?.onDisconnected(this)
         connection?.close()
         connection = null
+        graph?.watchMirror?.listenerReleased()
     }
 
     override fun onNotificationRankingUpdate(rankingMap: RankingMap?) {
@@ -85,6 +88,13 @@ class CueNotificationListener : NotificationListenerService() {
         badges?.removed(sbn)
         connection?.events?.trySend(Event.Removed(sbn, reason, at = System.currentTimeMillis()))
         link?.mirrors?.forEach { it.removed(sbn) }
+    }
+
+    // Do Not Disturb reaches no receiver; the listener hears it while bound, and passes it on only
+    // while the watch holds it for that.
+    override fun onInterruptionFilterChanged(interruptionFilter: Int) {
+        super.onInterruptionFilterChanged(interruptionFilter)
+        if (current && link?.heldForWatch == true) graph?.watchMirror?.requestPublish(WatchTrigger.WAKE)
     }
 
     private val current: Boolean
@@ -177,6 +187,8 @@ class CueNotificationListener : NotificationListenerService() {
                         ?: notification
                 }
             }
+            val known = watched
+            if (known == null || known.forWatch != null) graph.watchMirror.requestPublish(WatchTrigger.NOTIFICATION)
         }
 
         private suspend fun posted(sbn: StatusBarNotification) {
@@ -191,6 +203,9 @@ class CueNotificationListener : NotificationListenerService() {
             if (routing != NotificationRouting.IGNORED) {
                 val forTile = notification.withTileData(this@CueNotificationListener, sbn)
                 graph.conditionMonitor.onNotificationPosted(forTile, known?.scenarios)
+                if (known == null || known.forWatch?.wants(notification) == true) {
+                    graph.watchMirror.requestPublish(WatchTrigger.NOTIFICATION, paced = seen)
+                }
             }
         }
 
@@ -210,6 +225,10 @@ class CueNotificationListener : NotificationListenerService() {
             }
             if (endedByItsOwner(reason)) {
                 graph.conditionMonitor.onNotificationEnded(removed.following(tracked), at, known?.scenarios)
+            }
+            val handled = routing != NotificationRouting.IGNORED || endedByItsOwner(reason)
+            if (handled && (known == null || known.forWatch?.listensTo(removed.packageName) == true)) {
+                graph.watchMirror.requestPublish(WatchTrigger.NOTIFICATION)
             }
         }
 
@@ -233,6 +252,14 @@ class CueNotificationListener : NotificationListenerService() {
 internal class Watched(val scenarios: List<Scenario>, private val waiting: List<Activation>) {
 
     val packages: Set<String> = notificationPackages(scenarios, waiting)
+
+    // The same for the scenarios the watch shows, whose content a post may change; null without one.
+    val forWatch: Watched? by lazy {
+        watchScenarios(scenarios).takeIf { it.isNotEmpty() }?.let { shown ->
+            val ids = shown.mapTo(mutableSetOf(), Scenario::id)
+            Watched(shown, waiting.filter { it.scenarioId in ids })
+        }
+    }
 
     fun listensTo(packageName: String): Boolean = packageName.lowercase() in packages
 

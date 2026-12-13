@@ -42,9 +42,12 @@ fun priorityPeers(
     draft: PriorityPeer,
 
     excludeId: String? = null,
+
+    // The watch has one queue for every size; the phone one per size.
+    onWatch: Boolean = false,
 ): List<PriorityPeer> {
     val peers = scenarios
-        .filter { it.size == size && it.id != excludeId }
+        .filter { it.id != excludeId && if (onWatch) it.showsOnWatch else it.showsOnPhone && it.size == size }
         .map { PriorityPeer(name = it.name, priority = it.priority, fallback = it.isFallback) }
     return (peers + draft).sortedWith(PEER_ORDER)
 }

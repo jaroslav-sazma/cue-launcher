@@ -20,6 +20,7 @@ scenarios inside is not part of the contract.
 - [Actions](#actions)
 - [Values from a notification](#values-from-a-notification)
 - [TV scenes](#tv-scenes)
+- [The watch](#the-watch)
 - [Envelopes](#envelopes)
 - [Placeholders](#placeholders)
 - [Import validation](#import-validation)
@@ -67,6 +68,14 @@ scenarios inside is not part of the contract.
   [TV scenes](#tv-scenes). A scenario with `tv` and without `content` is a scene and needs no
   `size`: one given beside it is not used, though a value other than the four above still turns the
   scenario down.
+- `surfaces`: optional, where the scenario shows — an array of `"phone"` and `"watch"`, tidied on
+  import to that order without repeats. Absent means `["phone"]`, which is never written.
+  `["phone", "watch"]` shows the tile on the phone and on a watch with Cue: React & Act, `["watch"]`
+  on the watch alone, which the phone's home screen leaves out, so a `pinnedPosition` there is not
+  used. An empty array, or another value, turns the scenario down. What may go to the watch is in
+  [The watch](#the-watch). An older version of Cue: React & Act ignores `surfaces` like any unknown
+  field and shows the scenario on the phone. A TV scene does not use it, though a value other than
+  the two above still turns the scene down.
 
 ## Conditions
 
@@ -335,6 +344,76 @@ sorts first. When none holds, the scenes without conditions compete the same way
 them either, the TV wears the look the user set. Only the winner's look applies: what it leaves
 out comes from the user's settings, never from another scene.
 
+## The watch
+
+A scenario with `"watch"` in `surfaces` shows on a Wear OS watch paired with the phone, in the watch
+app's list and, while it comes first, in the watch's Cue: widget. The phone evaluates it with the
+rules above and sends the watch what to show, with the time from which and the time until which it
+holds; the watch evaluates nothing. The order is the phone's queue order — scenarios with conditions
+before static content, then the higher `priority`, then the later start — over every size at once.
+The watch must never show what no longer holds, so only what the phone keeps current while its
+screen is off goes there. The import, the builder and the AI chat apply the same rules, and a
+scenario that breaks one is turned down with every reason named:
+
+- **Content**: a `template` only, so a `1x1` or `2x2` tile; a `launcher_widget`, an `app_widget` and
+  a `4x2` tile are refused.
+- **Texts**: values the activation brings — `{notif:…}`, the fields of a Home Assistant event,
+  `{place:…}` — are fine, and so is a live Home Assistant state, `{ha:<entity_id>}`. The content the
+  phone sends holds `–` in its place; the watch app asks the phone for the state while it is open
+  and shows the card, and the widget shows no texts.
+- **Actions**: any but `vault_unlock`, as the watch never unlocks the vault. On the watch
+  `vault_toggle` acts as `vault_lock`: the vault's state never reaches the watch, so both lock and
+  are always enabled, locking a locked vault being a harmless success. An `ha` action with
+  `"confirm": true` asks for a confirming gesture.
+- **Conditions**, by how the phone learns of a change while its screen is off:
+
+| Kind | Types | On the watch |
+|---|---|---|
+| events | every instant type | yes |
+| known ahead | `time_window`, `calendar_event` | yes, the watch is sent the times ahead |
+| states the phone is woken for while a watch is connected | `bt_connected`, `mac_nearby`, `mac_locked`, `ringer_mode` with `dnd` | yes |
+| states with no such signal | `charging`, `vault_unlocked`, `wifi`, `audio_output`, `media_playing`, `ha_state`, `ringer_mode` with `silent`, `vibrate` or `normal` | only as a gate, see below |
+
+A state with no such signal may only gate the single instant condition of a `"match": "all"`
+scenario, and only while that event's tile surely ends within 15 minutes of firing: the countdown
+with no `durationSec`, a `durationSec` of at most 900 — with an `until` of any type beside it too —
+or, on a `time_instant`, an `until` of type `time_instant` at most 15 minutes after `at` on every
+day it fires. The state is read when the event fires; should it change while the tile shows, the
+phone may not hear of it, so the watch shows the tile at most until that end. Under `"any"`, or
+without an instant condition, such a state starts and holds the scenario on its own and is refused,
+and so is a gated event whose tile may last longer.
+
+The phone sends the watch a projection: when it was made, the end of its horizon 48 hours ahead,
+and the entries with the time from which and until which each holds. It plays the scenarios forward
+on the clock with its own rules: windows, calendar events and `time_instant` conditions by their
+times, and a signalled state at the value measured when the projection was made, as any change of
+one makes the phone send a new projection. A `time_instant` whose `until` is an end event other than
+`time_instant` is not played ahead, since neither that event nor a dismissal is known in advance;
+like any other event, it reaches the watch as the phone fired it. No entry played ahead lasts past
+the horizon; only a tile waiting for its end event has no end until the phone sends the next one.
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "watch-doorbell",
+  "name": "Doorbell on the wrist",
+  "priority": 900,
+  "size": "2x2",
+  "surfaces": ["phone", "watch"],
+  "conditions": [ { "type": "ha_event", "code": "doorbell", "durationSec": 120 } ],
+  "content": {
+    "kind": "template",
+    "layout": "text_two_icons",
+    "text": "Someone is at the door",
+    "items": [
+      { "label": "Camera", "icon": "mdi:cctv", "action": { "kind": "deeplink", "uri": "homeassistant://navigate/lovelace/cameras" } },
+      { "label": "Open gate", "icon": "mdi:gate", "action": { "kind": "ha", "service": "cover.open_cover", "entity": "{{PLACEHOLDER:ha_gate}}", "confirm": true } }
+    ]
+  }
+}
+```
+
+
 ## Envelopes
 
 - **One scenario:** the object above; it carries its own `schemaVersion`, so a scenario lifted out
@@ -418,6 +497,9 @@ file carries, and what it never does, is listed in the README under
     a whole, with the field named as `gestures.<gesture>.<field>`.
 12. JSON nested deeper than 128 levels is refused as unreadable, and a deep link `uri` is stored
     trimmed of surrounding whitespace, in a scenario and in a configuration's gestures alike.
-13. A scenario with `tv` and without `content` is a scene and passes every check above but those of
-    the tile — `size`, `content`, `pinnedPosition` and the items; a scenario with neither is refused
-    as unreadable, since it misses its `content`.
+13. `surfaces` names at least one of `"phone"` and `"watch"`, and a scenario with `"watch"` keeps
+    to what [The watch](#the-watch) allows.
+14. A scenario with `tv` and without `content` is a scene and passes every check above but those of
+    the tile — `size`, `content`, `pinnedPosition`, `surfaces` and the items; a scenario with
+    neither is refused as unreadable, since it misses its `content`. A scene does not use `size` or
+    `surfaces`, but a value either does not know still turns it down, as in a tile.

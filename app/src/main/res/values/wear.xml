@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Data Layer capability by which the watch app finds the phone launcher; its twin on the
+     watch is cue_watch. -->
+<resources>
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>cue_phone</item>
+    </string-array>
+</resources>

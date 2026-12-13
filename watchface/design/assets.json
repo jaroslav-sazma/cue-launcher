@@ -1,0 +1,254 @@
+{
+  "digits": {
+    "scale": 0.13522884882108183,
+    "digit_height_px": 195,
+    "tabular": true,
+    "advance_px": {
+      "0": 173.499,
+      "1": 173.499,
+      "2": 173.499,
+      "3": 173.499,
+      "4": 173.499,
+      "5": 173.499,
+      "6": 173.499,
+      "7": 173.499,
+      "8": 173.499,
+      "9": 173.499
+    },
+    "columns_center_u_px": [
+      222,
+      382
+    ],
+    "note": "Tabular digits: every digit stands in its own column, the centre of the image without its padding is the centre of the column. x = column - advance / 2 - pad_left_px.",
+    "variants": {
+      "fill": {
+        "pad_left_px": 4,
+        "baseline_from_top_px": 204.139,
+        "height_px": 214
+      },
+      "ring": {
+        "pad_left_px": 4,
+        "baseline_from_top_px": 204.139,
+        "height_px": 214
+      },
+      "shadow": {
+        "pad_left_px": 22,
+        "baseline_from_top_px": 222.139,
+        "height_px": 250
+      },
+      "ambient": {
+        "pad_left_px": 4,
+        "baseline_from_top_px": 204.139,
+        "height_px": 214
+      }
+    }
+  },
+  "hands": {
+    "hour": {
+      "width_px": 24,
+      "height_px": 456,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "minute": {
+      "width_px": 18,
+      "height_px": 456,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "second": {
+      "width_px": 14,
+      "height_px": 456,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "hub_ring": {
+      "width_px": 38,
+      "height_px": 456,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "hub_fill": {
+      "width_px": 38,
+      "height_px": 456,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "shadow_plate_hour": {
+      "width_px": 34,
+      "height_px": 456,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "shadow_plate_minute": {
+      "width_px": 28,
+      "height_px": 456,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "shadow_plate_second": {
+      "width_px": 20,
+      "height_px": 456,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "shadow_well_hour": {
+      "width_px": 38,
+      "height_px": 456,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "shadow_well_minute": {
+      "width_px": 32,
+      "height_px": 456,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "shadow_well_second": {
+      "width_px": 24,
+      "height_px": 456,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "ambient_hour": {
+      "width_px": 24,
+      "height_px": 456,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "ambient_minute_outline": {
+      "width_px": 18,
+      "height_px": 456,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "ambient_minute_core": {
+      "width_px": 16,
+      "height_px": 456,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "ambient_hub": {
+      "width_px": 38,
+      "height_px": 456,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "icons": {
+    "steps": {
+      "mdi": "shoe-print",
+      "size_px": 21
+    },
+    "heart": {
+      "mdi": "heart",
+      "size_px": 22
+    },
+    "battery": {
+      "mdi": "lightning-bolt",
+      "size_px": 21
+    },
+    "w_unknown": {
+      "mdi": "cloud-off",
+      "size_px": 38
+    },
+    "w_clear_day": {
+      "mdi": "white-balance-sunny",
+      "size_px": 38
+    },
+    "w_clear_night": {
+      "mdi": "moon-waning-crescent",
+      "size_px": 38
+    },
+    "w_cloudy": {
+      "mdi": "cloud",
+      "size_px": 38
+    },
+    "w_fog": {
+      "mdi": "weather-fog",
+      "size_px": 38
+    },
+    "w_heavy_rain": {
+      "mdi": "weather-pouring",
+      "size_px": 38
+    },
+    "w_heavy_snow": {
+      "mdi": "weather-snowy-heavy",
+      "size_px": 38
+    },
+    "w_rain": {
+      "mdi": "weather-rainy",
+      "size_px": 38
+    },
+    "w_snow": {
+      "mdi": "weather-snowy",
+      "size_px": 38
+    },
+    "w_sunny": {
+      "mdi": "white-balance-sunny",
+      "size_px": 38
+    },
+    "w_thunderstorm": {
+      "mdi": "weather-lightning",
+      "size_px": 38
+    },
+    "w_sleet": {
+      "mdi": "weather-snowy-rainy",
+      "size_px": 38
+    },
+    "w_light_snow": {
+      "mdi": "weather-snowy",
+      "size_px": 38
+    },
+    "w_light_rain": {
+      "mdi": "weather-rainy",
+      "size_px": 38
+    },
+    "w_mist": {
+      "mdi": "weather-hazy",
+      "size_px": 38
+    },
+    "w_partly_cloudy_day": {
+      "mdi": "weather-partly-cloudy",
+      "size_px": 38
+    },
+    "w_partly_cloudy_night": {
+      "mdi": "weather-night-partly-cloudy",
+      "size_px": 38
+    },
+    "w_windy": {
+      "mdi": "weather-windy",
+      "size_px": 38
+    }
+  }
+}

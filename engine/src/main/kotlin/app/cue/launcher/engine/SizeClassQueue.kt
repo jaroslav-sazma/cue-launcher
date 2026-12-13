@@ -84,7 +84,7 @@ fun sizeClassQueues(
     val byScenario = activations.associateBy(Activation::scenarioId)
     val states = haStateValues(haStates)
     val entries = scenarios
-        .filter { it.enabled && it.size in BENTO_SIZES && it.content.isRenderable }
+        .filter { it.enabled && it.showsOnPhone && it.size in BENTO_SIZES && it.content.isRenderable }
         .mapNotNull { scenario -> scenario.queueEntry(byScenario[scenario.id], now, states, haIcons) }
         .groupBy { it.scenario.size }
     return BentoQueues(

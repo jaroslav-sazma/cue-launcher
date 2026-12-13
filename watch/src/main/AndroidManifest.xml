@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-feature android:name="android.hardware.type.watch" />
+
+    <!-- The system installs the default face from assets/default_watchface.apk on this app's
+         behalf, and only for an app holding this. -->
+    <uses-permission android:name="com.google.wear.permission.PUSH_WATCH_FACES" />
+
+    <!-- Asked for only when the wearer taps an item that remembers the place, and read once for that
+         tap, in PlaceActivity. The precise one is needed; the coarse one is requested beside it
+         because the system ignores a request for the precise one alone. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <!-- An "open app" item opens on the watch when the app is installed here, which only its
+         launcher entry can tell. A link needs no visibility: it is started and fails when nothing
+         here takes it (WatchOpener). The two map links are visible so that, with no phone in range,
+         the widget can tell whether a remembered place would still open here. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="google.navigation" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".WatchApplication"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.DeviceDefault">
+
+        <!-- Not standalone: every scenario is evaluated on the phone, the watch only draws. -->
+        <meta-data
+            android:name="com.google.android.wearable.standalone"
+            android:value="false" />
+
+        <!-- The system installs assets/default_watchface.apk with this token, both generated per
+             variant by the build. -->
+        <meta-data
+            android:name="com.google.android.wearable.marketplace.DEFAULT_WATCHFACE_VALIDATION_TOKEN"
+            android:value="@string/default_watchface_token" />
+
+        <!-- singleTop: the widget's tap reaches a stack already open through onNewIntent. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- exported="true" plus permission: the widget host binds it, and BIND_TILE_PROVIDER is
+             held by the system alone. The tiles action keeps it in the carousel's picker, which on
+             Wear OS 7 lists tile providers only; the host then binds it as a full-screen widget. -->
+        <service
+            android:name=".widget.CueWidgetService"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/widget_label"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.glance.wear.action.BIND_WIDGET_PROVIDER" />
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="androidx.glance.wear.widget.provider"
+                android:resource="@xml/cue_widget_info" />
+            <meta-data
+                android:name="androidx.wear.tiles.PREVIEW"
+                android:resource="@drawable/cue_widget_preview_tile" />
+        </service>
+
+        <!-- Remembering the place: started by a tap in the list alone. Not noHistory, which would
+             never get the location prompt's result. -->
+        <activity
+            android:name=".place.PlaceActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="" />
+
+        <!-- Google Play services binds it for a request or a DataItem on one of the paths below,
+             or a change of the phone's capability, and nothing else, each listed exactly, as in the
+             phone's manifest; the library's binder rejects any other caller. -->
+        <service
+            android:name=".datalayer.WatchListenerService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:path="/cue/hello"
+                    android:scheme="wear" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data
+                    android:host="*"
+                    android:path="/cue/content"
+                    android:scheme="wear" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.CAPABILITY_CHANGED" />
+                <data
+                    android:host="*"
+                    android:path="/cue_phone"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+
+        <!-- As in :app and :tv: EmojiCompat's initializer would run at every process start, the
+             widget's and the Data Layer listener's wake-ups included, and the system font renders
+             emoji on this API level anyway. androidx.startup reaches this module only as a runtime
+             dependency, where lint's MissingClass does not look. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:ignore="MissingClass"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+                tools:node="remove" />
+        </provider>
+    </application>
+</manifest>

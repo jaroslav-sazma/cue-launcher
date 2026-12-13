@@ -39,6 +39,7 @@ import app.cue.launcher.data.scenario.ConditionMatch
 import app.cue.launcher.data.scenario.Scenario
 import app.cue.launcher.data.scenario.ScenarioFormat
 import app.cue.launcher.data.scenario.ScenarioRepository
+import app.cue.launcher.data.scenario.Surface
 import app.cue.launcher.data.scenario.TapAction
 import app.cue.launcher.data.scenario.TileSize
 import app.cue.launcher.data.widgets.WidgetPlacement
@@ -77,6 +78,7 @@ fun ScenarioBuilderScreen(
     onConfigureBridge: (() -> Unit)? = null,
     initial: Scenario? = null,
     initialStep: Int = FIRST_STEP,
+    watchSeen: Boolean = false,
 ) {
     val screen = rememberSaveable(saver = BuilderState.Saver) { prefilledBuilder(initial, initialStep) }
     val permissions = rememberRequirementResolver { screen.denied = it.denied }
@@ -125,6 +127,7 @@ fun ScenarioBuilderScreen(
                 launcherApps = launcherApps,
                 widgets = widgets,
                 flash = flash,
+                watchSeen = watchSeen,
                 modifier = Modifier.fillMaxSize(),
             )
             FlashHost(state = flash, modifier = Modifier.align(Alignment.BottomCenter))
@@ -210,6 +213,7 @@ private fun StepBody(
     widgets: WidgetHosting,
     flash: FlashState,
     modifier: Modifier = Modifier,
+    watchSeen: Boolean = false,
 ) {
     val name = draftName(screen.draft, suggestion)
     Column(
@@ -241,6 +245,8 @@ private fun StepBody(
                 scenarios = scenarios,
                 onChange = { screen.draft = screen.draft.copy(priorityText = it) },
                 onPin = { screen.draft = screen.draft.copy(pinnedPosition = it) },
+                offersSurfaces = offersSurfaces(screen.initialSurfaces, watchSeen),
+                onSurfaces = { screen.draft = screen.draft.copy(surfaces = it) },
             )
 
             else -> SummaryStep(
@@ -250,6 +256,7 @@ private fun StepBody(
                 widgets = widgets,
                 onEditStep = screen::editFromSummary,
                 onEnabled = { screen.draft = screen.draft.copy(enabled = it) },
+                offersSurfaces = offersSurfaces(screen.initialSurfaces, watchSeen),
             )
         }
     }
@@ -447,6 +454,9 @@ internal class BuilderState(
 
     var draft by mutableStateOf(draft)
 
+    // Where the scenario showed when the session began, which decides whether the watch is offered.
+    var initialSurfaces: List<Surface> = draft.surfaces
+
     var returnsToSummary by mutableStateOf(returnsToSummary)
         private set
 
@@ -541,7 +551,7 @@ internal class BuilderState(
         FIRST_STEP -> draft.canContinue
         TYPE_STEP -> draft.size != null
         CONTENT_STEP -> contentFormError(draft.content) == null
-        PRIORITY_STEP -> priorityError(draft.priorityText) == null
+        PRIORITY_STEP -> priorityError(draft.priorityText) == null && !draft.surfaceBlocked
 
         else -> true
     }
@@ -564,6 +574,8 @@ internal class BuilderState(
                     state.returnsToSummary,
                     savedSheet(state.sheet),
                     savedOpening(state.sheet, state.opening),
+                    state.draft.surfaces.joinToString(",") { it.jsonName },
+                    state.initialSurfaces.joinToString(",") { it.jsonName },
                 )
             },
             restore = { saved ->
@@ -578,13 +590,14 @@ internal class BuilderState(
                         pinnedPosition = (saved[6] as Int).takeIf { it != SAVED_ABSENT },
                         enabled = saved[7] as Boolean,
                         match = ConditionMatch.valueOf(saved[10] as String),
+                        surfaces = (saved[14] as String).split(',').mapNotNull(Surface::fromJsonName),
                     ),
                     step = saved[8] as Int,
                     id = saved[9] as String,
                     returnsToSummary = saved[11] as Boolean,
                     sheet = restoredSheet(saved[12] as List<*>),
                     opening = saved[13] as Int,
-                )
+                ).apply { initialSurfaces = (saved[15] as String).split(',').mapNotNull(Surface::fromJsonName) }
             },
         )
     }

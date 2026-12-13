@@ -48,6 +48,8 @@ import app.cue.launcher.feature.scenarios.builder.activeNotificationsOf
 import app.cue.launcher.feature.settings.bridge.BridgeServices
 import app.cue.launcher.feature.settings.bridge.LocalBridgeServices
 import app.cue.launcher.feature.settings.tv.LocalTvManagement
+import app.cue.launcher.feature.settings.watch.LocalWatchRemoval
+import app.cue.launcher.feature.settings.watch.LocalWatchSeen
 import app.cue.launcher.system.tvmanage.TvManagement
 import app.cue.launcher.feature.settings.ha.HaServices
 import app.cue.launcher.feature.settings.ha.HaSetup
@@ -150,12 +152,10 @@ class MainActivity : ComponentActivity() {
                     LocalAiChatInventory provides graph.aiChatInventory,
                     LocalBridgeServices provides bridgeServices,
                     LocalTvManagement provides tvManagement,
-                    LocalMediaFeed provides rememberMediaFeed(
-                        players = graph.mediaPlayers,
-                        settings = settingsRepository,
-                        launcherApps = launcherApps,
-                        executor = graph.actionExecutor,
-                    ),
+                    LocalWatchSeen provides graph.watchSeen,
+                    LocalWatchRemoval provides graph.watchRemoval,
+                    LocalMediaFeed provides
+                        rememberMediaFeed(graph.mediaPlayers, settingsRepository, launcherApps, graph.actionExecutor),
                 ) {
                     CueApp(
                         roleStatus = homeRoleStatus.value,

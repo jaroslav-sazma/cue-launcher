@@ -581,6 +581,7 @@
 
     <string name="builder_priority_section">Priorita</string>
     <string name="builder_priority_note">Vyšší číslo = víc vlevo. Porovnává se jen se scénáři stejné velikosti.</string>
+    <string name="builder_priority_note_watch">Vyšší číslo = výš v seznamu na hodinkách. Porovnává se se všemi scénáři na hodinkách bez ohledu na velikost.</string>
     <string name="builder_priority_tiebreak">Stejné číslo = vyhraje ten, který se aktivoval později.</string>
     <string name="builder_priority_this">tenhle scénář</string>
     <string name="builder_priority_fallback">až za scénáři s podmínkami</string>
@@ -598,6 +599,32 @@
     <string name="builder_position_note_floating">Dlaždice sedne tam, kam ji pustí priorita.</string>
     <string name="builder_position_note_fixed">Dlaždice bude vždycky v tomhle slotu a ostatní ji obtečou. Slot může sdílet víc scénářů — přednost má ten s podmínkami před statickým obsahem, pak rozhoduje vyšší priorita. Poslední slot zůstává vyhrazený pro přetečení.</string>
     <string name="builder_position_shared">%1$d. pozici sdílíš s: %2$s. Vykreslí se ten z nich, který zrovna běží.</string>
+
+    <string name="builder_surface_section">Kde se ukáže</string>
+    <string name="builder_surface_phone">Telefon</string>
+    <string name="builder_surface_both">Telefon a hodinky</string>
+    <string name="builder_surface_both_short">Obojí</string>
+    <string name="builder_surface_watch">Jen hodinky</string>
+    <string name="builder_surface_note_phone">Dlaždice se ukáže na ploše tohohle telefonu.</string>
+    <string name="builder_surface_note_watch">Na hodinkách se ukáže ve widgetu Cue:, ve stejném pořadí jako tady: napřed scénáře s podmínkami, pak vyšší priorita.</string>
+    <string name="builder_surface_note_watch_only">Ukážou ho jen hodinky, plocha telefonu ho vynechá.</string>
+    <string name="builder_surface_blocked">Na hodinkách se ukázat nemůže: %1$s.</string>
+    <string name="builder_surface_invalid">Na hodinky už nemůže: %1$s. Zvol Telefon, nebo změnu vrať.</string>
+    <string name="builder_surface_not_saved">Neuloženo — na hodinkách se ukázat nemůže: %1$s. Zvol Telefon, nebo změnu vrať.</string>
+    <string name="edit_watch_unsaved_title">Odejít bez uložení?</string>
+    <string name="edit_watch_unsaved_detail">V téhle podobě by se scénář na hodinkách ukázat nemohl, takže se neuložil: %1$s. Co se uložilo předtím, zůstane.</string>
+    <string name="edit_watch_unsaved_fix">Vrátit se a opravit</string>
+    <string name="edit_watch_unsaved_discard">Zahodit změny</string>
+    <string name="builder_priority_watch_peers">Na hodinkách</string>
+    <string name="builder_summary_surface">KDE</string>
+    <string name="watch_block_launcher_widget">hodinky ukazují vlastní rozvržení Cue:, ne widget hodin, kalendáře ani médií</string>
+    <string name="watch_block_app_widget">widget aplikace na hodinkách ukázat nejde</string>
+    <string name="watch_block_large_tile">velká dlaždice se na hodinky nevejde</string>
+    <string name="watch_block_state">%1$s se může změnit, když telefon zrovna nepoužíváš, a hodinky by pak mohly scénář ukazovat i potom, co přestal platit</string>
+    <string name="watch_block_gate">%1$s se kontroluje jen ve chvíli, kdy událost přijde, takže na hodinkách smí dlaždice zůstat nejvýš 15 minut po ní — nech „Jak dlouho zůstane vidět“ na 15 minutách nebo méně</string>
+    <string name="watch_block_vault_unlock">tlačítko odemyká trezor, což hodinky nikdy nedělají</string>
+    <string name="watch_block_wifi_hint">pro „jsem doma“ poslouží na hodinkách událost zóny z Home Assistantu</string>
+    <string name="watch_block_ringer_hint">z režimů zvuku funguje na hodinkách jen nerušit</string>
 
     <string name="builder_summary_section">Souhrn · tapnutím upravíš</string>
     <string name="builder_summary_when">KDY</string>
@@ -998,7 +1025,7 @@
     <string name="licenses_intro">Cue: a to, z čeho je postavený, každé pod vlastní licencí. Klepnutím ji otevřeš celou.</string>
     <string name="licenses_missing">Text této licence v aplikaci chybí. Najdeš ho ve zdrojovém repozitáři.</string>
     <string name="licenses_notice_title">Upozornění a dodatečné podmínky</string>
-    <string name="licenses_notice_covers">Autorská práva, název a ikona Cue:, materiál třetích stran</string>
+    <string name="licenses_notice_covers">Autorská práva, název a ikona Cue:, Služby Google Play, materiál třetích stran</string>
     <string name="licenses_gpl_title">GNU General Public License v3.0</string>
     <string name="licenses_gpl_covers">Samotné Cue:, verze 3 nebo kterákoli pozdější</string>
     <string name="licenses_pictogrammers_title">Pictogrammers Free License</string>
@@ -1044,6 +1071,8 @@
     <string name="scenarios_row_meta">%1$s · priorita %2$d</string>
     <string name="scenarios_row_meta_pinned">%1$s · priorita %2$d · %3$d. pozice</string>
     <string name="scenarios_pinned_badge">připnuto na %1$d. pozici</string>
+    <string name="scenarios_watch_badge">i na hodinkách</string>
+    <string name="scenarios_watch_only_badge">jen na hodinkách</string>
     <string name="scenarios_incomplete_badge">!</string>
     <string name="scenarios_incomplete_hint">Chybí: %1$s</string>
 
@@ -1197,6 +1226,8 @@
     <string name="defect_extract_marker_length">Pole until u hodnoty „%1$s“ je delší než %2$d znaků.</string>
     <string name="defect_ha_entity">„%1$s“ není id entity Home Assistantu, to vypadá jako media_player.obyvak.</string>
     <string name="defect_too_long">Pole %1$s je delší než %2$d znaků.</string>
+    <string name="defect_no_surface">Scénář se neukáže ani na telefonu, ani na hodinkách — „surfaces“ musí uvést aspoň jedno.</string>
+    <string name="defect_watch_unsupported">Na hodinkách se ukázat nemůže: %1$s.</string>
     <string name="ha_title">Home Assistant</string>
     <string name="ha_section_connection">Spojení</string>
     <string name="ha_section_credential">Přístup</string>
@@ -1528,6 +1559,38 @@
 
     <!-- Televize: správa Cue: React & Act na televizi z telefonu -->
     <string name="scenarios_menu_tv">Televize</string>
+    <string name="scenarios_menu_watch">Hodinky</string>
+    <string name="watch_title">Hodinky</string>
+    <string name="watch_intro">Cue: React &amp; Act má aplikaci pro hodinky s Wear OS, která na zápěstí ukazuje, co jí tenhle telefon pošle. Hodinky nejdřív spáruj s telefonem v jejich vlastní doprovodné aplikaci.</string>
+    <string name="watch_checking">Hledám hodinky…</string>
+    <string name="watch_no_play_services">V telefonu chybí Služby Google Play, nebo jsou zastaralé. Hodinky se k telefonu dostanou jen přes ně, takže je tu Cue: React &amp; Act nenajde. Všechno ostatní funguje dál.</string>
+    <string name="watch_none">Žádné hodinky nejsou připojené. Spáruj hodinky s Wear OS s tímhle telefonem, měj je poblíž a otevři tuhle obrazovku znovu.</string>
+    <string name="watch_section_connected">Připojené hodinky</string>
+    <string name="watch_app_installed">Cue: nainstalovaný</string>
+    <string name="watch_app_missing">Cue: chybí</string>
+    <string name="watch_app_watch_outdated">Cue: v hodinkách potřebuje aktualizaci</string>
+    <string name="watch_app_phone_outdated">Cue: v hodinkách je novější: aktualizuj Cue: React &amp; Act v tomhle telefonu</string>
+    <string name="watch_install">Instalovat do hodinek</string>
+    <string name="watch_update">Aktualizovat v hodinkách</string>
+    <string name="watch_check_again">Zkontrolovat znovu</string>
+    <string name="watch_remove_note">Pokud už hodinky s Cue: nepoužíváš, odeber je tady a telefon bude dál fungovat, jako by žádné nikdy neměl.</string>
+    <string name="watch_remove">Odebrat hodinky</string>
+    <string name="watch_remove_title">Odebrat hodinky?</string>
+    <string name="watch_remove_deleted">Tyhle scénáře se ukazují jen na hodinkách a smažou se:</string>
+    <string name="watch_remove_item">• %1$s</string>
+    <string name="watch_remove_none_deleted">Žádný scénář se neukazuje jen na hodinkách, takže se nic nesmaže.</string>
+    <string name="watch_remove_phone_only">Scénáře nastavené na Telefon a hodinky se budou ukazovat jen na telefonu a při tvorbě scénáře se už hodinky nenabídnou.</string>
+    <string name="watch_remove_comes_back">Když Cue: na hodinkách zůstane, telefon je při dalším spojení znovu najde a volba hodinek se vrátí. Smazané scénáře ne.</string>
+    <string name="watch_remove_confirm">Odebrat</string>
+    <string name="watch_remove_cancel">Zrušit</string>
+    <string name="watch_removed">Hodinky odebrány</string>
+    <string name="watch_remove_failed">Hodinky se nepodařilo odebrat. Zkus to znovu.</string>
+    <string name="watch_store_opened">V hodinkách se otevřel Obchod Play</string>
+    <string name="watch_store_on_phone">V Obchodě Play vyber hodinky a nainstaluj Cue: do nich</string>
+    <string name="watch_store_failed">Obchod Play nejde otevřít v hodinkách ani v tomhle telefonu</string>
+    <string name="watch_open_needs_launcher">Otevři Cue: a dokonči to tam — chybí oprávnění nebo nastavení</string>
+    <string name="watch_open_locked">Z hodinek se nic nespustilo — telefon zůstal zamčený</string>
+    <string name="watch_open_changed">Z hodinek se nic nespustilo — v telefonu se to mezitím změnilo. Zkus to znovu.</string>
     <string name="tv_title">Televize</string>
     <string name="tv_intro">Tady upravíš scény, dok, Novinky a vzhled Cue: React &amp; Act na televizi. Nastavení drží televize: co tu upravíš, počká v telefonu, dokud si to televize nepřevezme.</string>
     <string name="tv_section_paired">Spárované televize</string>

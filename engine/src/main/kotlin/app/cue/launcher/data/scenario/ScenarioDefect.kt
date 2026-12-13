@@ -1,6 +1,7 @@
 package app.cue.launcher.data.scenario
 
 import app.cue.launcher.data.ha.haEntityIdOrNull
+import app.cue.launcher.engine.WatchBlock
 
 sealed interface ScenarioDefect {
 
@@ -60,6 +61,10 @@ sealed interface ScenarioDefect {
     data class InvalidHaEntity(val entity: String) : ScenarioDefect
 
     data class TooLong(val field: String, val max: Int) : ScenarioDefect
+
+    data object NoSurface : ScenarioDefect
+
+    data class WatchUnsupported(val blocks: List<WatchBlock>) : ScenarioDefect
 }
 
 private val TIME_PATTERN = Regex("""^([01]\d|2[0-3]):[0-5]\d$""")
@@ -80,6 +85,7 @@ fun validateScenario(scenario: Scenario): List<ScenarioDefect> {
 
     defects += conditionDefects(scenario)
     defects += validateContent(scenario)
+    defects += surfaceDefects(scenario)
 
     return defects
 }

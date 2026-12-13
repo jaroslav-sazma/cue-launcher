@@ -14,6 +14,7 @@ import app.cue.launcher.system.bridge.BridgeSessionLink
 import app.cue.launcher.system.iconpack.IconPackRepository
 import app.cue.launcher.system.notifications.NotificationListenerLink
 import app.cue.launcher.system.safe.SafeHost
+import app.cue.launcher.system.watch.WatchMirror
 import app.cue.launcher.system.widget.WidgetHostMaintenance
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -57,6 +58,7 @@ class ForegroundSession(
     private val bridgeLink: Lazy<BridgeSessionLink>,
     private val bridgeComponentGate: BridgeComponentGate,
     private val safe: SafeHost,
+    private val watchMirror: WatchMirror,
 ) {
 
     private val prepared = AtomicBoolean(false)
@@ -87,6 +89,10 @@ class ForegroundSession(
         isolated("Layout maintenance") { layoutMaintenance.runForeground() }
         isolated("Notification listener hold") { notificationListener.holdSession() }
         isolated("Bridge session") { followBridge() }
+        // Puts the watch's content once at the start, which also moves its 48 h horizon on, and on
+        // every change after; while a watch scenario needs a wake, asks after the watch at most once
+        // in 15 minutes and arms the wakes for one that is there.
+        isolated("Watch mirror") { watchMirror.runForeground() }
     }
 
     // With the bridge off this flag is the only thing on the path: the link is not even constructed.

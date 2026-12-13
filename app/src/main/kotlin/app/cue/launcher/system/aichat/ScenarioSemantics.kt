@@ -231,6 +231,14 @@ private val FIELD_NOTES: Map<String, String> = mapOf(
     "conditions" to "an empty array makes a tile that always shows",
     "content" to "exactly one",
     "tv" to "leave it out: it is the look of a TV scene, which the TV launcher reads and the phone ignores",
+    "surfaces" to
+        "leave it out (the phone alone) unless the user wants it on their watch: [\"phone\", \"watch\"] for " +
+        "both, [\"watch\"] for the watch alone. Only a template of size 1x1 or 2x2 goes to the watch, with no " +
+        "vault_unlock. A charging, vault_unlocked, wifi, " +
+        "audio_output, media_playing, ha_state or non-dnd ringer_mode condition may only gate the one event " +
+        "of a match \"all\" scenario, and that event's tile must end within 15 minutes: no durationSec (the " +
+        "default $DEFAULT_INSTANT_DURATION_SEC seconds) or one of at most 900, and an until only with such a " +
+        "durationSec beside it or, on a time_instant, at most 15 minutes after its at",
     "negate" to "default false; true turns the condition around",
     "durationSec" to
         "how many seconds the tile stays after the event, more than 0. Left out, it is " +

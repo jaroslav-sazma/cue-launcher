@@ -6,17 +6,21 @@ it or help with a release; what the launcher does and how to use it is in the [R
 ## Contents
 
 - [Reporting bugs and security issues](#reporting-bugs-and-security-issues)
-- [Building](#building)
+- [Getting started](#getting-started)
 - [Rules the code follows](#rules-the-code-follows)
+- [Project structure](#project-structure)
+- [Working on each part](#working-on-each-part)
+  - [The watch launcher](#the-watch-launcher)
+  - [The watch face](#the-watch-face)
+  - [The TV launcher](#the-tv-launcher)
+  - [The Mac bridge and its macOS app](#the-mac-bridge-and-its-macos-app)
+  - [The vault format and its recovery script](#the-vault-format-and-its-recovery-script)
+- [Tests and checks](#tests-and-checks)
 - [Translations](#translations)
 - [Documentation](#documentation)
-- [Tests and checks](#tests-and-checks)
-- [The Mac bridge and its macOS app](#the-mac-bridge-and-its-macos-app)
-- [The vault format and its recovery script](#the-vault-format-and-its-recovery-script)
 - [When the build changes](#when-the-build-changes)
 - [Release build](#release-build)
 - [Baseline profile](#baseline-profile)
-- [Repository layout](#repository-layout)
 - [Commits and pull requests](#commits-and-pull-requests)
 
 ---
@@ -38,34 +42,698 @@ report it privately and what the launcher defends against.
 
 ---
 
-## Building
+## Getting started
+
+### Requirements
+
+The build needs JDK 21 — Gradle fetches it by itself through the toolchain resolver
+(`gradle/gradle-daemon-jvm.properties`) — and the Android SDK with `platforms;android-37.1`,
+`platforms;android-37.2`, which the watch launcher compiles against, and `build-tools;37.0.0`, the
+same packages CI installs. Android Studio writes the SDK's location into `local.properties` by
+itself; on the command line `ANDROID_HOME` does the same.
+
+To run what you build, the phone launcher needs Android 17 or newer, an emulator included; the TV
+launcher an Android TV 14 or newer emulator or TV; and the watch launcher a Wear OS 7 emulator
+paired with a phone emulator, as [The emulator pair](#the-emulator-pair) describes. The two Mac
+apps that work with the launcher, Cue: Relay & Reply and Cue Vault, are built in their own
+repositories, linked under [The Mac bridge and its macOS app](#the-mac-bridge-and-its-macos-app)
+and [The vault format and its recovery script](#the-vault-format-and-its-recovery-script).
+
+### Build and install
+
+```bash
+./gradlew assembleDebug      # APKs in app/, tv/ and watch/build/outputs/apk/debug/
+./gradlew :app:installDebug  # install the phone launcher on a connected device
+adb -e install -r app/build/outputs/apk/debug/app-debug.apk   # the phone launcher, on the one emulator running
+adb -e install -r tv/build/outputs/apk/debug/tv-debug.apk   # the TV launcher, on a TV emulator
+adb -s <watch serial> install -r watch/build/outputs/apk/debug/watch-debug.apk   # the watch launcher, with its default face
+```
+
+The debug builds have application ids of their own and install next to the release apps instead of
+over them, each with its own data, settings and widgets, so a phone that runs the release launcher
+every day keeps it while a debug build is tried out; either can be picked as the home app. The
+phone's debug build is the package `app.cue.launcher.debug`, labelled *Cue: debug*, and the TV's is
+`app.cue.launcher.tv.debug`; the watch's shares the phone's `app.cue.launcher.debug`, since the Data
+Layer connects only the same package with the same key on both ends. A bare `installDebug` still
+installs every APK on every connected device; name the module. With two emulators running at once —
+a phone and a TV, or a phone and a watch — `adb -e` fails, since it finds more than one emulator;
+this file's `adb -e` commands then take `adb -s <serial>` instead, with the serial from
+`adb devices`.
+
+### Before a pull request
+
+Run `./gradlew test detekt lintRelease :engine:lint :wearcontract:lint` and
+`./gradlew verifyDebugMergedManifest licensee`, with `verifyReleaseDependencyFloors` when a
+dependency changed, and those of the other checks under [Tests and checks](#tests-and-checks) that
+the change touches. Check both locales as [Translations](#translations) asks, review the README and
+this file as [Documentation](#documentation) describes, and write the commits and the pull request
+as [Commits and pull requests](#commits-and-pull-requests) asks.
+
+---
+
+## Rules the code follows
+
+These are the conventions a change is reviewed against. Most of them exist because the launcher
+runs all day on someone's phone.
+
+- **Android 17 is the floor.** `minSdk` and `targetSdk` are both 37, so a runtime version check has
+  no reason to exist, and nothing is kept working below it. The watch launcher is held to the same
+  API level: its floor is Wear OS 7, which is API 37 as well, and only its compile SDK differs,
+  37.2, which Wear Compose asks for. The TV launcher is the one with a lower floor: Android TV 14
+  (`minSdk 34`), so `:designsystem`, which it shares, uses no API newer than 34 either.
+- **Visuals come from the design system.** Colours, dimensions, shapes and motion are tokens in the
+  `designsystem` package; feature code uses no literal colour or size. Text takes its style from a
+  `TypeSpec` token through `toTextStyle()` or from the theme's Material type scale. Only
+  `designsystem/Type.kt` names a typeface — the device's own Google Sans Flex where it has one (a
+  Pixel), the bundled OFL release of the same font otherwise (NOTICE), `sans-serif` as the last net.
+  The bundled icon font and the monospace used for codes and secrets are the only other fonts, and
+  `TypeContractTest` fails when anything else names one.
+- **Material 3 Expressive for the settings and dialogs.** The theme is `MaterialExpressiveTheme` on
+  the stable Compose BOM, whose material3 1.5.0 carries the expressive components, so a new piece of
+  UI reaches for the expressive component first — `ToggleButton` with the connected button-group
+  shapes rather than `SegmentedButton`, `FloatingToolbar` rather than a hand-made bar, the
+  expressive motion schemes rather than raw springs, and a button passes
+  `shapes = ButtonDefaults.shapes()` so it morphs when pressed. Opting into
+  `@ExperimentalMaterial3ExpressiveApi` is expected. The launcher surface itself — home screen,
+  tiles, widget panel, drawer — is the exception: it follows the project's own glass design and its
+  tokens, and Material components do not belong there.
+- **Permissions just in time.** Nothing is requested up front. A permission is asked for at the
+  moment a feature needs it, after the launcher has said what it reads and why, and a denial never
+  blocks the app — only that feature stops, and it says why. In the settings screens that prompt is
+  `SettingsGrantRequest`: the note on what the access is for, the message after a refusal and the
+  one button that asks.
+- **Nothing runs behind the home screen that could wait for it.** Whatever follows the system —
+  callbacks, observers, receivers, timers, polling — lives in `ForegroundSession.run()` or behind
+  `collectAsStateWithLifecycle` / `LifecycleStartEffect`, and what changed meanwhile is caught up
+  when the home screen comes back. A `LaunchedEffect` never collects a flow that registers with the
+  system, because a composition outlives `onStop`. The only background entry points are the manifest
+  receivers and, while a scenario, the badges or the bridge's mirroring need it, the notification
+  listener, each event handled in one short step, and the Mac bridge's companion service, bound by
+  the system for the paired Mac's presence while the bridge is on. For as long as the system keeps
+  that service bound — which it may do while the Mac is away too — it holds one receiver, of the
+  Bluetooth adapter's state, because the stack reports no disconnect for the GATT link when the
+  phone's Bluetooth turns off. All its other work lives in a window that opens on the Mac's
+  appearance and closes on the debounced absence, and ends with it — the unlock receiver too,
+  registered only while a clip from the Mac waits for a locked phone. The vault's
+  `SafeDocumentsProvider` is the last one: the manifest declares it disabled, it is enabled only
+  from an unlock to the lock, and only a picker or a file manager the user opens calls it; the
+  thread its reads run on starts with the unlock and ends with the lock, unless another app still
+  holds a descriptor from the vault then: the thread stays, idle, failing each of its reads, until
+  the last such descriptor is closed. The vault's automatic lock keeps one one-shot timer, and only
+  inside `ForegroundSession.run()`: while a session is open it waits for the session's limit and
+  locks it then, armed anew whenever the session changes. Outside `run()` the time since the unlock
+  is checked lazily, when `run()` starts, on every call of the provider and before every read of a
+  descriptor it handed out, and a process that starts with the provider still enabled, left behind
+  by one that died unlocked, disables it. The watch adds the rest: Google Play services binds
+  `WatchLinkService` only when a paired watch sends a request on a path the manifest lists or the
+  watch app's capability changes, unbinds it about 1.5 s later, and each is handled in one short
+  step — a request for the Home Assistant states the watch app shows reads them once and keeps
+  nothing open; and while a watch with Cue: is connected and a watch scenario reads the state, the
+  watch's wakes listed under [The phone side and the projection](#the-phone-side-and-the-projection)
+  — the Bluetooth receiver, the listener's watch hold, the calendar job — each wake the phone for
+  one short step that puts the watch's content and, for the job, schedules it again. A phone without
+  a watch running Cue: never wakes for any of it. On the watch the widget's only code is its render,
+  its tap only starts the app, and the app asks the phone for anything only while it is started. The
+  README section [Battery and background](README.md#battery-and-background) describes the result as
+  a user sees it, and `scripts/background-audit.sh` checks it on the phone, the watch and the TV, as
+  [Tests and checks](#tests-and-checks) describes. The TV launcher has one background path of its
+  own: the WorkManager job that refreshes the News cache once a day while a usable key is stored,
+  and once more when a key is saved, each run a few requests and done. WorkManager starts on demand
+  rather than at process start, and the job is cancelled with the key: by the settings when the key
+  is removed, by the screen when it finds the key turned down or unreadable, and by the job's own
+  next run when the key is gone any other way. Its notification listener is no background path:
+  unlike the phone's, it is bound only while the home screen is started. `TvNotifications` asks for
+  the binding when the screen starts and releases it when the screen stops, the manifest keeps the
+  system from binding it on its own, and a binding that arrives while nobody wants it is released at
+  once. Its scenes add no background path either: the scene in force is worked out only while the
+  home screen is started — when it starts, on the minute ticks of a receiver registered meanwhile,
+  on a change of the scenes or of a switch by hand, and at the end of a switch by hand, waited for
+  exactly while the screen is on and never set as an alarm (see [TV scenes](#tv-scenes)). Management
+  from a phone adds none: its listener runs only while the home screen is started and a phone is
+  paired or the code page is open, owned by a `LifecycleStartEffect` in `ManageEffect`, and the
+  code's secret only while that page is open and started; the screen's stop closes the listener,
+  every connection and the DNS-SD advertisement. Its two switches each bring one exception, and only
+  while the user has them on (see [TV background switches](#tv-background-switches)): the home
+  switch's accessibility service, which the system binds while it is enabled in the TV's settings,
+  reacts only to Home, to Back on the Assistant's results and to Google TV's home coming to the
+  front, and holds one receiver, of the screen going off and the screensaver starting and stopping,
+  while it is bound; and, for YouTube resume detection, the helper — a process under the shell's uid
+  outside the launcher's, one per device and package, which the main profile starts over the TV's
+  adbd and stops over its binder, and which ends by itself once nothing needs it — with its
+  provider, each call one short step admitted for the shell's uid alone, and its boot receiver,
+  enabled only while the switch is on in the main profile. Connections to adbd are short and made
+  only by the user's **Confirm**, **Try again** or **Allow it with USB debugging**, by a start of
+  the main profile's screen that brings the helper back or keeps the authorization from lapsing, by
+  the settings' main page showing with YouTube on while neither the link nor the helper is known
+  (`ScreenFeatures.watchFromSettings`), by a previous build's helper saying hello after an update,
+  which starts this build's own, and by the boot worker. With both switches off, nothing of either
+  exists.
+- **The scenario format is a public contract.** `schemaVersion 1` is frozen: adding an optional
+  field or an enum value is fine and keeps the version; removing or renaming anything needs the
+  maintainer's agreement and a `schemaVersion` bump. Exported files people keep and share depend on
+  it, and [docs/scenario-format.md](docs/scenario-format.md) describes it, so a change to the format
+  updates that file too.
+- **Scenario rows are upserted, never replaced.** A showing tile is the scenario's activation, whose
+  row refers to the scenario's with `ON DELETE CASCADE`, so a `REPLACE`, which deletes the row
+  before it inserts it, would close the tile on every save. `ScenarioDao` writes with `@Upsert`, or
+  with `@Update` where a row deleted meanwhile must not come back, and only switching a scenario off
+  or a change of its conditions or their match deletes the activation — decided against the stored
+  row inside the save's own transaction (`ScenarioDao.save`), so an activation the engine writes
+  meanwhile is never deleted on an older comparison.
+- **The Home Assistant blueprint stays in step.** `ha/launcher_event.yaml` and its Czech twin
+  `ha/launcher_event.cs.yaml` are packaged into the APK straight from the repository. Both
+  blueprints, the manifest receiver and `HA_EVENT_ACTION` have to match, and the two blueprints may
+  differ only in their text, so a change to either goes into both; `HaEventContractTest` fails
+  otherwise, and also when the README no longer documents the event action and the blueprint.
+- **Comments are for what the code cannot say.** A workaround, a trap or a contract that is not
+  obvious gets a comment; a description of what a function does does not, and there is no
+  descriptive KDoc.
+- **English everywhere except the UI text.** Code, identifiers, comments, commit messages,
+  documentation, test names and assertion messages are in English.
+
+---
+
+## Project structure
+
+### Modules
 
 Cue: React & Act is Kotlin and Jetpack Compose (Material 3 Expressive), built for Android 17 and
-newer (minSdk and targetSdk 37), in the Gradle module `:app`. Its scenario engine, the scenario
-model the engine evaluates and the scenario format — the reader, the validator and the envelopes of
-an import — live in `:engine`, plain Kotlin on the JVM without the Android SDK, which the TV
-launcher shares for its scenes: one contract, read and checked by one parser. The design system core
-— tokens, contrast, type, motion, glyphs and the theme — lives in `:designsystem`, which the phone
-launcher shares with `:tv`, the TV launcher. That one is a separate APK under the same
-applicationId, built with Compose for TV for Android TV 14 and newer (minSdk 34). Its v0 is complete
-and has passed the design's acceptance test on the TV emulator, the child's profile included; what
-is left is what only a real TV can show. The design handoff was the owner's and is archived — its
+newer, in the Gradle module `:app`; the SDK levels of every module are under
+[Rules the code follows](#rules-the-code-follows). Its scenario engine, the scenario model the
+engine evaluates and the scenario format — the reader, the validator and the envelopes of an import
+— live in `:engine`, plain Kotlin on the JVM without the Android SDK, which the TV launcher shares
+for its scenes: one contract, read and checked by one parser. The design system core — tokens,
+contrast, type, motion, glyphs and the theme — lives in `:designsystem`, which the phone launcher
+shares with the TV and the watch launchers. The TV launcher, `:tv`, is a separate APK under the same
+applicationId, built with Compose for TV for Android TV 14 and newer and released on a version line
+of its own, currently TV 1.1.0. The design handoff was the owner's and is archived — its
 `tokens.json` lives on as the test resource `tv/src/test/resources/design/tokens.json`, which
 `TvTokensContractTest` holds the TV tokens to — and what the launcher does for its user is in the
 README under [On a TV](README.md#on-a-tv).
 
+The watch launcher is `:watch`, a third APK under the same applicationId, for Wear OS 7 and newer.
+It evaluates nothing: the phone launcher does, and the watch shows what the phone sends it over the
+Wear Data Layer and sends back what is tapped there. The protocol between the two — its paths, its
+version and its messages — lives in `:wearcontract`, plain Kotlin on the JVM like `:engine`; when
+`WearProtocol.VERSION` goes up and why the hello never changes is under
+[When the build changes](#when-the-build-changes). The Data Layer itself comes from Google Play
+services' `play-services-wearable`, the one Play services library the project links, under the
+additional permission in `NOTICE`. The watch's screens are Compose for Wear OS Material 3, themed by
+the watch's dynamic color or, where it has none, by the phone's dark accent and inks from
+`:designsystem`. `:watchface` is the watch face the watch launcher brings as its default: a Watch
+Face Format face with no code at all, which the build validates with Google's validator and packs
+into each `:watch` variant together with the token the validator issues for that variant's
+application id; its signing key is under [Release build](#release-build).
+
+### Convention plugins
+
+What the modules' build scripts have in common lives in seven convention plugins in `build-logic/`,
+a build that `settings.gradle.kts` includes: `cue.jvm-target` sets the bytecode level of every
+module (`CUE_JVM_TARGET`), `cue.detekt` applies detekt with `config/detekt/detekt.yml` and pins its
+`jvmTarget`, `cue.junit5` runs the unit tests on JUnit Jupiter and adds its libraries,
+`cue.manifest-verify` adds the merged manifest check of the three apps, each keeping its allowlist
+in its own build script, `cue.dependency-floors` turns an app's dependency floors into constraints
+and checks that each still raises something, `cue.license-assets` packages `LICENSE`, `NOTICE` and
+`LICENSES/` into the three apps' assets, where the phone's and the TV's lists of licenses read them,
+and `cue.watchface` generates the watch face from `watchface/design/` (see
+[The watch face](#the-watch-face)). They take their versions from `gradle/libs.versions.toml`, as
+the modules do; whatever only one module needs stays in its build script. `build-logic/` has unit
+tests of its own, the watch face generator's, which the root project's `test` runs along with every
+module's.
+
+### Repository layout
+
+| Path | Contents |
+|---|---|
+| `app/` | the phone launcher, Cue: React & Act |
+| `designsystem/` | the design system core shared by the phone, TV and watch launchers: tokens, contrast engine, type, motion, MDI glyphs, theme |
+| `engine/` | the scenario engine, model and format (see [Modules](#modules)), in the packages they had in the phone launcher: `engine` (the vault reader in `engine/safe/`), the model with the TV scenes' `Scene` and the format — `ScenarioFormat`, its reader, the validator and the length caps, the whole-configuration envelope — in `data.scenario`, and the few `data.calendar` and `data.ha` types it reads, the bridge's `X25519`, `Hkdf` and `ChaCha20Poly1305` in `system.bridge`, the license texts' `reflowLicense` in `system.licenses` (new with the TV launcher — the phone had it in `feature.settings`), and over them, in `system.tvmanage`, the wire of the TV configuration protocol both launchers speak — handshake, records, frames and the pairing code's `PairingOffer`; the phone launcher uses all of it, the TV launcher the model, the format and the evaluation rules for its scenes. The Compose compiler runs over it with `app/compose-stability.conf`, so the model's classes stay as stable in the phone launcher's composables as they were inside it |
+| `tv/` | the TV launcher (see [Modules](#modules)); it follows `:app`'s Metro conventions — the singletons live in `di/TvGraph`, which `TvApplication` holds as `CueApplication` holds `AppGraph`, the home screen gets its sources as one unscoped `TvHomeServices`, and WorkManager builds the News worker through `TvWorkerFactory`, so the worker's class name is the job's stored key; `TvTokens` holds only the TV layer of the design system, `AccentRoles` derives the accent family from the accent each profile picks, and `TvTokensContractTest` keeps both to the design's `tokens.json` — the derived family by feeding the design's accent through the derivation, and the few values the owner overrode by its list of overrides; `continuewatching/` reads Watch Next behind `ContinueWatchingSource` for the Continue row, adds the YouTube videos the helper reports (`YoutubeProgress`, `YoutubeContinue`) and keeps those and the titles hidden from the row in a Room database of its own (schema in `tv/schemas/`), `adb/` is the minimal adb client the background switches reach the TV's own adbd with, its key in the Keystore, `helper/` the helper of YouTube resume detection that runs under the shell's uid, with the provider it reports to, its boot path and the binder link to it, `homeservice/` the home switch's accessibility service and its decisions (`HomeGuard`), `apps/` lists the TV apps and holds the dock's order rules and the Apps grid's column rules, `settings/` is the per-profile store with the Streaming Availability key sealed under a Keystore key and the TV's `LicenseNotice` list, `news/` is the News data — the Streaming Availability client, the Room cache with the titles hidden from it (schema in `tv/schemas/`), the daily WorkManager refresh and the rules, applied at read, for which titles the row shows and in which genre, `system/` the system screens the header opens (search, Google TV's profile chooser, settings) in their order of fallbacks and the minute ticks, `scenes/` the scenes — `SceneStore` keeps the documents as files read through the shared format, `SceneRules` picks the scene in force with the engine's rules over the clock and the switch by hand stored in the settings, `TvScenes` works it out while the screen collects it, and `HomeRows` with its siblings turns the winner's look into the dock, the rows, the genre and the accent — `manage/` the management from a phone — `ManageServer` and `ManageConnection` the listener and one connection of `docs/tv-config-protocol.md` over the wire shared in `:engine`, `TvConfig` the configuration a phone reads and writes, `PinGate` the parent PIN of a child's profile and `TvManage` what ties them to the screen — `notifications/` the notification listener behind the header's bell (`ShadeLink` binds it only while the screen is started) with the access screens it tries in order, and `home/` is the screen: header, hero, Continue row, dock, News row with its detail, Apps grid, the Discover page, the rows' filter cards with the filter panel (`HomeFilters`, the News row's genres derived in `NewsFeed`) and the options, profile, settings and notification panels, with `TvHomeState` moving focus between them and keeping the anchor focus returns to from the header; the glass blurs live through Haze on the header, the dock's tray and the side panels only (`home/Glass.kt`, the backdrop and the scrolling content as its two sources), and `TvAppearance` turns it opaque and every move into a jump when the animator duration scale is zero, Android TV having no reduce-transparency switch; its baseline profile is generated into `tv/src/release/generated/baselineProfiles/` by `:baselineprofile:tv` |
+| `watch/` | the watch launcher (see [Modules](#modules)): `datalayer/` holds the Data Layer listener, `PhoneLink`, which finds the phone and its app, and `PhoneTaps`, which sends it the taps, and `PhoneHaStates`, which asks it for the Home Assistant states, `tap/` where a tap goes and its dialogs (`TapSession`, `TapHost`), `place/` remembering the place on the watch (`PlaceActivity`, `PlaceSession`, `WatchLocator`), `home/` the app's screen and its following of the live states (`LiveFollow`), `stack/` the entries as both draw them and the app's list of them, `widget/` the Cue: widget, a Glance Wear document whose card the host switches by its clock and whose tap opens the app, `glyph/` the MDI glyphs as vectors; `src/debug` holds the widget's preview exporter and the in-range hook; the singletons live in `di/WatchGraph` |
+| `watchface/` | the watch face `:watch` pushes as its default, Cue: Watch (see [The watch face](#the-watch-face)); `design/` is its design as data (the scene, the PNGs, the Cue Sans fonts, the reference renders and the scripts that rebuild the icons and compare screenshots); its keys are under [Release build](#release-build) |
+| `wearcontract/` | the protocol between the phone and the watch over the Data Layer — paths, version, messages and their codec — plain Kotlin on the JVM |
+| `README.md` | the user documentation |
+| `CONTRIBUTING.md` | this file: the contributor documentation |
+| `docs/scenario-format.md` | the reference of the scenario JSON, `schemaVersion 1` |
+| `docs/bridge-protocol.md` | the normative protocol between the launcher and the macOS bridge app, `bridgeProtocolVersion 1`; CC0-1.0, not GPL |
+| `docs/tv-config-protocol.md` | the protocol by which a paired phone manages a TV profile's configuration, version 1 — the code, the handshake and records reused from the bridge's L2CAP transport, the requests and their errors; internal, GPL like the rest |
+| `docs/vault-format.md` | the normative vault container format, format version 1, which Cue Vault, the launcher and `scripts/cuevault.py` implement; CC0-1.0, not GPL |
+| `LICENSE`, `NOTICE`, `LICENSES/` | the GPL text; the license notice with its section 7 terms — the permission to link Google Play services among them — the CC0 dedication of the bridge and vault specs, their vectors and the vault's recovery script, and the third-party material; the license texts that material and the dedication need. All three are packaged into the phone's, the TV's and the watch's APK by the `licenseAssets` task of `cue.license-assets` and shown in the phone and TV apps, reflowed by `reflowLicense` in `:engine` |
+| `art/icon/`, `fastlane/metadata/android/` | the icon master files; the store listing texts, screenshots and graphics. They are GPL files like the rest, but the GPL grants no trademark rights to the name and icon, see `NOTICE` |
+| `fixtures/scenarios/` | example scenarios in the JSON contract, a TV scene among them; also used by round-trip tests |
+| `fixtures/bridge/` | the bridge protocol's test vectors, CC0-1.0 like the spec; the canonical copy, see [The Mac bridge and its macOS app](#the-mac-bridge-and-its-macos-app) |
+| `fixtures/vault/` | the vault format's test vectors, `vectors.json` and the `*.cuevault` files, CC0-1.0 like the spec; the canonical copy, see [The vault format and its recovery script](#the-vault-format-and-its-recovery-script) |
+| `fixtures/baselineprofile/` | the whole configuration the baseline profile journeys seed the measured app with; packaged into the test APK only, not an example to import |
+| `ha/launcher_event.yaml`, `ha/launcher_event.cs.yaml` | the Home Assistant blueprint in English and Czech, packaged into the APK straight from here |
+| `baselineprofile/app/` | baseline profile generator for the phone launcher |
+| `baselineprofile/tv/` | baseline profile generator for the TV launcher |
+| `config/detekt/detekt.yml` | deviations from the default detekt config |
+| `scripts/background-audit.sh` | emulator check that nothing needless runs while the home screen is not shown |
+| `scripts/cuevault.py`, `scripts/cuevault-requirements.txt` | the vault format's reference implementation and recovery tool (`extract`, `create`, `vectors`), and its dependencies pinned with hashes; CC0-1.0, not GPL |
+| `gradle/libs.versions.toml` | version catalog |
+| `build-logic/` | the seven convention plugins the modules apply, an included build that reads the version catalog; see [Convention plugins](#convention-plugins) |
+| `keystore.example.properties` | the template for the gitignored `keystore.properties` that signs the release build |
+| `.github/workflows/ci.yml` | CI: build, lint, tests, detekt, merged manifest and license checks; the vault vectors; dependency graph for Dependabot |
+| `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md` | the forms for bug reports and feature requests, and the pull request checklist; *About → Report a bug* fills the bug form's `device`, `android` and `version` fields by their ids and opens it at `REPOSITORY_URL` (`feature/scenarios/AboutLinks.kt`), which a fork points at its own repository; `AboutLinksTest` fails if an id goes missing |
+| `renovate.json` | dependency and action updates, security updates labelled |
+| `SECURITY.md` | how to report a vulnerability, and the threat model the launcher is built against |
+| `docs/security-audit.md` | what a security audit covered and what it found |
+| `PRIVACY.md` | the privacy policy: what the app reads, stores and sends, and to whom |
+| `CLAUDE.md` | conventions for AI executors working in this repo |
+
+### The phone launcher's architecture
+
+The phone launcher's code lives in `app/src/main/kotlin/app/cue/launcher/`, its tests in the same
+packages under `app/src/test/`. `CueApplication` holds `di/AppGraph`, the Metro dependency graph
+with the app's singletons, and `MainActivity` shows the home screen and runs
+`ForegroundSession.run()` while it is started. Below them:
+
+| Package | What it holds |
+|---|---|
+| `feature/` | the screens: `home/` (the home screen, its tiles and folders), `panel/` (the widget page), `drawer/` (the app drawer and its search), `scenarios/` (the list, `builder/`, `edit/`, the import and the backups), `settings/` (a package per larger screen: `ha/`, `bridge/`, `safe/`, `tv/`, `watch/`), `onboarding/`, `widgets/`, `icons/`, `dragdrop/` and `lock/` (the layout lock's actions) |
+| `system/` | what talks to Android: `ForegroundSession`, the one owner of the work the launcher does on its own while the home screen is started; `ActionExecutor`, where every action runs; the condition sources (`*Conditions.kt`) and the manifest receivers; and a package per integration — `notifications/`, `ha/`, `bridge/`, `safe/`, `watch/`, `tvmanage/`, `widget/`, `media/`, `iconpack/`, `aichat/` |
+| `data/` | what is stored: the Room database `CueDatabase` — the layout, the widgets, the launch log, the scenarios and their activations (`scenario/`) — and the DataStore-backed settings and configurations (`settings/`, `ha/`, `bridge/`, `safe/`, `tv/`), with the keys sealed under the Keystore beside them |
+| `designsystem/` | the phone's own components of the launcher surface — the glass, the cards, the app icon — over the tokens of the shared `:designsystem` |
+| `di/` | `AppGraph` |
+
+The evaluation itself — the engine, the scenario model and the format — is `:engine`, which the
+phone launcher drives from `ForegroundSession` and the receivers.
+
+### Where is what
+
+The phone launcher's paths are relative to `app/src/main/kotlin/app/cue/launcher/`, the TV
+launcher's to `tv/src/main/kotlin/app/cue/launcher/tv/`; the tests sit in the same packages under
+each module's `src/test/`. The log tag is what `adb logcat -s <tag>` follows.
+
+| Area | Code | Key classes | Tests | Log tag |
+|---|---|---|---|---|
+| Scenario engine, model and format | `:engine` — `engine`, `data.scenario` | `ScenarioEngine`, `ConditionMonitor`, `ScenarioFormat` | `ScenarioEngineTest` and the `*RulesTest`s in `:engine`, `ScenarioFormatTest` in `:app` | — |
+| Phone home screen and background work | `feature/home/`, `feature/panel/`, `feature/drawer/`, `system/ForegroundSession.kt` | `MainActivity`, `HomeScreen`, `WidgetPanel`, `ForegroundSession` | the same packages in `app/src/test/` | `ForegroundSession`, `WidgetHost` |
+| Actions | `system/ActionExecutor.kt`, `system/SystemActions.kt` | `ActionExecutor` | `ActionRoutingTest` | `ActionExecutor`, `SystemActions` |
+| Notifications | `system/notifications/` | `CueNotificationListener`, `NotificationListenerLink` | `ListenerHoldTest`, `NotificationRoutingTest` | `CueNotifications` |
+| Home Assistant | `system/ha/`, `data/ha/`, `system/HaEventReceiver.kt`, the blueprints in `ha/` | `HaClient`, `HaStateReader`, `HaEventReceiver` | `HaEventContractTest`, `HaStateReaderTest` | `HaClient`, `HaStates`, `HaEvent` and the other `Ha…` tags |
+| Mac bridge, phone side | `system/bridge/`, `data/bridge/`, `feature/settings/bridge/` | `BridgeCompanionService`, `BridgeComponentGate` | `SessionLoopbackTest`, `BridgeSpecParityTest`, `MirrorFilterVectorsTest` | `CueBridge` |
+| Vault | `:engine`'s `engine/safe/`, `system/safe/`, `data/safe/`, `feature/settings/safe/` | `SafeVault`, `SafeDocumentsProvider`, `VaultReader` | `VaultVectorsTest`, `SafeVaultTest` | `CueSafe` |
+| Watch, phone side | `system/watch/`, `feature/settings/watch/`; the rules in `:engine` (`WatchSupport.kt`, `WatchQueue.kt`) | `WatchPublisher`, `WatchMirror`, `WatchLinkService`, `WatchWakes` | `WatchQueueTest`, `WatchSupportTest`, `WatchPublisherTest`, `WatchHaStatesTest` | `CueWatch`, `CueWatchPeers` |
+| Phone↔watch protocol | `:wearcontract` | `WearProtocol`, `WearPaths`, `WatchContent` | `WatchContentTest` | — |
+| Watch app | `:watch` — `datalayer/`, `widget/`, `stack/`, `tap/`, `place/`, `home/` | `WatchListenerService`, `CueWidget`, `TapSession`, `PlaceActivity`, `LiveFollow` | `HostScheduleTest`, `HostClockTest`, `StackModelTest`, `LiveFollowTest` | `CueWatchLink`, `CueWatchTap`, `CueWatchHa`, `CueWatchPlace`, `CueWidget` |
+| Watch face | `watchface/design/`, `build-logic/src/main/kotlin/app/cue/conventions/watchface/` | `:watchface:generateWatchFace` | the tests of `build-logic/` | — |
+| TV home screen | `home/`, `apps/`, `notifications/`, `settings/` | `HomeActivity`, `TvHome`, `TvHomeState` | `DerivationMemoTest`, `TvTokensContractTest` | `CueTvHome`, `CueTvApps`, `CueTvNotifications`, `StrictMode` |
+| Continue watching and YouTube | `continuewatching/`, `helper/`, `adb/` | `WatchNextSource`, `YoutubeContinue`, `HelperTracker`, `AdbLink` | `HelperTrackerOracleTest`, `ContinueMigrationTest`, `HelperClassesTest` | `CueTvWatchNext`, `CueTvYoutube`, `CueTvHelper`, `CueTvHelperLink`, `CueTvHelperBoot`, `CueTvAdb` |
+| TV home switch | `homeservice/` | `CueHomeService`, `HomeGuard` | `HomeGuardTest` | `CueHomeService` |
+| News and Discover | `news/` | `NewsApi`, `NewsRefresher`, `NewsRefreshWorker`, `NewsDatabase` | `NewsRefreshTest`, `NewsWorkTest` | `CueTvNews` |
+| TV scenes | `scenes/`, `readSceneDocument` in `:engine` | `SceneStore`, `TvScenes`, the rules in `SceneRules.kt` | `SceneStoreTest`, `SceneRulesTest` | `CueTvScenes` |
+| TV management from a phone | the TV's `manage/`; the phone's `system/tvmanage/`, `data/tv/`, `feature/settings/tv/`; the wire in `:engine`'s `system.tvmanage` | `ManageServer`, `PinGate`, `TvLink`, `TvManagement` | `ManageChannelTest`, `TvLinkTest`, `TvSyncFlowTest` | `CueTvManage` on the TV, `CueTv` on the phone |
+
+### Debug-only hooks
+
+The debug builds carry a few hooks that the release builds lack, each for something an emulator
+cannot show by itself. The files are written into the app's own `files/` with `run-as`.
+
+| Hook | App | What it does | Described under |
+|---|---|---|---|
+| `files/debug_phone_in_range` | watch | the widget and the app take a phone as present, for an emulator paired with none | [The watch widget](#the-watch-widget) |
+| `WidgetPreviewReceiver` | watch | draws the stored content on the widget, or renders the picker's previews into `files/previews/` | [The watch widget](#the-watch-widget) |
+| `BridgeFixtureReceiver` and the debug section of the Mac bridge screen | phone | post the fixture notifications the bridge mirrors; the receiver requires `android.permission.DUMP` | [The Mac bridge and its macOS app](#the-mac-bridge-and-its-macos-app) |
+| **Pair without Bluetooth** | phone | pairs the bridge with the Mac at `10.0.2.2` over the network alone | [The Mac bridge and its macOS app](#the-mac-bridge-and-its-macos-app) |
+| `files/news-host.txt` | TV | sends the News refresh to a mock's base URL, with plain HTTP to `10.0.2.2` allowed | [News and Discover](#news-and-discover) |
+| `files/fake-inputs.txt` | TV | fake inputs in place of the TV's list, for the Inputs row | [Inputs](#inputs) |
+| `files/youtube-target.txt` | TV | a package the helper follows in YouTube's place | [TV background switches](#tv-background-switches) |
+| `files/manage-pairing.txt` | TV | written by the launcher: the pairing code's URI while *Manage from phone* is open | [TV management from a phone](#tv-management-from-a-phone) |
+| the shell's Watch Next rows | TV | visible to the debug build only, with a "Shell" badge | [Continue watching](#continue-watching) |
+| `StrictMode` | TV | logs any disk or network access on the main thread | [TV performance](#tv-performance) |
+
+### Helper tools under build/
+
+Some tools for trying things out on an emulator live under `build/`, out of git like the rest of
+it, so a fresh clone has none of them: when one is missing, it is written anew from what its
+section says it has to do. Those that bind a port run outside the sandbox.
+
+| Tool | What it is | Described under |
+|---|---|---|
+| `build/mock-ha/server.mjs` | a mock Home Assistant in Node | [Taps and the place](#taps-and-the-place) |
+| `build/mock-sa/server.mjs` | a mock of the Streaming Availability API in Node | [News and Discover](#news-and-discover) |
+| `build/uinput/cmds.jsonl` | the growing command file the TV's `uinput` shell command reads: a remote's keys | [Keys from a remote](#keys-from-a-remote) |
+| `build/tv-seed/services.sh` with `services/Seed.java` | placeholder streaming apps that write Watch Next rows of their own | [Continue watching](#continue-watching) |
+| `build/tv-seed/notify.sh` with `notify/Notify.java` | an instrumentation that posts the notifications the shell cannot | [The bell](#the-bell) |
+| `build/tv-seed/ytstub.sh` with `ytstub/` | a stand-in for YouTube that logs and plays as YouTube does | [TV background switches](#tv-background-switches) |
+| `build/tv-seed/stress.sh`, `suite.sh`, `cpu.sh`, `cold.sh` | the TV's stress set and its measurements | [TV performance](#tv-performance) |
+| `build/tv-manage/client.py` | a development client of the TV configuration protocol, run in `build/cuevault-venv` | [TV management from a phone](#tv-management-from-a-phone) |
+| `build/cuevault-venv` | the venv of the vault format's reference script | [The vault format and its recovery script](#the-vault-format-and-its-recovery-script) |
+
+---
+
+## Working on each part
+
+Each part below has its design notes, the traps of its emulator and the commands that try it out.
+Its paths are relative as under [Where is what](#where-is-what).
+
+### The watch launcher
+
+#### The phone side and the projection
+
+What a scenario may show on the watch is one pure rule in `:engine`, `watchSupport` in
+`WatchSupport.kt`, which the import — a pasted AI answer included — and the builder both go through,
+together with `watchRun`, where a tap on the watch runs each action. `watchProjection` in
+`WatchQueue.kt` is what the phone sends: when it was made, the end of its 48-hour horizon, and the
+watch's entries in the queue order, with their texts filled in — a live `{ha:…}` state as `–`
+(`WATCH_LIVE_PLACEHOLDER`), the entry marked `haLive` — and the time each holds from and until.
+`WatchReplay.kt` plays every scenario over the clock with the phone's own activation rules, at every
+edge of a window or a calendar event, every shift of the zone's clock, every set time and every
+event the phone fired; a signalled state counts as constant at the value measured for the
+projection. A change to what the engine does with an activation has to keep that replay in step;
+`WatchQueueTest` pins it.
+
+That constant is a promise the phone keeps only if every change of a signalled state wakes it to
+send a new projection, so the phone's side has to arm these wake-ups — only while a watch with Cue:
+is connected and a watch scenario needs them, with nothing else running in the background for the
+watch:
+
+| Condition | What wakes the phone | Armed as |
+|---|---|---|
+| `bt_connected` | `WatchBluetoothReceiver`, declared disabled, on `BluetoothDevice.ACTION_ACL_CONNECTED` and `ACTION_ACL_DISCONNECTED` and on `BluetoothA2dp` and `BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED`, which are exempt from the implicit-broadcast limits; a broadcast for a device no watch `bt_connected` names — the watch's own reconnects among them — returns before the graph is built | `WatchWake.BLUETOOTH`: the receiver enabled, with `BLUETOOTH_CONNECT` granted, and the devices named in `watch_wakes.xml`, or any device while a condition names none |
+| `ringer_mode` with `dnd` | the notification listener, held bound for the watch, through `onInterruptionFilterChanged` | `WatchWake.DO_NOT_DISTURB`: the listener's watch hold, with notification access |
+| `mac_nearby`, `mac_locked` | the Mac bridge's companion window, which puts the content on each change of the presence and the lock-state it reports, and once more as it closes | nothing: the window exists only while the bridge is paired and the Mac in range |
+| `calendar_event` | `WatchCalendarJob`, a `JobScheduler` job with a content-URI trigger on `CalendarContract`, which re-reads the calendar over `watchCalendarRange` from every calendar, as the engine does, and schedules itself again once the work is done but before `jobFinished` — scheduling the same job stops the one running, and the system carries the changes it saw meanwhile over to the next; without `READ_CALENDAR` any more it disarms instead | `WatchWake.CALENDAR`: the job scheduled, with `READ_CALENDAR` granted |
+
+`charging` and `vault_unlocked` have no such signal — the power broadcasts are not
+manifest-receivable since API 26, and the vault's session ends silently at its limit and with the
+process — so like `wifi` they may only gate an event whose tile ends within 15 minutes.
+
+The phone's side is `system/watch/`. `WatchPublisher` makes the projection from the enabled watch
+scenarios (`watchScenarios`), the running activations, one `SystemState.measure` of only the
+signalled aspects those scenarios read — and the Mac's, for a lock button, which the phone's own
+reads leave out for a watch-only scenario (`watchStateNeeds`) — the calendar over
+`watchCalendarRange`, and the tiles the user closed on the phone (`WatchDismissals`): the engine
+forgets a closed tile with its activation, but the replay would play a set time again, so the moment
+of each close is kept for nine days and ends the clock-fired run that showed then. The content is
+`WatchContent` of `:wearcontract`, put as the data of one DataItem at `/cue/content`, urgently and
+only when it differs from the last put — the hash leaves out when it was made, a start at the
+replay's own start (`watchReplayStart`) and an end at the horizon, which move with every projection,
+while a start that only passed stays as it is — and otherwise once an hour without urgency, so the
+watch's horizon moves on. Over 90 KB the entries at the end of the queue are left out, as a DataItem
+holds 100 KB. With the hash the phone keeps a fingerprint of what the content was made of apart from
+the measured states — the watch scenarios, their activations, the closes, the saved place — and a
+notification that leaves it unchanged builds nothing; a failed put forgets it. The fingerprint is
+made only once a notification asks for it, by a wake, and while the memory holds one, so a phone
+whose watch scenarios no notification feeds never makes it. A Bluetooth or Do Not Disturb wake
+(`WatchTrigger.WAKE`) that finds the fingerprint and the measured states of the last wake of its
+process, within a minute and with that wake's content still the last put, builds nothing: a device's
+connect sends three or four broadcasts, which reach the receiver one after another. The calendar's
+wake (`CALENDAR`) always builds, as no measured state shows its change. The content is put even with
+the watch away: the Data Layer delivers the latest item on reconnect, and the times in it keep it
+honest. A tap comes back as `WatchTap`, the scenario and the item's index, never an action: the
+phone runs what its own scenario holds there (`WatchTaps`, below).
+
+`WatchMirror` runs the publisher. Inside `ForegroundSession.run()` it follows the scenarios, the
+activations of the watch scenarios and those holding a place, the closes, the signalled states and
+the calendar while the home screen is started, puts on each change and once at the start — from the
+scenarios, activations and states it follows, which it does not read or measure again
+(`WatchFollowed`) — and, only while a watch scenario needs a wake and not again within 15 minutes
+for the same wakes (`WatchProbes`), asks whether a watch with Cue: is reachable — the `cue_watch`
+capability with `FILTER_REACHABLE` first, then a hello to every connected node — where an answer
+that does not come leaves the wakes as they are. In the background every step that may change the
+watch's content ends with a publication, within the step's own lifetime: the notification listener's
+posts, removals and replay, for a watch scenario only, through `WatchRequestQueue`, which makes one
+publication of a burst and lets an urgent put for an update of a notification already shown follow
+another only after ten seconds — a new notification, a removal, a Do Not Disturb change and the
+replay go at once and take a waiting update along — the waiting one going at once when the listener
+is released, the Home Assistant, Bluetooth-disconnect, alarm and Do Not Disturb-mode receivers, the
+bridge window, whose close puts in `runBlocking`, within three seconds, which fits a put's own
+deadline of two, before the service's `onDestroy` returns (leaving content that measures Bluetooth,
+whose profile proxies answer on the main thread it blocks, to the next step), and the watch's wakes.
+Every step stops at the stored `watchSeen` while no watch was ever seen: `WatchSeen` is read once
+per process and held in memory, so a phone without a watch reads its settings once and launches
+nothing more. `WatchWakes` arms the wakes of the table, with what is armed kept in
+`shared_prefs/watch_wakes.xml`: from the home screen's hello when a watch answers it, from a watch's
+own hello and from `CAPABILITY_CHANGED` of `cue_watch`, which on the emulator pair never comes, as
+capabilities do not sync there. It disarms them when the home screen finds no watch with Cue:, when
+a wake finds none reachable — asked while the content is made, and acted on before the put, which
+then goes without urgency; the answer is kept in memory for a minute (`WatchReachMemory`), and the
+watch's own hello or capability replaces it, while an answer to a question asked before the memory
+last changed gives way to it, so a slow "gone" never overrules a hello that came meanwhile — when a
+publication finds the last scenario that needed one gone, when the permission is gone, and when the
+capability goes. **Remove watch** on the Watch screen (`WatchRemoval`) undoes all of it in one step,
+under the publisher's lock so that no publication puts the content back: it deletes the watch-only
+scenarios and makes the shared ones phone-only through `ScenarioRepository` — the latter with an
+`UPDATE` (`update`), which skips a scenario deleted meanwhile where a save's upsert would bring it
+back, and, like every write of a scenario, keeps its activation and so its tile — switches every
+wake off with `WatchWakes.disarmAll()`, the Bluetooth receiver before its record, clears
+`watch_mirror.xml` and `watch_dismissals.xml`, deletes `/cue/content` with `deleteDataItems`, and
+clears `watchSeen` last — `WatchSeen.forget()`, which ignores a `true` heard from before it until
+the stored flag reads `false`. Every step can run again, so a removal that fails halfway leaves the
+watch seen and the button there to retry it. `WatchSeen` reads, marks and forgets under one lock, so
+memory and disk agree whichever of a hello and a removal comes first, and writes a mark only while
+the watch is not known yet, as the watch app's requests mark it every few seconds.
+`WatchLinkService` answers `/cue/content/request` from the watch with a freshly measured content.
+The watch stores what it gets in `files/watch_content.json`, written whole through `AtomicFile`,
+from `onDataChanged`, deletes it when the phone deletes the DataItem, and, as its app starts, from
+the Data Layer's own copy and a request to the phone; a content of another protocol version is never
+stored, and one older than the stored one only when the stored one lies more than five minutes past
+the watch's clock, as after the phone's clock went back.
+
+#### The emulator pair
+
+The watch launcher runs on a Wear OS 7 emulator paired with a phone emulator through the Pixel Watch
+app, both on the debug builds, which share their package (see
+[Build and install](#build-and-install)). Four traps of that pair. Capabilities never resolve
+between the two emulators, so both sides find each other by their connected nodes and a hello that
+the other side's listener answers, which is also what proves the app is installed there. An
+`adb install -r` of `:watch` can drop the Cue: widget from the carousel; the commands below add it
+back and show it. The Pixel Watch app on the phone takes no request to open something on the watch,
+so *Install on watch* falls back to the phone's Play Store. And deleting `watchface/debug-face.jks`,
+the debug face's key (see [Release build](#release-build)), makes the next debug face a different
+signer, which the watch then silently refuses to update, so the face has to be uninstalled from the
+watch first.
+
 ```bash
-./gradlew assembleDebug      # APKs in app/build/outputs/apk/debug/ and tv/build/outputs/apk/debug/
-./gradlew :app:installDebug  # install the phone launcher on a connected device
-adb -e install -r tv/build/outputs/apk/debug/tv-debug.apk   # the TV launcher, on a TV emulator
+adb -s <watch serial> shell am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es operation add-tile --ecn component app.cue.launcher.debug/app.cue.launcher.watch.widget.CueWidgetService --ei type 1   # 1 the large container, 2 the small one
+adb -s <watch serial> shell am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es operation remove-tile --ecn component app.cue.launcher.debug/app.cue.launcher.watch.widget.CueWidgetService   # every Cue: widget, so the picker offers it again
+adb -s <watch serial> shell am broadcast -a com.google.android.wearable.app.DEBUG_SYSUI --es operation show-tile --ei index 0
 ```
 
-The debug packages differ (`app.cue.launcher.debug` on the phone, `app.cue.launcher.tv.debug` on the
-TV), but a bare `installDebug` still installs both APKs on every connected device; name the module.
-Release version codes must be unique across both artifacts of `app.cue.launcher` on Play: the phone
-counts from 1, the TV module owns the 100000 range. With a phone and a TV emulator running at once,
-`adb -e` fails, since it finds more than one emulator; this file's `adb -e` commands then take
-`adb -s <serial>` instead, with the serial from `adb devices`.
+#### The watch widget
+
+The Cue: widget is a launcher's tile for the watch app: a Glance Wear document that the carousel's
+host plays, showing the first card's glyph and the scenario's name with a drawn **+N**, and opening
+the app at its first card through one `PendingIntent` that fills the whole document (`StackLaunch`;
+`MainActivity` is `singleTop`, so an open app scrolls back to the top). `provideWidgetData` is its
+only code that runs: one short step that reads the stored content, what was learnt about the phone's
+app (`PeerStatusStore`, from the hellos and the contents) and, with one query, whether a phone is in
+range; only an empty answer shows *Phone not in range*, a query that fails or times out keeps the
+scenarios. The host never asks for a render when the widget comes into view, so the document carries
+everything up to the content's horizon (`planWidget` in `stack/HostSchedule.kt`): the eight soonest
+timed entries that can still be first, in queue order, then the first entry that holds throughout,
+which shows between them and is never left out; each is a card made visible by an expression of the
+host's own clock, and the windows of everything up to the horizon make the **+N** count.
+`provideWidgetData` captures the document itself, through Glance's restricted `captureRawContent`,
+to log its size and drop the latest starts past 160 KB; a card costs a few kilobytes, and the host
+refuses 400 KB. The clock is Remote Compose's epoch second, still `internal` in the alpha in use and
+reached by reflection (`HostClock`); `HostClockTest` fails the build when an update renames or drops
+it, and without it the widget shows only what holds at each render. The host reads that second
+coarsely: on renderer 1.6.1 it behaves as the float of the float of the epoch milliseconds over
+1000, which moves in steps of about 131 seconds and strays up to about 130 seconds either way. Its
+local time of day (`hourOfDay`, `secondOfHour`) is exact, but its `utcOffsetSeconds` reads 0, so
+each boundary (`HostBoundary`) carries its epoch second and its second of the day in the watch's
+zone at the render: further than 132 seconds (`HOST_SLACK`) from the boundary the coarse second
+decides, nearer it the time of day does, and the card switches to the second. The constants the host
+compares are rounded outwards to whole 128-second steps (`HOST_STEP`), which its float holds
+exactly. A zone change after the render, or a change of daylight saving time within minutes of a
+boundary, can move it within that band. The host's epoch second is an `Int`, so an entry that starts
+after January 2038 is left out and an end after it counts as none. `HostScheduleTest` holds the
+switch to the exact second against three ways of reading the clock. The widget and the app's list
+share `StackCard`, the model of an entry, and the MDI glyphs traced into vectors (`GlyphVectors`),
+since a widget cannot use a font; the composables are their own, Remote Compose in the widget and
+Wear Material 3 in the app. The widget draws no texts and no buttons, so nothing in it can go stale
+between the phone's pushes but the card the host's clock picks.
+
+Five traps of the widget. Developer options or an emulator put glance-wear on the pull path, where
+the host renders a widget at most once in 20 seconds, so a second push within that time shows only
+at its end. The carousel's own containers are smaller than the screen — on a 45 mm watch 187 × 112
+dp for the large one, 187 × 72 dp for the small one and 165 × 114 dp for the one the tile picker
+adds, 156 × 96, 156 × 72 and 138 × 89 dp on a 41 mm one — and the document lays itself out inside
+the host's padding, which the sizes leave out; the layout follows the container's type, not its
+height: a row of glyph and name in the small one, the glyph above two lines of name in every other,
+the count in a column of its own at the end, which a `RemoteDp` expression of the count collapses
+while there is none. The picker lists **Cue:** only while no Cue: widget is in the carousel, below
+the system's own widgets, and adds the tile-compatible container; `add-tile` adds the large or the
+small one, so an instance it left hides Cue: from the picker until `remove-tile` takes it out. The
+host renders some Remote Compose components as a blank widget, without a word in any log, while the
+app's own player draws them fine — a `RemoteCircularProgressIndicator` does — so check every new one
+on the carousel, not only in the previews. And a crash while the document is captured takes the
+widget's process down at every render, so check the log after changing it. Two debug-only hooks
+help: a file `files/debug_phone_in_range` makes the widget and the app take a phone as present, for
+an emulator paired with none, and `WidgetPreviewReceiver` renders the real widget from the stored
+content at the picker's preview sizes, the source of the three `cue_widget_preview_*` images in
+`res/drawable-nodpi`; write a content with three or so scenarios holding, so the previews show a
+name and a count, render them and copy them over.
+
+```bash
+adb -s <watch serial> shell run-as app.cue.launcher.debug touch files/debug_phone_in_range
+adb -s <watch serial> shell run-as app.cue.launcher.debug sh -c "'cat > files/watch_content.json'" < content.json
+adb -s <watch serial> shell am broadcast -n app.cue.launcher.debug/app.cue.launcher.watch.WidgetPreviewReceiver --ez redraw true   # draw the written content
+adb -s <watch serial> shell am broadcast -n app.cue.launcher.debug/app.cue.launcher.watch.WidgetPreviewReceiver   # render the previews
+adb -s <watch serial> exec-out run-as app.cue.launcher.debug cat files/previews/cue_widget_preview_large.png > large.png
+```
+
+#### Taps and the place
+
+A tap in the watch app's list is routed by its item's `run`, which `watchRun` put there
+(`tap/TapRoute.kt`): `phone` goes as a `WatchTap` request on `/cue/tap`; `try_watch` opens on the
+watch through `WatchOpener` — a launchable app found through the `<queries>` for launcher entries,
+or a plain link simply started as `BROWSABLE`, which fails when nothing there takes it — and
+otherwise goes on as `phone_screen`, which asks the phone on `/cue/open-token` for a single-use
+token and has the phone's Wear OS app open `cue://<applicationId>/watch/open?t=<token>` through
+`RemoteActivityHelper`; a protected `phone` item first shows Wear's `AlertDialog`, whose confirm
+button answers a double pinch and whose dialog a wrist turn dismisses, and then goes with
+`confirmed`. Every tap carries the `itemKey` of the button as it was drawn — the phone's
+`watchItemKey`, a truncated SHA-256 over the scenario, the label and the resolved actions, which the
+content carries for each item — and a button whose key the stored content no longer has is stale on
+the watch already. On the phone `WatchLinkService` answers both requests within the binding through
+`WatchTaps`: it builds the scenario's entry afresh (`WatchMirror.entryNow` over
+`WatchPublisher.entriesNow`, measuring only what that one scenario needs), checks the item there,
+key included (`headlessPlan`, `screenPlan`), answers `stale` on a mismatch, which makes the watch
+fetch the content anew, and runs it through `ActionExecutor`, skipping `BiometricGate` only for a
+confirmed tap; `WatchOpenActivity` spends the token at once, asks for the unlock on a locked phone,
+checks the item again once it is resumed and runs it in the process's scope, waiting for it at most
+two seconds before it finishes. An item whose `readsPlace` the phone set (`watchReadsPlace`:
+*Remember the place* with nothing else that needs the phone's screen or a confirmation) keeps `run`
+at `phone_screen` for a watch that does not know it, and routes to `PlaceActivity`: `PlaceSession`
+asks the phone on `/cue/place` with a `WatchPlaceRequest` without a fix whether it would take a
+place now (`placePlan`, and a scenario waiting for one, else `place_not_awaited`), only then
+explains and asks for the location permission — the precise one, as an approximate fix can be
+kilometres off; `locationAccessOf` tells a permission refused for good by a remembered refusal
+(`watch_place` preferences) without a rationale, and offers `ACTION_APPLICATION_DETAILS_SETTINGS`
+instead of the explanation then, as for the approximate one alone — reads one fix through
+`LocationManager` and the fused provider, or GPS, as the phone's `PlaceReader` does (neither
+provider: no fix; 20 s, cancelled when the screen stops, the screen kept on meanwhile), refuses one
+rougher than 150 m or older than two minutes by its elapsed-realtime age (`WatchFixLimits`), stamps
+it with the watch's wall clock less that age, and sends it with the same request; the phone checks
+the item again, the fix with `isPlausibleAt` — coordinates, accuracy and a window of a quarter of an
+hour either way that only absorbs the two clocks' drift — and saves it through
+`ActionExecutor.perform(placeFromWatch = …)`, which runs the item's other actions after it. Such an
+item on the phone's screen path is still refused. A `show_place` item carries the place as a `geo:`
+link and a `google.navigation:…&mode=w` `walkUri`, tried first, each with `CATEGORY_BROWSABLE` and
+then without it, since the phone built both from coordinates alone; a scenario's own link stays
+BROWSABLE. With no phone in range the widget and the list keep only such items whose link Maps on
+the watch takes (`offlineContent`, the `<queries>` for the two schemes, resolved with
+`MATCH_DEFAULT_ONLY`), the place winning over a stale notice about the phone (`faceOf`), and the
+list keeps **Try again** under them. Nothing is queued in either direction, and the logs name a
+tap's result, never its actions. The app's list runs every tap through `TapSession` in place, with
+Wear's progress indicator while the phone answers and its own dialogs after; the widget runs none,
+as its tap only opens the app.
+
+Two traps of the taps. The emulator detects the one-handed gestures but reports no
+`com.google.wear.feature.GESTURE_DETECTION` feature, so nothing can tell a watch with them from one
+without; the dialog shows only Wear's own hint on the confirm button. And a confirmation needs a
+screen lock on the watch, which the emulator has not: set a PIN for the test and clear it
+afterwards. Home Assistant actions are tested against the mock in `build/mock-ha` (Node,
+`node build/mock-ha/server.mjs`, port 8123), with the phone's Home Assistant at
+`http://10.0.2.2:8123` and the token `mock-token`; its log shows every service call and every state
+read. Off-body suppression of the gestures cannot be tested on the emulator, which has no off-body
+sensor.
+
+```bash
+adb -s <watch serial> shell locksettings set-pin 1234   # a confirmation needs a screen lock
+adb -s <watch serial> shell cmd IWearGestureService gesture GESTURE_DOUBLE_PINCH   # confirm
+adb -s <watch serial> shell cmd IWearGestureService gesture GESTURE_WRIST_TURN   # dismiss
+adb -s <watch serial> shell locksettings clear --old 1234
+adb -s <phone serial> shell dumpsys activity recents | grep -o 'cue://[^ }]*'   # the last token, to replay it
+adb -s <phone serial> shell locksettings set-pin 1111   # a locked phone, for the link to its screen
+adb -s <phone serial> shell locksettings clear --old 1111
+```
+
+Stale and locked taps are tested by hand. For a stale one, keep the watch app open, rename the item
+on the phone and tap the old button within a second of the edit, before the push lands: the phone
+answers `stale` itself (its log: *refused, STALE*) and the watch fetches the new card. For a locked
+phone, set a PIN on it, put it to sleep and tap an item that needs the phone's screen: the prompt
+comes up and the item runs once the PIN is entered; left alone, the prompt goes after about ten
+seconds and nothing runs. The keyguard's prompt is secure, so a screenshot of it is black; the
+system's log tells its outcome (`DismissCallbackRegistry`).
+
+The place is tested with a fix set on the watch emulator. Set it before the tap: the fused provider
+may answer with the location it held before, the emulator's default in Mountain View, and while the
+watch is connected it may take the phone's instead, so give the phone emulator a fix of its own to
+tell them apart. The watch emulator has no Google Maps, so *Show the remembered place* falls back to
+the phone, which is how the fallback is tested; the offline exception is covered by unit tests
+alone. On a real watch with Maps, check which of the place links its activities take with and
+without BROWSABLE (the last command below, and again without `-c`). The prompt's **Use precise
+location** switch tests the approximate path, and two refusals the settings path. Reset the
+permission after a run, and the remembered refusal with it, as a denial is remembered and the next
+tap gets no prompt:
+
+```bash
+adb -s <watch serial> emu geo fix 14.4205 50.0875   # longitude first
+adb -s <phone serial> emu geo fix 16.6068 49.1951
+adb -s <watch serial> shell pm revoke app.cue.launcher.debug android.permission.ACCESS_FINE_LOCATION
+adb -s <watch serial> shell pm revoke app.cue.launcher.debug android.permission.ACCESS_COARSE_LOCATION
+adb -s <watch serial> shell pm clear-permission-flags app.cue.launcher.debug android.permission.ACCESS_FINE_LOCATION user-set user-fixed
+adb -s <watch serial> shell pm clear-permission-flags app.cue.launcher.debug android.permission.ACCESS_COARSE_LOCATION user-set user-fixed
+adb -s <watch serial> shell run-as app.cue.launcher.debug rm shared_prefs/watch_place.xml
+adb -s <watch serial> shell cmd package query-activities -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'google.navigation:q=0,0&mode=w'
+```
+
+#### Live Home Assistant states
+
+While the watch app is started and a card it shows is `haLive`, it follows the Home Assistant states
+on it with short requests, never a connection: `LiveFollow` (`watch/home/`), launched from a
+`LifecycleStartEffect` and so cancelled with `onStop`, sends a `WatchHaRequest` on `/cue/ha/states`
+through `PhoneHaStates` every 3 seconds, every second for 10 seconds after a tap on such a card and
+after the phone's answer to it (`LIVE_FAST_MILLIS`; a tap on any other card leaves the pace alone),
+and never closer than 600 ms. The request names only the cards and their items' keys (`liveRequest`,
+at most 16 × 4, `WatchHaLimits`), never an entity. On the phone `WatchLinkService` answers it within
+the binding, under a budget of 2.5 seconds inside the watch's wait of three: `WatchHaStates` admits
+three requests in any second (`WatchHaPace`), as the transport can bunch the fast window's, and
+answers nothing past it, builds the named entries afresh (`WatchMirror.liveEntriesNow`) of only the
+scenarios that may show a state, measuring only what those read and reading the calendar for them at
+most every 30 seconds, or taking the one a publication has just read, so only scenarios that show on
+the watch now count, takes the entities from its own scenarios (`watchLiveEntities` in
+`WatchLive.kt`, which leaves out a value the event's payload supplied, as the phone's `haStateRefs`
+does, and a button's script or scene, which holds no state worth showing — a card with nothing else
+is not `haLive` and asks nothing), reads them once through `HaStateReader.read(force = true)` — the
+tiles' own gateway, addresses and home-network rule — together with the icon table
+(`HaIconReader.tableWithin`: the stored one, or one read within a second, a read cut off counting as
+failed for a minute so that the next requests do not start it again), and answers each item whose
+key it still has with the glyphs its state draws on the phone's tile, the state itself, whether the
+tile accents it, and the texts and labels with the states filled in (`watchLiveEntry`). Its log has
+counts and milliseconds, never an entity or a state. The watch drops an answer 10 seconds old
+(`LIVE_MAX_AGE_MILLIS`), and without one shows the card as pushed: the neutral glyph, no state and
+`–` in the texts. `WatchHaStatesTest`, `WatchLiveTest`, `LiveFollowTest` and `StackModelTest` pin
+the two sides, `WatchLinkManifestTest` the path. To watch it work, give a scenario on the watch a
+Home Assistant item against the mock: its log shows a `GET /api/states/<entity>` every 3 seconds
+while the app is in front and none once it is left, the phone's `CueWatch` log counts each answer
+and its milliseconds, and the watch's `CueWatchHa` logs a request that got none.
+
+### The watch face
+
+The watch face's `raw/watchface.xml` is never written by hand. `watchface/design/` holds the
+approved design as data — `scene.json` with the layers in drawing order, `assets.json`,
+`layout_measured.json` and the PNG layers, masks, digits, hands and icons — and the task
+`:watchface:generateWatchFace` turns it into the XML, the images and the two fonts in a generated
+resource directory, so a change to the face is a change to the design or to the generator in
+`build-logic/src/main/kotlin/app/cue/conventions/watchface/`, and `versionCode` of `:watchface` goes
+up with it, since the watch updates a pushed face only to a higher version.
+`watchface/design/README.md` describes the layer model, the settings, the tilt and its calibration
+and how to rebuild the icons. The face has two more build types, which no other module consumes and
+which install beside the real face under ids of their own: `verify`, frozen at the reference
+renders' 10:10:48 with their readouts, for comparing screenshots with the renders, and `calibrate`,
+a plain face that prints the accelerometer readings the tilt reads and the angles in degrees it
+makes of them, for setting the tilt's neutral position and directions on a real wrist; that README
+shows both. They are checked on two Wear OS 7 emulators of the Pixel Watch 4, the 45 mm one (454 px)
+and a 41 mm one (384 px, the AVD `Pixel_Watch_4_41mm`, a copy of the first's `config.ini` with the
+small round skin and display), where `adb -s <serial> emu sensor set acceleration <x>:<y>:<z>` tilts
+the face. Set the vector before waking the screen: a change of the sensor while the screen is on
+sends the emulator to ambient. The face follows the watch's language, which an emulator without a
+phone keeps, but
+`adb -s <serial> shell cmd locale set-app-locales com.google.wear.watchface.runtime --locales cs-CZ`
+gives the face runtime Czech of its own, and `--locales ''` takes it back. Beyond the validator,
+which the `:watch` build runs, Google's `memory-footprint.jar` from the releases of
+[google/watchface](https://github.com/google/watchface/releases) measures a built face against the
+limits (`--watch-face <apk> --verbose`).
+
+### The TV launcher
+
+#### The TV emulator
 
 Three traps of the TV emulator. The Google TV home keeps app banners in memory, so a changed banner
 shows only after it is force-stopped. An `adb install` over the running launcher brings the Google
@@ -85,29 +753,30 @@ adb -e shell run-as app.cue.launcher.tv.debug rm files/datastore/tv_settings.jso
 adb -e shell am force-stop app.cue.launcher.tv.debug
 ```
 
+##### Home and the screensaver
+
 The emulator's Home key belongs to the Google TV home, as a TV's does until **Turn on Cue: as the
 default home screen** is on. With it on, Home reaches this launcher from its accessibility service,
 which swallows the key and starts `HomeActivity` with a `HOME` intent; `am start` with that intent
 stands in for the key, and two in one `adb shell` call arrive some 30 ms apart, well inside the 450
-ms of 2× Home, which starts the last launched title or app again. The service's start carries the
-press's own time in `cue.pressed_at`, which 2× Home counts by; a start without it, `am start`'s
-among them, counts by its arrival. Any `MAIN` intent counts as a press, except a start carrying the
-service's `cue.rescue` extra. Only a `HOME` one also starts every row from its first item, and only
-when it reaches a screen that stopped while the TV was on: start another app first, as below, since
-one sent over the launcher in front is a Home in the launcher, and a screen that standby stopped
-(`input keyevent KEYCODE_SLEEP`) keeps its rows. The service adds `cue.in_cue` to its Home when the
-launcher is in front, and that keeps the rows too. `input keyevent` is no stand-in for the remote:
-an injected key skips the accessibility service's key filter, so `input keyevent KEYCODE_HOME` lands
-on Google TV's home — which a bound service then replaces with the launcher, as a rescue rather than
-a press. The screensaver cannot be started from the shell, as `cmd dreams` wants root; it comes on
-its own once the emulator stops keeping the screen on and the screen-off timeout is short. Those
-three settings differ between images, so the block below keeps their values in a file on the device
-before it changes them and puts them back from it afterwards. Ending the screensaver may count as
-undimming the screen, after which the system keeps it on for ten minutes (`UndimDetectorWakeLock` in
+ms of 2× Home, which starts the last launched title or app again. A start without the service's
+`cue.pressed_at` (see [TV background switches](#tv-background-switches)), `am start`'s among them,
+counts by its arrival. Any `MAIN` intent counts as a press, except a start carrying the service's
+`cue.rescue` extra. Only a `HOME` one also starts every row from its first item, and only when it
+reaches a screen that stopped while the TV was on: start another app first, as below, since one sent
+over the launcher in front is a Home in the launcher, and a screen that standby stopped
+(`input keyevent KEYCODE_SLEEP`) keeps its rows, as does one reached by the service's Home carrying
+`cue.in_cue`. `input keyevent` is no stand-in for the remote: an injected key skips the
+accessibility service's key filter, so `input keyevent KEYCODE_HOME` lands on Google TV's home —
+which a bound service then replaces with the launcher, as a rescue rather than a press. The
+screensaver cannot be started from the shell, as `cmd dreams` wants root; it comes on its own once
+the emulator stops keeping the screen on and the screen-off timeout is short. Those three settings
+differ between images, so the block below keeps their values in a file on the device before it
+changes them and puts them back from it afterwards. Ending the screensaver may count as undimming
+the screen, after which the system keeps it on for ten minutes (`UndimDetectorWakeLock` in
 `dumpsys power`), so no screensaver comes meanwhile. The emulator runs Google TV's screensaver, as a
-TCL does, and the service's Home over it, a key from `uinput` below, ends it: over the launcher that
-is all, with no `HOME` intent, so the screen comes back as it was, focus included; over another app
-the launcher then starts as a return.
+TCL does, and the service's Home over it, a key from `uinput` below, ends it as
+[TV background switches](#tv-background-switches) describes.
 
 ```bash
 adb -e shell am start -a android.intent.action.MAIN -c android.intent.category.HOME -n app.cue.launcher.tv.debug/app.cue.launcher.tv.HomeActivity   # Home, as the service sends it
@@ -120,6 +789,8 @@ adb -e shell 'S=/data/local/tmp/cue-screen; settings get global stay_on_while_pl
 adb -e shell 'settings put global stay_on_while_plugged_in 0; settings put secure screensaver_activate_on_sleep 1; settings put system screen_off_timeout 15000'   # the screensaver in 15 s
 adb -e shell 'S=/data/local/tmp/cue-screen; { read a; read b; read c; } < $S; settings put global stay_on_while_plugged_in $a; settings put secure screensaver_activate_on_sleep $b; settings put system screen_off_timeout $c; rm $S'   # and back as they were
 ```
+
+##### Keys from a remote
 
 What the service itself decides — Home short and long, Back on the Assistant's results — needs keys
 that come from a device. Android 14's `uinput` shell command makes one: it reads JSON commands from
@@ -141,6 +812,8 @@ echo '{"id":1,"command":"inject","events":[1,172,0,0,0,0]}' >> $F            # H
 echo '{"id":1,"command":"delay","duration":1000}' >> $F                      # between a down and its up: a long press
 ```
 
+##### Continue watching
+
 The emulator has no streaming apps, so its Watch Next, which the Continue row reads, starts empty.
 The shell holds `WRITE_EPG_DATA` and can fill it; its rows belong to `com.android.shell`, which only
 the debug build is allowed to see, so their cards carry a "Shell" badge. `content` splits a binding
@@ -160,21 +833,22 @@ placeholder app with a few lines of code can write its own: an `Instrumentation`
 `am instrument -w <package>/cz.cue.seed.Seed`, compiled with `javac` and `d8` and zipped into the
 APK as `classes.dex`. `build/tv-seed/services.sh` builds three of them — Jellyfin and SkyShowtime,
 with episodes and films on both sides of half an hour left, and VLC, which writes rows only for the
-stress set under [TV performance](#tv-performance) — installs them and runs them. It is kept out of
-git like the rest of `build/`, and so is the instrumentation's source beside it,
-`build/tv-seed/services/Seed.java`, so rewrite both when they are missing. It replaces the code-less
-SkyShowtime placeholder of the News setup below, which is signed with another key. Each run deletes
-its app's rows and writes them anew with a fresh last engagement, which the Continue row takes for
-watching them again: a title hidden there stays hidden only until its last engagement moves on, so a
-run brings back what was hidden from that app, and the launcher drops the record of a hidden title
-that left Watch Next. The titles hidden from News stay in `news.db`: with the launcher stopped,
-removing it brings them back, along with the cache that the next refresh fills again.
+stress set under [TV performance](#tv-performance) — installs them and runs them; its source is
+`build/tv-seed/services/Seed.java`. It replaces the code-less SkyShowtime placeholder of the News
+setup below, which is signed with another key. Each run deletes its app's rows and writes them anew
+with a fresh last engagement, which the Continue row takes for watching them again: a title hidden
+there stays hidden only until its last engagement moves on, so a run brings back what was hidden
+from that app, and the launcher drops the record of a hidden title that left Watch Next. The titles
+hidden from News stay in `news.db`: with the launcher stopped, removing it brings them back, along
+with the cache that the next refresh fills again.
 
 ```bash
 sh build/tv-seed/services.sh                                                       # build, install, seed
 adb -e shell am instrument -w org.jellyfin.androidtv/cz.cue.seed.Seed              # rewrite one app's rows, hidden ones come back
 adb -e shell am instrument -w -e clear 1 org.jellyfin.androidtv/cz.cue.seed.Seed   # remove one app's rows
 ```
+
+##### TV apps and the dock
 
 Its TV apps are few as well: Live TV, Settings, the Play Store and YouTube, so the dock starts with
 YouTube alone, the only one of its default apps there, and the Apps grid fills a single row. The
@@ -186,6 +860,8 @@ no code — `android:hasCode="false"` on its `application` — whose manifest de
 Android 14 refuses to install an APK that targets anything below 23, and `aapt2` writes none unless
 asked. The launcher picks installs and removals up while it is on screen.
 
+##### The bell
+
 The bell in the header lists the TV's notifications once the launcher has notification access. The
 emulator's TV settings have the access screen, which the bell's card opens; many Google TVs lack it,
 and on others a sideloaded build finds its switch greyed out as a restricted setting. Access is then
@@ -195,11 +871,9 @@ picked up when the bell opens or the screen starts, and `dumpsys notification` l
 live listeners only meanwhile. The shell posts plain notifications itself, but none that opens
 anything: `-c` fails, as the shell may not create a PendingIntent for another package.
 `build/tv-seed/notify.sh` builds and runs a code-only instrumentation, `cz.cue.notify`, that posts
-one whose OK opens the system settings and cancels itself, and an ongoing one, which the bell
-leaves out — it lists only what the user could also dismiss. It is kept out of git like the rest
-of `build/`, and so is its source beside it, `build/tv-seed/notify/Notify.java`, so rewrite both
-when they are missing. The shell's own
-notifications go with the bell's *Clear all*.
+one whose OK opens the system settings and cancels itself, and an ongoing one, which the bell leaves
+out — it lists only what the user could also dismiss; its source is
+`build/tv-seed/notify/Notify.java`. The shell's own notifications go with the bell's *Clear all*.
 
 ```bash
 adb -e shell cmd notification allow_listener app.cue.launcher.tv.debug/app.cue.launcher.tv.notifications.TvNotificationListener      # grant
@@ -209,6 +883,8 @@ sh build/tv-seed/notify.sh          # one that opens the settings, and an ongoin
 sh build/tv-seed/notify.sh clear    # removes those two
 adb -e shell dumpsys notification | grep -A6 'Live notification listeners'   # the launcher's only while it is on screen
 ```
+
+##### News and Discover
 
 The News row and Discover need a Streaming Availability key and at least one of the streaming
 services' apps, of which the emulator has none. Placeholder apps under the services' package names
@@ -220,12 +896,12 @@ the others show the fallback to the app's own launch intent.
 To spend no quota while working on News, point the debug build at a mock of the API. Only the debug
 build reads `files/news-host.txt`: with a base URL there its refresh goes to that host, and its
 network configuration lets it reach `10.0.2.2` over plain HTTP. The release build always talks to
-the real API. The mock is a small Node script, `build/mock-sa/server.mjs`, kept out of git like the
-rest of `build/`, so rewrite it when it is missing. It answers `/changes` with the documented page —
-`changes`, `shows`, `hasMore`, `nextCursor`, 25 changes a page, newest first — for about fifty
-deterministic shows spread over the last 31 days across the six mapped services, with every fourth
-lacking an overview and every eleventh its images; it serves generated PNG posters and backdrops
-under `/img/`, refuses an `output_language` the real API does not offer, and switches with
+the real API. The mock is a small Node script, `build/mock-sa/server.mjs` (see
+[Helper tools under build/](#helper-tools-under-build)). It answers `/changes` with the documented
+page — `changes`, `shows`, `hasMore`, `nextCursor`, 25 changes a page, newest first — for about
+fifty deterministic shows spread over the last 31 days across the six mapped services, with every
+fourth lacking an overview and every eleventh its images; it serves generated PNG posters and
+backdrops under `/img/`, refuses an `output_language` the real API does not offer, and switches with
 `/mock/mode?m=` between `ok`, `500`, `401` and `empty`. It answers `/countries` too, in the
 documented shape — a map of country codes, each with its name and its services, every service with
 its `streamingOptionTypes` — listing Czechia, Germany, Poland, the United Kingdom and Japan;
@@ -238,8 +914,7 @@ names, and bigger pages. `delay=` holds every `/changes` answer back that many m
 slower than the client's timeout fails the refresh as a transient error, which WorkManager tries
 again half an hour later. `light=1` turns every backdrop near-white, to check that the detail's text
 stays legible over a light picture; the launcher keeps the pictures it already has under
-`cache/artwork`, so remove that with the app stopped. It takes any key in either header. Running it
-binds a port, so it runs outside the sandbox.
+`cache/artwork`, so remove that with the app stopped. It takes any key in either header.
 
 ```bash
 node build/mock-sa/server.mjs 8790                    # on the host, outside the sandbox
@@ -271,6 +946,8 @@ the United States the default. The list is kept in the settings file as `newsCou
 time it came, the choice as `newsCountry`; the cache notes its country in the one row of `news.db`'s
 `news_catalog`, and a run for another country empties the cache before it fetches.
 
+##### Inputs
+
 The TV emulator reports no inputs, so the Inputs row is tried on fake ones: only the debug build
 reads `files/fake-inputs.txt`, a line per input, `<kind>[,off] <label>`, the kind one of `tuner`,
 `hdmi`, `component`, `composite`, `scart`, `svideo`, `dvi`, `vga`, `displayport` and `other`, `,off`
@@ -288,6 +965,8 @@ callback, which lives only while the screen is started, does not show there.
 adb -e shell "run-as app.cue.launcher.tv.debug sh -c 'printf \"tuner Antenna\\nhdmi PlayStation 5\\nhdmi,off HDMI 3\\n\" > files/fake-inputs.txt'"
 adb -e shell run-as app.cue.launcher.tv.debug rm files/fake-inputs.txt   # the TV's own inputs again
 ```
+
+##### Profiles
 
 Each Google TV profile is an Android user, with its own copy of the launcher's data, its own Watch
 Next and its own apps. The ATV emulator takes a restricted profile, which carries
@@ -308,7 +987,7 @@ adb -e shell am instrument --user 10 -w org.jellyfin.androidtv/cz.cue.seed.Seed 
 adb -e shell am switch-user 0 && adb -e shell pm remove-user 10
 ```
 
-### TV scenes
+#### TV scenes
 
 Scenes are scenarios with a `tv` look, see [the format](docs/scenario-format.md#tv-scenes). The
 phone launcher makes them and hands them to a TV (see
@@ -336,7 +1015,7 @@ adb -e shell am force-stop app.cue.launcher.tv.debug   # then Home: the scenes a
 adb -e shell run-as app.cue.launcher.tv.debug rm -r files/scenes   # every scene gone
 ```
 
-### TV management from a phone
+#### TV management from a phone
 
 A phone manages a TV profile through [the TV configuration protocol](docs/tv-config-protocol.md).
 Both ends share its wire in `:engine`'s `system.tvmanage` — the handshake (`ManageHandshake.accept`
@@ -350,16 +1029,16 @@ waiting News key sealed under the Keystore key `cue.tv.pairs`; `feature/settings
 whose scene editor is the phone builder's condition step and sheets narrowed to
 `TV_CONDITION_CATALOG`.
 
-A development client also speaks the phone's side, for what the phone's screens do not offer — a
-raw request, or a change that moves the TV's version under a phone's edits:
-`build/tv-manage/client.py`, a Python script kept out of git like the rest of `build/`, so rewrite
-it from the protocol when it is missing. It speaks the phone's side of the handshake and records
-with `cryptography` (X25519 and ChaCha20-Poly1305) and the standard library's HMAC for HKDF, keeps
-the pairing it made — the `pairId`, the pair key and the endpoint — in `pairing.json` beside itself,
-and takes the commands `pair <URI> [--name NAME]`, `state`, `config-get`,
+A development client also speaks the phone's side, for what the phone's screens do not offer — a raw
+request, or a change that moves the TV's version under a phone's edits: `build/tv-manage/client.py`,
+a Python script made from the protocol. It speaks the phone's side of the handshake and records with
+`cryptography` (X25519 and ChaCha20-Poly1305) and the standard library's HMAC for HKDF, keeps the
+pairing it made — the `pairId`, the pair key and the endpoint — in `pairing.json` beside itself, and
+takes the commands `pair <URI> [--name NAME]`, `state`, `config-get`,
 `config-put FILE [--if-version N]` (the file holds the `config` object; without the flag it reads
-the version first), `activate SCENE DURATION`, `off`, `unpair` and `raw '<request JSON>'`. A venv
-with `cryptography` runs it; `build/cuevault-venv`, made for the vault script, serves.
+the version first), `activate SCENE DURATION`, `off`, `unpair` and `raw '<request JSON>'`. It runs
+in the vault script's venv, `build/cuevault-venv`, which has `cryptography` (see
+[The vault format and its recovery script](#the-vault-format-and-its-recovery-script)).
 
 The TV listens on the emulator's network, which the host does not reach, so the port is forwarded
 with `adb forward` — a step that asks for approval, like every forward. The code's URI is in the QR
@@ -370,16 +1049,15 @@ page open; after that the listener runs whenever the launcher is on screen. Leav
 without pairings: `unpair`, or **Remove** on the page, and drop the forward.
 
 ```bash
-python3 -m venv build/tv-manage/venv && build/tv-manage/venv/bin/pip install cryptography
-adb -s emulator-5554 shell run-as app.cue.launcher.tv.debug cat files/manage-pairing.txt   # with the code page open
-adb -s emulator-5554 forward tcp:PORT tcp:PORT                                             # PORT from the URI's p=
-build/tv-manage/venv/bin/python -I build/tv-manage/client.py pair 'cuetv:pair?v=1&h=…' --name 'Dev client'
-build/tv-manage/venv/bin/python -I build/tv-manage/client.py config-get > config.json
-build/tv-manage/venv/bin/python -I build/tv-manage/client.py config-put new-config.json
-build/tv-manage/venv/bin/python -I build/tv-manage/client.py activate tv-evening one-hour
-build/tv-manage/venv/bin/python -I build/tv-manage/client.py unpair
-adb -s emulator-5554 forward --remove tcp:PORT
-adb -s emulator-5554 shell "cat /proc/net/tcp6" | awk '$4 == "0A"'                        # listening sockets; the launcher's uid in column 8
+adb -s <tv serial> shell run-as app.cue.launcher.tv.debug cat files/manage-pairing.txt   # with the code page open
+adb -s <tv serial> forward tcp:PORT tcp:PORT                                             # PORT from the URI's p=
+build/cuevault-venv/bin/python -I build/tv-manage/client.py pair 'cuetv:pair?v=1&h=…' --name 'Dev client'
+build/cuevault-venv/bin/python -I build/tv-manage/client.py config-get > config.json
+build/cuevault-venv/bin/python -I build/tv-manage/client.py config-put new-config.json
+build/cuevault-venv/bin/python -I build/tv-manage/client.py activate tv-evening one-hour
+build/cuevault-venv/bin/python -I build/tv-manage/client.py unpair
+adb -s <tv serial> forward --remove tcp:PORT
+adb -s <tv serial> shell "cat /proc/net/tcp6" | awk '$4 == "0A"'                         # listening sockets; the launcher's uid in column 8
 ```
 
 The phone launcher pairs with the TV emulator the same way, through the host: with the TV's port
@@ -391,18 +1069,17 @@ on the TV screen first. **Save to TV** with the TV's launcher sent behind its ow
 the queue; a colour picked on the TV between an edit and its save shows the conflict.
 
 ```bash
-URI=$(adb -s emulator-5554 shell run-as app.cue.launcher.tv.debug cat files/manage-pairing.txt | sed 's/h=[^&]*/h=10.0.2.2/')
-adb -s emulator-5556 install -r app/build/outputs/apk/debug/app-debug.apk
-adb -s emulator-5556 shell "input text '$URI'"   # with the code field focused
-adb -s emulator-5556 logcat -s CueTv
+URI=$(adb -s <tv serial> shell run-as app.cue.launcher.tv.debug cat files/manage-pairing.txt | sed 's/h=[^&]*/h=10.0.2.2/')
+adb -s <phone serial> install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s <phone serial> shell "input text '$URI'"   # with the code field focused
+adb -s <phone serial> logcat -s CueTv
 ```
 
 The parent PIN shows only in a child's profile, which the restricted profile described under
-[Building](#building) stands in for, the one `pm create-user --restricted` makes: create it, install
-the launcher into it, switch to it and open the page; `adb shell input text` types the PIN into the
-focused field. Switch back and remove the user afterwards.
+[Profiles](#profiles) stands in for: set it up as described there, open the page in it, and
+`adb shell input text` types the PIN into the focused field.
 
-### TV background switches
+#### TV background switches
 
 The TV launcher's two switches, **Turn on YouTube resume detection** and **Turn on Cue: as the
 default home screen**, are the only parts of it, beside the News job, that work while its screen is
@@ -439,21 +1116,22 @@ screensaver; so Home over one first performs the global action Back, which the s
 takes and ends — on the emulator an app under it keeps its page. Over a screensaver that started
 over the launcher (`HomeAction.Dismiss`) that is all, by the owner's choice: no `HOME` intent
 follows, so the screen comes back as it was, focus included, and the press counts neither as Home
-nor towards 2× Home. Over anything else (`HomeAction.Wake`) the launcher starts after the Back.
-Either way a screensaver that ended between the key and its answer takes no Back. A screensaver
-already on when the service connects is known only by its window, and stands over nothing known:
-Home over it counts as a return. Contract: every key of the TV waits for `onKeyEvent`, so it only
-compares and assigns — no I/O, no allocation, no lock — and what it asks for starts after it
-returns. Google TV's activity names are constants in one place and no public API: a version that
-renames them leaves Home working, and Back on the Assistant's results unguarded. The service opens
-the launcher when it connects only in the boot after one it ran in with the consent, told by
-`Settings.Global.BOOT_COUNT` kept in the settings, or after the launcher's own crash or update in
-front; never when it is first enabled. Where a vendor's app op keeps the launcher from starting on
-its own, the main profile can grant it over adb for every profile, **Allow it with USB debugging**.
-A TCL names the op `AUTO_START`, which `checkOpNoThrow` reads as `ignore` until it is allowed; it
-binds the service while the launcher runs and refuses it after a restart, so the switch warns of a
-blocked op with the service connected too, and turning the switch on puts the Allow page up as soon
-as the screen is back and reads the op as blocked. The other names in `AUTO_START_OPS` are guesses.
+nor towards 2× Home. Over anything else (`HomeAction.Wake`) the launcher starts after the Back, as a
+return. Either way a screensaver that ended between the key and its answer takes no Back. A
+screensaver already on when the service connects is known only by its window, and stands over
+nothing known: Home over it counts as a return. Contract: every key of the TV waits for
+`onKeyEvent`, so it only compares and assigns — no I/O, no allocation, no lock — and what it asks
+for starts after it returns. Google TV's activity names are constants in one place and no public
+API: a version that renames them leaves Home working, and Back on the Assistant's results unguarded.
+The service opens the launcher when it connects only in the boot after one it ran in with the
+consent, told by `Settings.Global.BOOT_COUNT` kept in the settings, or after the launcher's own
+crash or update in front; never when it is first enabled. Where a vendor's app op keeps the launcher
+from starting on its own, the main profile can grant it over adb for every profile, **Allow it with
+USB debugging**. A TCL names the op `AUTO_START`, which `checkOpNoThrow` reads as `ignore` until it
+is allowed; it binds the service while the launcher runs and refuses it after a restart, so the
+switch warns of a blocked op with the service connected too, and turning the switch on puts the
+Allow page up as soon as the screen is back and reads the op as blocked. The other names in
+`AUTO_START_OPS` are guesses.
 
 YouTube resume detection needs a process under the shell's uid: only that one reads YouTube's
 `cobalt` log lines without the consent dialog `READ_LOGS` brings an app, and it holds
@@ -539,9 +1217,8 @@ own adbd, which listens on `127.0.0.1:5555` while USB debugging is on:
 YouTube does not play on the TV emulator — its server answers that the device is not supported — so
 the helper is tried on a stand-in. Only the debug build reads `files/youtube-target.txt`: a package
 named there is followed in YouTube's place, by a helper started after it is written, while links
-still open YouTube. The stand-in, `build/tv-seed/ytstub.sh` with its source in
-`build/tv-seed/ytstub/`, is kept out of git like the rest of `build/`, so rewrite it when it is
-missing. What it has to do is what the helper reads of YouTube: log
+still open YouTube. The stand-in is `build/tv-seed/ytstub.sh` with its source in
+`build/tv-seed/ytstub/`. What it has to do is what the helper reads of YouTube: log
 `Navigated to https://www.youtube.com/tv?…#/watch?v=<id>` under the tag `cobalt` at every video, and
 `#/browse…` on leaving, keep a `MediaSession` showing the title, the channel as artist and the
 length, with a playback state whose position moves with the clock, pause on `onPause` and, on
@@ -561,7 +1238,7 @@ adb -e shell cat /proc/$(adb -e shell pgrep -f HelperMain)/oom_score_adj        
 adb -e logcat -s CueTvHelper CueTvHelperLink CueTvHelperBoot CueTvAdb CueTvYoutube CueHomeService
 ```
 
-### TV performance
+#### TV performance
 
 Speed is the TV launcher's first requirement, on a TCL whose CPU and GPU are weak, and with every
 row full: a hundred titles in Continue, a month of every service in News. Changes are measured on
@@ -576,9 +1253,10 @@ rows with the mock's images as artwork, installs ten more code-less TV apps, pos
 notifications, switches the mock to 1,200 shows on 200-show pages and starts the launcher over an
 empty cache, whose catch-up refresh then fills it through the real read path: the client takes
 whatever page size the server sends, so four pages of one plan bring 800 titles of the four services
-installed. The debug build needs the mock's host and a saved key first, as above. `stress.sh off`
-writes the demo rows again, removes the ten apps and refills the cache from the mock's fifty shows;
-the shell's notifications go with the bell's *Clear all*.
+installed. The debug build needs the mock's host and a saved key first, as under
+[News and Discover](#news-and-discover). `stress.sh off` writes the demo rows again, removes the ten
+apps and refills the cache from the mock's fifty shows; the notifications stay for the bell's *Clear
+all*.
 
 ```bash
 node build/mock-sa/server.mjs 8790                     # on the host, outside the sandbox
@@ -639,320 +1317,7 @@ derived once per change of the titles, not per read or per filter step, which `D
 holds; the 800 News items themselves are built off the main thread. The debug build logs any disk or
 network access on the main thread under the tag `StrictMode`.
 
-The build needs JDK 21 — Gradle fetches it by itself through the toolchain resolver
-(`gradle/gradle-daemon-jvm.properties`) — and the Android SDK with `platforms;android-37.1` and
-`build-tools;37.0.0`. Android Studio writes the SDK's location into `local.properties` by itself; on
-the command line `ANDROID_HOME` does the same.
-
-What the modules' build scripts have in common lives in six convention plugins in `build-logic/`, a
-build that `settings.gradle.kts` includes: `cue.jvm-target` sets the bytecode level of every module,
-`cue.detekt` applies detekt with `config/detekt/detekt.yml`, `cue.junit5` runs the unit tests on
-JUnit Jupiter and adds its libraries, `cue.manifest-verify` adds the merged manifest check of both
-apps, each keeping its allowlist in its own build script, `cue.dependency-floors` turns an app's
-dependency floors into constraints and checks that each still raises something, and
-`cue.license-assets` packages `LICENSE`, `NOTICE` and `LICENSES/` into both apps' assets, where
-their lists of licenses read them. They take their versions from `gradle/libs.versions.toml`, as the
-modules do; whatever only one module needs stays in its build script.
-
-The debug build is the package `app.cue.launcher.debug`, labelled *Cue: debug*. It installs next to
-the release app instead of over it, with data of its own, so a phone that runs the release launcher
-every day keeps it while a debug build is tried out; either can be picked as the home app.
-
----
-
-## Rules the code follows
-
-These are the conventions a change is reviewed against. Most of them exist because the launcher
-runs all day on someone's phone.
-
-- **Android 17 is the floor.** `minSdk` and `targetSdk` are both 37, so a runtime version check has
-  no reason to exist, and nothing is kept working below it. The TV launcher is the one exception:
-  its floor is Android TV 14 (`minSdk 34`), so `:designsystem`, which it shares, uses no API newer
-  than 34 either.
-- **Visuals come from the design system.** Colours, dimensions, shapes and motion are tokens in the
-  `designsystem` package; feature code uses no literal colour or size. Text takes its style from a
-  `TypeSpec` token through `toTextStyle()` or from the theme's Material type scale. Only
-  `designsystem/Type.kt` names a typeface — the device's own Google Sans Flex where it has one (a
-  Pixel), the bundled OFL release of the same font otherwise (NOTICE), `sans-serif` as the last
-  net. The bundled icon font and the monospace used for codes and secrets are the only other
-  fonts, and `TypeContractTest` fails when anything else names one.
-- **Material 3 Expressive for the settings and dialogs.** The theme is `MaterialExpressiveTheme` on
-  the alpha Compose BOM on purpose, so a new piece of UI reaches for the expressive component first
-  — `ToggleButton` with the connected button-group shapes rather than `SegmentedButton`,
-  `FloatingToolbar` rather than a hand-made bar, the expressive motion schemes rather than raw
-  springs, and a button passes `shapes = ButtonDefaults.shapes()` so it morphs when pressed. Opting
-  into `@ExperimentalMaterial3ExpressiveApi` is expected. The launcher surface itself — home screen,
-  tiles, widget panel, drawer — is the exception: it follows the project's own glass design and its
-  tokens, and Material components do not belong there.
-- **Permissions just in time.** Nothing is requested up front. A permission is asked for at the
-  moment a feature needs it, after the launcher has said what it reads and why, and a denial never
-  blocks the app — only that feature stops, and it says why. In the settings screens that prompt is
-  `SettingsGrantRequest`: the note on what the access is for, the message after a refusal and the
-  one button that asks.
-- **Nothing runs behind the home screen that could wait for it.** Whatever follows the system —
-  callbacks, observers, receivers, timers, polling — lives in `ForegroundSession.run()` or behind
-  `collectAsStateWithLifecycle` / `LifecycleStartEffect`, and what changed meanwhile is caught up
-  when the home screen comes back. A `LaunchedEffect` never collects a flow that registers with the
-  system, because a composition outlives `onStop`. The only background entry points are the manifest
-  receivers and, while a scenario, the badges or the bridge's mirroring need it, the notification
-  listener, each event handled in one short step, and the Mac bridge's companion service, bound by
-  the system for the paired Mac's presence while the bridge is on. For as long as the system keeps
-  that service bound — which it may do while the Mac is away too — it holds one receiver, of the
-  Bluetooth adapter's state, because the stack reports no disconnect for the GATT link when the
-  phone's Bluetooth turns off. All its other work lives in a window that opens on the Mac's
-  appearance and closes on the debounced absence, and ends with it — the unlock receiver too,
-  registered only while a clip from the Mac waits for a locked phone. The vault's
-  `SafeDocumentsProvider` is the last one: the manifest declares it disabled, it is enabled only
-  from an unlock to the lock, and only a picker or a file manager the user opens calls it; the
-  thread its reads run on starts with the unlock and ends with the lock, unless another app still
-  holds a descriptor from the vault then: the thread stays, idle, failing each of its reads, until
-  the last such descriptor is closed. The vault's automatic lock keeps one one-shot timer, and only
-  inside `ForegroundSession.run()`: while a session is open it waits for the session's limit and
-  locks it then, armed anew whenever the session changes. Outside `run()` the time since the unlock
-  is checked lazily, when `run()` starts, on every call of the provider and before every read of a
-  descriptor it handed out, and a process that starts with the provider still enabled, left behind
-  by one that died unlocked, disables it. The README section
-  [Battery and background](README.md#battery-and-background) describes the result as a user sees it,
-  and `scripts/background-audit.sh` checks it on an emulator. The TV launcher has one background
-  path of its own: the WorkManager job that refreshes the News cache once a day while a usable key
-  is stored, and once more when a key is saved, each run a few requests and done. WorkManager starts
-  on demand rather than at process start, and the job is cancelled with the key: by the settings
-  when the key is removed, by the screen when it finds the key turned down or unreadable, and by the
-  job's own next run when the key is gone any other way. Its notification listener is no background
-  path: unlike the phone's, it is bound only while the home screen is started. `TvNotifications`
-  asks for the binding when the screen starts and releases it when the screen stops, the manifest
-  keeps the system from binding it on its own, and a binding that arrives while nobody wants it is
-  released at once. Its scenes add no background path either: the scene in force is worked out only
-  while the home screen is started — when it starts, on the minute ticks of a receiver registered
-  meanwhile, on a change of the scenes or of a switch by hand, and at the end of a switch by hand,
-  waited for exactly while the screen is on. That end is stored as a moment, not set as an alarm, so
-  a switch that ran out while the screen was away is found ended when it starts again. Management
-  from a phone adds none: its listener runs only while the home screen is started and a phone is
-  paired or the code page is open, owned by a `LifecycleStartEffect` in `ManageEffect`, and the
-  code's secret only while that page is open and started; the screen's stop closes the listener,
-  every connection and the DNS-SD advertisement. Its two switches each bring one exception, and only
-  while the user has them on (see [TV background switches](#tv-background-switches)): the home
-  switch's accessibility service, which the system binds while it is enabled in the TV's settings,
-  reacts only to Home, to Back on the Assistant's results and to Google TV's home coming to the
-  front, and holds one receiver, of the screen going off and the screensaver starting and stopping,
-  while it is bound; and, for YouTube resume detection, the helper — a process under the shell's uid
-  outside the launcher's, one per device and package, which the main profile starts over the TV's
-  adbd and stops over its binder, and which ends by itself once nothing needs it — with its
-  provider, each call one short step admitted for the shell's uid alone, and its boot receiver,
-  enabled only while the switch is on in the main profile. Connections to adbd are short and made
-  only by the user's **Confirm**, **Try again** or **Allow it with USB debugging**, by a start of
-  the main profile's screen that brings the helper back or keeps the authorization from lapsing, by
-  the settings' main page showing with YouTube on while neither the link nor the helper is known
-  (`ScreenFeatures.watchFromSettings`), by a previous build's helper saying hello after an update,
-  which starts this build's own, and by the boot worker. With both switches off, nothing of either
-  exists. `scripts/background-audit.sh --tv` checks the TV launcher on a TV emulator, the switches'
-  exceptions included.
-- **The scenario format is a public contract.** `schemaVersion 1` is frozen: adding an optional
-  field or an enum value is fine and keeps the version; removing or renaming anything needs the
-  maintainer's agreement and a `schemaVersion` bump. Exported files people keep and share depend on
-  it, and [docs/scenario-format.md](docs/scenario-format.md) describes it, so a change to the format
-  updates that file too.
-- **The Home Assistant blueprint stays in step.** `ha/launcher_event.yaml` and its Czech twin
-  `ha/launcher_event.cs.yaml` are packaged into the APK straight from the repository. Both
-  blueprints, the manifest receiver and `HA_EVENT_ACTION` have to match, and the two blueprints may
-  differ only in their text; `HaEventContractTest` fails otherwise.
-- **Comments are for what the code cannot say.** A workaround, a trap or a contract that is not
-  obvious gets a comment; a description of what a function does does not, and there is no
-  descriptive KDoc.
-- **English everywhere except the UI text.** Code, identifiers, comments, commit messages,
-  documentation, test names and assertion messages are in English.
-
----
-
-## Translations
-
-User-facing text never sits in Compose code: it lives in string resources, in two locales. Every
-new or changed string goes into both `app/src/main/res/values/strings.xml` (English, the default)
-and `app/src/main/res/values-cs/strings.xml` (Czech), under the same key. Czech has more plural
-forms, so the two files differ in length; a key missing from one of them is a bug.
-
-The Home Assistant blueprint has a Czech twin as well (see above), and a change to its text goes
-into both files. A new language means a new `values-<locale>/strings.xml`, an entry in
-`app/src/main/res/xml/locales_config.xml`, and the blueprint question settled — open an issue first
-so it can be planned.
-
----
-
-## Documentation
-
-`README.md` is the user documentation, ordered from the general to the specific: what the launcher
-is, its screens and settings, scenarios with the catalogs of conditions, tile content and actions,
-the Home Assistant setup, the Mac bridge, the vault and examples, then permissions, battery,
-download and the roadmap. It is written for someone using the phone — plain words, the labels the
-app shows, a short example where a description alone would not do — and leaves out how the code
-works. [`docs/scenario-format.md`](docs/scenario-format.md) is the reference of the scenario JSON:
-every field, the notification value rules and the import checks. This file is the contributor
-documentation. **Every change ends with a review of the README and this file**: a behaviour a user
-sees is not finished until the README describes it, a change to the build, the checks or the rules
-above is not finished until this file does, and a change to the scenario JSON not until the format
-reference does. Anything a user has to know, set up or work around belongs in the README; internal
-refactors belong in neither.
-
-`SECURITY.md` (reporting and the threat model), `docs/security-audit.md` (what a review covered)
-and `PRIVACY.md` (the privacy policy, also the one the planned Google Play listing will link to)
-change whenever a control or a data flow they name changes.
-
-Prose in every `.md` file is hard-wrapped at 100 characters, counted in characters rather than
-bytes. Tables, fenced blocks and diagrams stay on one line however long they get, a wrap never lands
-inside a `code span` or a link, and editing a sentence means re-wrapping its whole paragraph.
-Examples in the documentation are in English. Prose names the launcher "Cue: React & Act", the Mac
-app of the bridge "Cue: Relay & Reply" and the Mac app of the vault
-"Cue: Vault & View (for Google Drive)", or "Cue Vault" for short, so they are told apart at a
-glance; a bare "Cue:" only quotes what a screen shows, such as the label under the icon or *Do Not
-Disturb (Cue:)*.
-
----
-
-## Tests and checks
-
-```bash
-./gradlew test detekt                     # unit tests + static analysis
-./gradlew lintRelease                     # Android lint on the release variant, both apps
-./gradlew :engine:lint                    # Android lint on the shared engine, a JVM module
-./gradlew verifyDebugMergedManifest       # no library starts code of its own, in either app
-./gradlew verifyReleaseDependencyFloors   # every dependency floor still raises something
-./gradlew licensee                        # every library's license has its text in LICENSES/
-scripts/background-audit.sh               # on an emulator: nothing may run behind the home screen
-scripts/background-audit.sh --tv          # the same for the TV launcher, on a TV emulator
-scripts/background-audit.sh --tv --switches-on   # with a background switch on: its exceptions reported
-build/cuevault-venv/bin/python scripts/cuevault.py vectors --check fixtures/vault   # vault vectors
-```
-
-Unit tests are JUnit (Jupiter) and run on the JVM; the fixtures in `fixtures/scenarios/` double as
-round-trip tests of the scenario format, and some tests read the README, the blueprints, the bug
-report form and the Mac bridge protocol to keep them in step with the code. The engine's tests live
-in `:engine`, beside the fakes, scenario builders and vault fixtures in its `src/testFixtures/`,
-which the phone launcher's tests use as well. The bridge vectors in `fixtures/bridge/` are shared:
-the Kotlin codec is tested against them here, and the macOS app's tests in its own repository read
-an identical copy of them. Two of them belong to one side only: `filters.json` is the phone's
-mirror-filter decision table, which `MirrorFilterVectorsTest` runs the filter against, and
-`state-sync.json` holds the Mac's state-sync diff cases. The TV's phone channel reuses the L2CAP
-transport's construction, so `ManageChannelTest` checks its salt and records against `l2cap.json` as
-well, and a change there reaches the TV's tests too. Gradle does not see such reads, so the files
-are listed as inputs of the test task in `app/build.gradle.kts`, `tv/build.gradle.kts` and
-`engine/build.gradle.kts` (`testedRepositoryFiles`); a test that reads another one adds it there, or
-a change to only that file leaves the tests up to date. Screenshot tests
-(`./gradlew validateDebugScreenshotTest`) render the settings screens through layoutlib.
-
-`scripts/background-audit.sh [seconds] [--with-listener] [--vault-unlocked] [--serial=SERIAL]` sends
-a debug build of the launcher behind Settings on a connected emulator and reposts a notification
-every two seconds, the way a progress notification is updated. It then fails if the process holds a
-content observer, a registered receiver, a binding to another app's service or one of its own other
-than the notification listener, keeps the listener bound although the need it stored says nothing
-wants it, is in another state than the one the listener calls for — a bound service while it is
-bound, otherwise the home state or a cached one — or spent more than 0.3 s of CPU a minute. The one
-receiver it lets through is the Mac bridge's single registration for the Bluetooth adapter's state
-and nothing else, and only while the system binds the companion service. `--with-listener` grants
-notification access for the run; the listener binds only while badges are on, a scenario watches
-notifications or a running tile waits for one to end it. The vault's provider must be disabled and
-its reading thread absent, unless `--vault-unlocked` says the vault was unlocked on the emulator
-before the run, with an automatic lock longer than the run; then both must be there, and content
-observers under `<package>.vault/document/` pass too — the cursor a file manager keeps on a vault
-folder it shows, which lives in the launcher's process until the file manager lets it go or the
-vault locks. The reposted notification stays in the shade under the tag `cue-audit`, as the shell
-cannot cancel it. With `--tv` it audits the TV launcher's debug build, `app.cue.launcher.tv.debug`,
-on a TV emulator instead: it opens the launcher — and with `--with-listener` fails unless the
-notification listener is bound while the launcher is on screen — then leaves it with Home, or for
-Settings where it holds the Home role itself or its home service is bound, which would bring it back
-over Google TV's home, and applies the same checks, with no listener bound at all afterwards and no
-vault. A binding marked `DEAD` passes with a note: the system's accessibility manager can keep one
-of the home service after the service was switched off while its process was dead, and it runs
-nothing. It then reads the stored settings: with a key stored that the API has not turned down,
-exactly one job of the package — the daily News refresh — must be registered and WorkManager's boot
-receiver enabled; without one, no job and the receiver disabled; and the package may hold no alarm
-either way. Last, no TCP socket of the package's uid may be listening in `/proc/net/tcp` or `tcp6`,
-and none of the phone listener's `CueTvManage` threads may be left; with a phone paired, the run
-exercises that listener. Both background switches must be off: no helper process of the package —
-`app_process` running `HelperMain` with its `--package` — the helper's boot receiver disabled, the
-home service not bound, and no socket of the package left on adbd's port 5555. `--switches-on` lets
-the exceptions of a switch that is on through and reports them instead: for the home switch the
-service's binding, its one receiver, of the screen going off and the screensaver, and the
-bound-service state `BFGS` of the process; for YouTube resume detection the helper's process, with
-the user it runs as, and its boot receiver, enabled in the main profile. A switch that is off is
-held to the rule all the same. With more than one device connected — a phone and a TV emulator side
-by side — it stops unless `--serial=SERIAL` or `ANDROID_SERIAL` names the one to audit.
-
-Debug builds carry a generator of fixture notifications for the Mac bridge, so the mirror can be
-exercised on the emulator without other apps. The debug section of the Mac bridge screen has a
-button for each fixture, and the same fixtures can be posted over adb. The fixtures are `plain`;
-`updating`, the same id posted again with a new time, so it updates in place; `grouped`, three
-children and a group summary; `reply`, with an inline reply whose receiver logs only the length of
-the text to `CueBridge`; `progress`, a ProgressStyle that asks to be promoted to a Live Update;
-`low`, on a channel of low importance; `private`, with a public version, which the Mac gets instead
-while the lock screen hides sensitive content; and `secret`, which the lock screen never shows.
-`cancel` removes them all. The mirror filter exempts the fixtures' channels from the own-package
-rule in debug builds only, so the summary, the progress, the low-importance and the secret fixture
-show what the filter skips. The buttons ask for the notification permission on the first press; the
-adb path posts nothing until it is granted and says so in the log. Its receiver is declared in the
-debug manifest only and requires `android.permission.DUMP`, which the shell holds and an app a user
-installs gets only when granted it over adb:
-
-```bash
-adb -e shell am broadcast -a app.cue.launcher.debug.BRIDGE_FIXTURE --es fixture plain -n app.cue.launcher.debug/app.cue.launcher.debug.bridge.BridgeFixtureReceiver
-adb -e shell dumpsys notification --noredact | grep 'NotificationRecord(.*pkg=app.cue.launcher.debug'
-adb -e logcat -s CueBridge
-```
-
-### What CI checks
-
-`.github/workflows/ci.yml` runs on every pull request and every push to `main`; any other branch can
-be checked by hand from the Actions tab (*Run workflow*):
-
-```bash
-./gradlew assembleDebug assembleRelease lintRelease :engine:lint test detekt verifyDebugMergedManifest verifyReleaseDependencyFloors licensee
-```
-
-The release build is in there on purpose: R8 and resource shrinking only happen in release, and a
-missing keep rule breaks the release build while the debug build stays green. It comes out unsigned
-and goes nowhere — CI never publishes anything; a release is the separate, manual step under
-[Publishing a release](#publishing-a-release). `verifyDebugMergedManifest` fails when a library
-brings a provider or startup initializer into the merged manifest outside the allowlist in
-`app/build.gradle.kts`; the TV launcher's own, in `tv/build.gradle.kts`, also fails on a boot
-receiver that is not declared disabled and on a component exported without a permission other than
-its home screen, and `TvManifestTest` holds what its source manifest removes.
-`verifyReleaseDependencyFloors` fails when a floor in the `dependencyFloors` block of
-`app/build.gradle.kts` no longer raises anything, because the libraries that bring the module ask
-for that release themselves or no longer bring it, so a floor goes with the update that made it
-pointless. `licensee` (the Licensee plugin) reads the license every library in either app declares
-and fails on any outside the allowed list in the same files, which hold exactly the licenses whose
-texts are in `LICENSES/` — so a dependency update that switches license, or pulls in a library under
-a new one, cannot slip through. All three are named on their own because `check` would pull in the
-screenshot tests as well.
-Lint fails the build on any error in either app, and its security checks (unsafe intent launches,
-mutable pending intents, receivers without an export flag, trust-all TLS, backup rules, among
-others) are promoted to errors. The shared `:engine`, a JVM module without variants, has no
-`lintRelease`: `:engine:lint` checks its sources with lint's default severities, and fails on any
-error just the same, while an app's lint sees the engine only as a compiled jar, through checks that
-read bytecode, trust-all TLS among them. There is no lint baseline: an error is fixed, or suppressed
-at the line with the reason next to it, never hidden in bulk. Warnings stay visible in the report;
-the ones a security reader will look for — the exported `HaEventReceiver` and cleartext traffic —
-are deliberate and explained in `SECURITY.md` and `docs/security-audit.md`. Screenshot tests run too
-but do not block yet, until rendering on Linux and macOS is known to match.
-
-A second job, beside the build, runs in a `python:3.9-slim` container pinned by digest, because 3.9
-is the oldest Python the vault format's reference script supports: it installs the script's pinned
-dependencies into a venv and runs `scripts/cuevault.py vectors --check fixtures/vault`, see
-[The vault format and its recovery script](#the-vault-format-and-its-recovery-script). It needs no
-Gradle and takes seconds. `renovate.json` lets the image take digest updates only, never another
-Python.
-
-On `main` another job submits the resolved dependency graph to GitHub, which is what lets Dependabot
-alerts see vulnerable libraries in a Gradle project. Renovate (`renovate.json`) proposes the updates
-themselves and opens an update with a `security` label as soon as an advisory names a version in
-use. Every action in the workflow is pinned to a full commit hash with the version as a comment,
-because a tag can be moved to other code and a commit cannot; Renovate keeps the pins current.
-`gradle/actions` is held on v5 on purpose: from v6 its caching is a proprietary component under
-Gradle's own terms of use, and `renovate.json` keeps it below 6. The workflow's token is read-only,
-except for the dependency job, which needs to write the graph.
-
----
-
-## The Mac bridge and its macOS app
+### The Mac bridge and its macOS app
 
 The Mac bridge has two halves. The phone's half is in this repository, in three packages under
 `app/src/main/kotlin/app/cue/launcher/`: `system/bridge/` (the companion service and its window, the
@@ -974,13 +1339,18 @@ Cue: Relay & Reply, lives in a repository of its own,
   under any license; a contribution to either is made under the same dedication.
 - **Both sides test against the same vectors.** Here the Kotlin codec, the crypto, the pairing and
   the filter are tested against `fixtures/bridge/`, and `BridgeSpecParityTest` keeps the spec's
-  version, types, labels, reasons and UUIDs in step with the code. The macOS repository keeps an
-  identical copy of the JSON vectors, not the directory's README, so a clone of it tests on its own,
-  and its tests read that copy. Vectors change here only; the macOS repository's
-  `tools/sync-vectors.sh` then copies them over, and its parity test fails on any JSON file that
-  differs by a single byte while a checkout of this repository sits beside it. Each side also
-  asserts that its own protocol version equals the spec's header, so a version drift fails a test
-  rather than a demo.
+  version, message and frame types, derivation labels, close and abort reasons, GATT UUIDs and MTU
+  floor and vector catalog in step with the code. Two of the vectors' files belong to one side only:
+  `filters.json` is the phone's mirror-filter decision table, which `MirrorFilterVectorsTest` runs
+  the filter against, and `state-sync.json` holds the Mac's state-sync diff cases. The TV's phone
+  channel reuses the L2CAP transport's construction, so `ManageChannelTest` checks its salt and
+  records against `l2cap.json` as well, and a change there reaches the TV's tests too. The macOS
+  repository keeps an identical copy of the JSON vectors, not the directory's README, so a clone of
+  it tests on its own, and its tests read that copy. Vectors change here only; the macOS
+  repository's `tools/sync-vectors.sh` then copies them over, and its parity test fails on any JSON
+  file that differs by a single byte while a checkout of this repository sits beside it. Each side
+  also asserts that its own protocol version equals the spec's header, so a version drift fails a
+  test rather than a demo.
 - **Each side runs a session in-process.** `SessionLoopbackTest` drives the phone's real
   conversation, framing, frame codec and mirror commands over in-memory carriers against a scripted
   Mac — closings, revisions, replies and their answers, clip ages, the visit's idle timer — and the
@@ -1007,9 +1377,28 @@ Mac and battery use can be exercised that way; those need a real phone next to a
 logs protocol events at debug level under the tag `CueBridge`, with message types and key hashes
 only, never content.
 
----
+Debug builds carry a generator of fixture notifications for the Mac bridge, so the mirror can be
+exercised on the emulator without other apps. The debug section of the Mac bridge screen has a
+button for each fixture, and the same fixtures can be posted over adb. The fixtures are `plain`;
+`updating`, the same id posted again with a new time, so it updates in place; `grouped`, three
+children and a group summary; `reply`, with an inline reply whose receiver logs only the length of
+the text to `CueBridge`; `progress`, a ProgressStyle that asks to be promoted to a Live Update;
+`low`, on a channel of low importance; `private`, with a public version, which the Mac gets instead
+while the lock screen hides sensitive content; and `secret`, which the lock screen never shows.
+`cancel` removes them all. The mirror filter exempts the fixtures' channels from the own-package
+rule in debug builds only, so the summary, the progress, the low-importance and the secret fixture
+show what the filter skips. The buttons ask for the notification permission on the first press; the
+adb path posts nothing until it is granted and says so in the log. Its receiver is declared in the
+debug manifest only and requires `android.permission.DUMP`, which the shell holds and an app a user
+installs gets only when granted it over adb:
 
-## The vault format and its recovery script
+```bash
+adb -e shell am broadcast -a app.cue.launcher.debug.BRIDGE_FIXTURE --es fixture plain -n app.cue.launcher.debug/app.cue.launcher.debug.bridge.BridgeFixtureReceiver
+adb -e shell dumpsys notification --noredact | grep 'NotificationRecord(.*pkg=app.cue.launcher.debug'
+adb -e logcat -s CueBridge
+```
+
+### The vault format and its recovery script
 
 The vault is one encrypted `.cuevault` file that the Mac app Cue: Vault & View (for Google Drive),
 Cue Vault for short, creates and writes and the launcher reads. Cue Vault lives in a repository of
@@ -1021,7 +1410,8 @@ bridge protocol is, and lives here too.
   the segments, the ustar profile, the limits, the error categories and the password rules. Like the
   bridge spec, it is CC0-1.0, and so are `scripts/cuevault.py`, its requirements file and
   `fixtures/vault/` (`NOTICE`); a contribution to any of them is made under the same dedication.
-  Format version 1 is frozen: a change to any byte it describes is a new format version.
+  Format version 1 is frozen: new vectors and changes that leave every byte it describes as it is
+  keep it, and a change to any such byte is a new format version.
 - **A reference implementation that needs neither app.** `scripts/cuevault.py` reads and writes
   vaults (`extract`, `create`), streaming them a segment at a time so that no vault has to fit in
   memory, and generates and checks the vectors (`vectors`), which are small enough to build in
@@ -1036,13 +1426,15 @@ bridge protocol is, and lives here too.
   build/cuevault-venv/bin/pip install --require-hashes -r scripts/cuevault-requirements.txt
   ```
 
-  The pins are the newest versions that still support Python 3.9. Renovate cannot tell which
-  release of a package still does, so `renovate.json` holds back the cffi and pycparser releases
-  that dropped it and caps cryptography below 51 and typing-extensions below 4.17. Lifting a cap, or
+  The pins are the newest versions that still support Python 3.9. Renovate cannot tell which release
+  of a package still does, so `renovate.json` holds back the cffi and pycparser releases that
+  dropped it and caps cryptography below 51 and typing-extensions below 4.17. Lifting a cap, or
   landing any update of the file, means checking on PyPI that every pinned version still declares
-  Python 3.9 support (`Requires-Python`) and that the hashes cover the CPython wheels for macOS
-  arm64, manylinux x86_64 and aarch64 and Windows x86_64. CI installs the file on Python 3.9 and
-  fails when a pin no longer supports it, but only on Linux x86_64.
+  Python 3.9 support (`Requires-Python`), that every hash comes from PyPI and that the hashes cover
+  the CPython wheels for macOS arm64, manylinux x86_64 and aarch64 and Windows x86_64, and that a
+  fresh venv installs the file with `--require-hashes`. CI's vault job (see
+  [What CI checks](#what-ci-checks)) fails when a pin no longer supports Python 3.9, but it installs
+  only on Linux x86_64.
 - **Vectors change here only.** `fixtures/vault/` holds the canonical vectors: `vectors.json` with
   every input and expected value, and the `*.cuevault` files. A vector changes by editing the inputs
   in `vectors.json`, then
@@ -1052,7 +1444,8 @@ bridge protocol is, and lives here too.
   `vectors.json` and the `*.cuevault` files, not the README, refreshed by its
   `tools/sync-vectors.sh`, and its parity test fails on any file that differs while a checkout of
   this repository sits beside it. Cue Vault's Swift writer has to reproduce the positive files byte
-  for byte; a format change lands as a pair of commits, one in each repository.
+  for byte; a format change lands as a pair of commits carrying the same format version, one here
+  and one in Cue Vault's repository with its Swift codec and the synced copy of the vectors.
 - **The launcher's reader.** `engine/safe/` reads a vault in plain Kotlin, without the Android
   framework, so `VaultVectorsTest` opens the vectors in place on the JVM, through the same
   random-access reader the phone uses: every positive case with its password and with its stored
@@ -1096,6 +1489,188 @@ bridge protocol is, and lives here too.
 
 ---
 
+## Tests and checks
+
+```bash
+./gradlew test detekt                     # unit tests + static analysis
+./gradlew lintRelease                     # Android lint on the release variant, every app
+./gradlew :engine:lint                    # Android lint on the shared engine, a JVM module
+./gradlew :wearcontract:lint              # the same on the phone↔watch protocol, a JVM module
+./gradlew verifyDebugMergedManifest       # no library starts code of its own, in any app
+./gradlew verifyReleaseDependencyFloors   # every dependency floor still raises something
+./gradlew licensee                        # every library's license has its text in LICENSES/
+scripts/background-audit.sh               # on an emulator: nothing may run behind the home screen
+scripts/background-audit.sh --watch       # with a watch paired: exactly the armed watch wakes
+scripts/background-audit.sh --tv          # the same for the TV launcher, on a TV emulator
+scripts/background-audit.sh --tv --switches-on   # with a background switch on: its exceptions reported
+scripts/background-audit.sh --watch-app --serial=<watch serial>   # the watch app, on a watch emulator
+build/cuevault-venv/bin/python scripts/cuevault.py vectors --check fixtures/vault   # vault vectors
+```
+
+The last line needs the venv that
+[The vault format and its recovery script](#the-vault-format-and-its-recovery-script) makes.
+
+Unit tests are JUnit (Jupiter) and run on the JVM; the fixtures in `fixtures/scenarios/` double as
+round-trip tests of the scenario format, and some tests read the README, the blueprints, the bug
+report form, the Mac bridge protocol and its vectors
+([The Mac bridge and its macOS app](#the-mac-bridge-and-its-macos-app)) and the vault's vectors to
+keep them in step with the code. The engine's tests live in `:engine`, beside the fakes, scenario
+builders and vault fixtures in its `src/testFixtures/`, which the phone launcher's tests use as
+well. Gradle does not see such reads, so the files are listed as inputs of the test task in
+`app/build.gradle.kts`, `tv/build.gradle.kts` and `engine/build.gradle.kts`
+(`testedRepositoryFiles`); a test that reads another one adds it there, or a change to only that
+file leaves the tests up to date. Screenshot tests (`./gradlew validateDebugScreenshotTest`) render
+the settings screens through layoutlib.
+
+`scripts/background-audit.sh`, with `[seconds] [--with-listener] [--vault-unlocked] [--watch]` and
+`[--serial=SERIAL]` — or `--tv [seconds] [--with-listener] [--switches-on]` for the TV launcher and
+`--watch-app [seconds] --serial=SERIAL` for the watch app, both described below — sends a debug
+build of the launcher behind Settings on a connected emulator and reposts a notification every two
+seconds, the way a progress notification is updated. It then fails if the process holds a content
+observer, a registered receiver, a binding to another app's service or one of its own other than the
+notification listener, keeps the listener bound although the need it stored says nothing wants it,
+is in another state than the one the listener calls for — a bound service while it is bound,
+otherwise the home state or a cached one — or spent more than 0.3 s of CPU a minute. The one
+receiver it lets through is the Mac bridge's single registration for the Bluetooth adapter's state
+and nothing else, and only while the system binds the companion service. `--with-listener` grants
+notification access for the run; the listener binds only while badges are on, a scenario watches
+notifications or a running tile waits for one to end it. The vault's provider must be disabled and
+its reading thread absent, unless `--vault-unlocked` says the vault was unlocked on the emulator
+before the run, with an automatic lock longer than the run; then both must be there, and content
+observers under `<package>.vault/document/` pass too — the cursor a file manager keeps on a vault
+folder it shows, which lives in the launcher's process until the file manager lets it go or the
+vault locks. The watch's wakes must all be off — no record in `watch_wakes.xml`, the Bluetooth
+receiver disabled, no watch hold of the listener and no job of the package — unless `--watch` says a
+watch with Cue: is paired and watch scenarios exist; then the armed ones are reported, and the
+receiver, the hold and the calendar job have to be exactly those the record names. Either way the
+package may have no job but that one. The reposted notification stays in the shade under the tag
+`cue-audit`, as the shell cannot cancel it. With `--tv` it audits the TV launcher's debug build,
+`app.cue.launcher.tv.debug`, on a TV emulator instead: it opens the launcher — and with
+`--with-listener` fails unless the notification listener is bound while the launcher is on screen —
+then leaves it with Home, or for Settings where it holds the Home role itself or its home service is
+bound, which would bring it back over Google TV's home, and applies the same checks, with no
+listener bound at all afterwards and no vault. A binding marked `DEAD` passes with a note: the
+system's accessibility manager can keep one of the home service after the service was switched off
+while its process was dead, and it runs nothing. It then reads the stored settings: with a key
+stored that the API has not turned down, exactly one job of the package — the daily News refresh —
+must be registered and WorkManager's boot receiver enabled; without one, no job and the receiver
+disabled; and the package may hold no alarm either way. Last, no TCP socket of the package's uid may
+be listening in `/proc/net/tcp` or `tcp6`, and none of the phone listener's `CueTvManage` threads
+may be left; with a phone paired, the run exercises that listener. Both background switches must be
+off: no helper process of the package — `app_process` running `HelperMain` with its `--package` —
+the helper's boot receiver disabled, the home service not bound, and no socket of the package left
+on adbd's port 5555. `--switches-on` lets the exceptions of a switch that is on through and reports
+them instead: for the home switch the service's binding, its one receiver, of the screen going off
+and the screensaver, and the bound-service state `BFGS` of the process; for YouTube resume detection
+the helper's process, with the user it runs as, and its boot receiver, enabled in the main profile.
+A switch that is off is held to the rule all the same. With `--watch-app` it audits the watch app's
+debug build on a Wear OS emulator instead: it opens the watch app, leaves it for the watch face,
+waits, and then fails if the package holds an alarm, a job, a location request, a wake lock or a
+dynamically registered receiver, or if a service of it is still bound or running once the widget has
+rendered and the Data Layer listener's binding has ended. With more than one device connected — a
+phone and a TV emulator side by side — it stops unless `--serial=SERIAL` or `ANDROID_SERIAL` names
+the one to audit.
+
+### What CI checks
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`; any other branch can
+be checked by hand from the Actions tab (*Run workflow*):
+
+```bash
+./gradlew assembleDebug assembleRelease lintRelease :engine:lint :wearcontract:lint test detekt verifyDebugMergedManifest verifyReleaseDependencyFloors licensee
+```
+
+The release build is in there on purpose: R8 and resource shrinking only happen in release, and a
+missing keep rule breaks the release build while the debug build stays green. It comes out unsigned
+and goes nowhere — CI never publishes anything; a release is the separate, manual step under
+[Publishing a release](#publishing-a-release). `verifyDebugMergedManifest` fails when a library
+brings a provider or startup initializer into the merged manifest outside the allowlist in
+`app/build.gradle.kts`; the TV launcher's own, in `tv/build.gradle.kts`, also fails on a boot
+receiver that is not declared disabled and on a component exported without a permission other than
+its home screen, and `TvManifestTest` holds what its source manifest removes.
+`verifyReleaseDependencyFloors` fails when a floor in the `dependencyFloors` block of
+`app/build.gradle.kts` no longer raises anything, because the libraries that bring the module ask
+for that release themselves or no longer bring it, so a floor goes with the update that made it
+pointless. `licensee` (the Licensee plugin) reads the license every library in each app declares and
+fails on any outside the allowed list in the same files, which hold exactly the licenses whose texts
+are in `LICENSES/` — so a dependency update that switches license, or pulls in a library under a new
+one, cannot slip through. All three are named on their own because `check` would pull in the
+screenshot tests as well. Lint fails the build on any error in any app, and its security checks
+(unsafe intent launches, mutable pending intents, receivers without an export flag, trust-all TLS,
+backup rules, among others) are promoted to errors. The shared `:engine` and `:wearcontract`, JVM
+modules without variants, have no `lintRelease`: `:engine:lint` and `:wearcontract:lint` check their
+sources with lint's default severities, and fail on any error just the same, while an app's lint
+sees them only as compiled jars, through checks that read bytecode, trust-all TLS among them. There
+is no lint baseline: an error is fixed, or suppressed at the line with the reason next to it, never
+hidden in bulk. Warnings stay visible in the report; the ones a security reader will look for — the
+exported `HaEventReceiver` and cleartext traffic — are deliberate and explained in `SECURITY.md` and
+`docs/security-audit.md`. Screenshot tests run too but do not block yet, until rendering on Linux
+and macOS is known to match.
+
+A second job, beside the build, runs in a `python:3.9-slim` container pinned by digest, because 3.9
+is the oldest Python the vault format's reference script supports: it installs the script's pinned
+dependencies into a venv and runs `scripts/cuevault.py vectors --check fixtures/vault`, see
+[The vault format and its recovery script](#the-vault-format-and-its-recovery-script). It needs no
+Gradle and takes seconds. `renovate.json` lets the image take digest updates only, never another
+Python.
+
+On `main` another job submits the resolved dependency graph to GitHub, which is what lets Dependabot
+alerts see vulnerable libraries in a Gradle project. Renovate (`renovate.json`) proposes the updates
+themselves and opens an update with a `security` label as soon as an advisory names a version in
+use. Every action in the workflow is pinned as [When the build changes](#when-the-build-changes)
+describes. The workflow's token is read-only, except for the dependency job, which needs to write
+the graph.
+
+---
+
+## Translations
+
+User-facing text never sits in Compose code: it lives in string resources, in two locales. Every
+new or changed string goes into both `app/src/main/res/values/strings.xml` (English, the default)
+and `app/src/main/res/values-cs/strings.xml` (Czech), under the same key. Czech has more plural
+forms, so the two files differ in length; a key missing from one of them is a bug. The TV launcher,
+the watch launcher and the watch face keep pairs of their own under the same rule, in
+`tv/src/main/res/`, `watch/src/main/res/` and `watchface/src/main/res/`.
+
+The Home Assistant blueprint has a Czech twin as well, kept in step as
+[Rules the code follows](#rules-the-code-follows) asks. A new language means a new
+`values-<locale>/strings.xml`, an entry in `app/src/main/res/xml/locales_config.xml`, and the
+blueprint question settled — open an issue first so it can be planned.
+
+---
+
+## Documentation
+
+`README.md` is the user documentation, ordered from the general to the specific: what the launcher
+is and how it works; *On the phone*, with its screens and settings, scenarios with the catalogs of
+conditions, tile content and actions, the Home Assistant setup, the Mac bridge, the vault, the
+examples and scenarios made in an AI chat; *On a TV* and *On a watch*; *Reference*, with backups,
+permissions, battery, privacy and security; and *The project*, with download, the roadmap,
+contributing and the license. It is written for someone using the phone — plain words, the labels
+the app shows, a short example where a description alone would not do — and leaves out how the code
+works. [`docs/scenario-format.md`](docs/scenario-format.md) is the reference of the scenario JSON:
+every field, the notification value rules, the envelopes and the import checks. This file is the
+contributor documentation. **Every change ends with a review of the README and this file**: a
+behaviour a user sees is not finished until the README describes it, a change to the build, the
+checks or the rules above is not finished until this file does, and a change to the scenario JSON
+not until the format reference does. Anything a user has to know, set up or work around belongs in
+the README; internal refactors belong in neither.
+
+`SECURITY.md` (reporting and the threat model), `docs/security-audit.md` (what a review covered)
+and `PRIVACY.md` (the privacy policy, also the one the Google Play listing links to) change whenever
+a control or a data flow they name changes.
+
+Prose in every `.md` file is hard-wrapped at 100 characters, counted in characters rather than
+bytes. Tables, fenced blocks and diagrams stay on one line however long they get, a wrap never lands
+inside a `code span` or a link, and editing a sentence means re-wrapping its whole paragraph.
+Examples in the documentation are in English. Prose names the launcher "Cue: React & Act", the Mac
+app of the bridge "Cue: Relay & Reply" and the Mac app of the vault
+"Cue: Vault & View (for Google Drive)", or "Cue Vault" for short, so they are told apart at a
+glance; a bare "Cue:" only quotes what a screen shows, such as the label under the icon or *Do Not
+Disturb (Cue:)*.
+
+---
+
 ## When the build changes
 
 What has to follow a change to the build, and when:
@@ -1103,21 +1678,25 @@ What has to follow a change to the build, and when:
 | Change | What has to follow |
 |---|---|
 | A dependency update — a Renovate pull request or by hand | CI green, release build included. After a Compose BOM, AGP, Kotlin or R8 update, also run the release APK on a device: a keep-rule problem can compile and only fail at runtime. Regenerate the baseline profile when Compose or anything on the startup path moved. After a Compose BOM update, check that foundation's `ContentInViewNode` still animates with `BringIntoViewSpec.scrollAnimationSpec`: the TV rows' held-arrow jump (`PinnedLeftSpec`) overrides that deprecated member, and once foundation stops reading it the rows glide on every press without any error. A Kotlin update goes in only together with a Metro release that has an adapter for that Kotlin version (Metro is a compiler plugin), and only once Room's codegen is seen to run under it with KSP: the `*Dao_Impl` classes have to be in the APK. |
+| An update of the watch face validator (`watchFaceValidator`) | The `:watch` build checks the validator jar's SHA-256 before running it, so a new version fails until `watchFaceValidatorSha256` in `gradle/libs.versions.toml` is restated: take the jar's SHA-256 from the Gradle cache (`shasum -a 256`) and check its SHA-1 against the `.sha1` Google Maven publishes beside it (`https://dl.google.com/dl/android/maven2/com/google/android/wearable/watchface/validator/validator-push-cli/<version>/`). |
 | An advisory on a library the app gets only through another | When the library that brings it has no release with the fix yet, a line `floor(module, first fixed version, because = advisory)` in the `dependencyFloors` block of `app/build.gradle.kts` raises it: the plugin `cue.dependency-floors` turns it into a dependency constraint, and `./gradlew :app:dependencyInsight --configuration releaseRuntimeClasspath --dependency <module>` shows the result. The floor names the first fixed release, not the newest, so nothing has to keep it current. Whether the release APK was exposed — R8 may have stripped the affected classes, the mapping in `app/build/outputs/mapping/release/` tells — goes into `docs/security-audit.md`. `verifyReleaseDependencyFloors` fails as soon as the libraries ask for that release themselves or stop bringing the module, typically on the Renovate pull request that updates them; the floor and the audit's note are removed then. |
-| A new library | `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` shows what it pulls in. Nothing that reports anywhere — analytics, crash reporting, ads, Play Services — belongs in the app. A provider or startup initializer such a library adds to start itself fails `check` until it is removed in the manifest or allowlisted, and no library may bring a boot receiver or the boot permission into the phone launcher, which `BootManifestTest` holds; in `:tv` a boot receiver a library brings has to stay declared disabled, which its `verifyDebugMergedManifest` holds. If it talks to the network, `PRIVACY.md`, `SECURITY.md` and the audit change with it. If it needs keep rules its own artifact does not ship, they go into `app/proguard-rules.pro`, or `tv/proguard-rules.pro` for the TV launcher, with the reason. Its license goes into `NOTICE`, and its license text into `LICENSES/` and both apps' lists of licenses (`LicenseNotice` in `:app` and in `:tv`, with its title and covers line in both languages) if it is not there yet; each app's `LicenseNoticesTest` keeps its list and `LICENSES/` in step. A license that is new to the project fails `licensee` until it is added to the `licensee` block in `app/build.gradle.kts` together with its text, and in `tv/build.gradle.kts` too when the TV launcher uses the library. |
+| A new library | `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` shows what it pulls in. Nothing that reports anywhere — analytics, crash reporting, ads — belongs in the app, and of Google Play services only `play-services-wearable`, for the Data Layer to the watch, with the libraries it brings: each is allowed by exact version in the `licensee` blocks of `:app` and `:watch`, on the strength of the additional permission in `NOTICE`, which names them, and `:app`'s `LicenseNoticesTest` checks that `NOTICE` names every one `:app` pins and that `:watch` pins the same ones at the same versions — it compares only these Play services pins, not the rest of the two blocks. A provider or startup initializer such a library adds to start itself fails `check` until it is removed in the manifest or allowlisted, and no library may bring a boot receiver or the boot permission into the phone launcher, which `BootManifestTest` holds; in `:tv` a boot receiver a library brings has to stay declared disabled, which its `verifyDebugMergedManifest` holds. If it talks to the network, `PRIVACY.md`, `SECURITY.md` and the audit change with it. If it needs keep rules its own artifact does not ship, they go into `app/proguard-rules.pro`, `tv/proguard-rules.pro` for the TV launcher or `watch/proguard-rules.pro` for the watch app, with the reason. Its license goes into `NOTICE`, and its license text into `LICENSES/` and the phone and TV launchers' lists of licenses (`LicenseNotice` in `:app` and in `:tv`, with its title and covers line in both languages) if it is not there yet; each of the two `LicenseNoticesTest`s keeps its list and `LICENSES/` in step. The watch app has no such list: it packages every text in `LICENSES/` as it is (`cue.license-assets`). A license that is new to the project fails `licensee` until it is added to the `licensee` block in `app/build.gradle.kts` together with its text, in `tv/build.gradle.kts` too when the TV launcher uses the library, and in `watch/build.gradle.kts` when the watch app does — its `licensee` block allows only Apache-2.0, MIT and BSD-3-Clause besides the Play services libraries it pins. |
 | `compileSdk`, `compileSdkMinor` or build-tools | The `packages:` line in **both** jobs of `ci.yml` installs the same platform and build-tools. |
 | The JDK | `./gradlew updateDaemonJvm --jvm-version=<n>`, `CUE_JVM_TARGET` in `build-logic/` — the bytecode level of every module and detekt's `jvmTarget` — and `java-version` in both CI jobs move together. detekt 1.23.8 cannot run on JVM 25 or newer. Renovate does not propose a new major JDK, so the move is always made by hand. |
 | The Gradle version | `./gradlew wrapper --gradle-version <x> --gradle-distribution-sha256-sum <sum>`, with the sum from [gradle.org/release-checksums](https://gradle.org/release-checksums) — the task refuses to drop the `distributionSha256Sum` that pins the download — and then `./gradlew wrapper` once more, so that the new version writes its own `gradle-wrapper.jar` and scripts. Never a hand edit of the URL; a Renovate pull request does exactly that and leaves the old jar behind. |
-| A Room entity or DAO query that changes the schema | From the first public release on: the database version goes up, a migration comes with it, and the schema exported into `app/schemas/` is committed. A user's database is never thrown away. The TV launcher's Continue database holds the titles the user hid there and the YouTube history, and follows the same rule, its schema in `tv/schemas/`; `ContinueMigrationTest` runs its migrations on a real SQLite file built from the exported schemas, through the test-only `org.xerial:sqlite-jdbc`, so a new version adds its step there. Its News database is a cache the next refresh fills again: its version goes up, it starts empty — the titles hidden from News, which live beside the cache and go with their shows, included — and its schema in `tv/schemas/` is committed with it. |
+| A Room entity or DAO query that changes the schema | The database version goes up, a migration comes with it, and the schema exported into `app/schemas/` is committed. A user's database is never thrown away. The TV launcher's Continue database holds the titles the user hid there and the YouTube history, and follows the same rule, its schema in `tv/schemas/`; a new version adds its step to `ContinueMigrationTest` (see [TV background switches](#tv-background-switches)), which runs the migrations on a real SQLite file built from the exported schemas. Its News database is a cache the next refresh fills again: its version goes up, it starts empty — the titles hidden from News, which live beside the cache and go with their shows, included — and its schema in `tv/schemas/` is committed with it. |
 | The manifest — a permission, a component, an intent filter, an `exported` flag | `SECURITY.md` (the threat model), `docs/security-audit.md` (entry points, permissions), `PRIVACY.md` when data flows change, and the README's [Permissions](README.md#permissions) table. |
-| A GitHub Action, new or updated | Pinned to a full commit hash with the version as a comment. Renovate keeps existing pins current. |
+| A GitHub Action, new or updated | Pinned to a full commit hash with the version as a comment, because a tag can be moved to other code and a commit cannot; Renovate keeps existing pins current. `gradle/actions` is held on v5 on purpose: from v6 its caching is a proprietary component under Gradle's own terms of use, and `renovate.json` keeps it below 6. |
 | Startup or the first interactions | Regenerate the baseline profiles, see below — the phone's with `:app:generateBaselineProfile`, the TV's with `:tv:generateBaselineProfile`. Over the TV's stress set, `build/tv-seed/suite.sh` stays within the budgets under [TV performance](#tv-performance). |
-| What the TV's helper and launcher say to each other — `HelperProtocol`, `HelperArgs`, the provider's calls | `HelperProtocol.VERSION` goes up. A launcher replaces a helper of another protocol or build by itself, so no older counterpart is ever served. A new class the helper runs joins the list in `HelperClassesTest`, which keeps coroutines, Metro and Compose out of them, and the entry point and its lock field stay kept in `tv/proguard-rules.pro`. A change to what the helper reads or may do updates `SECURITY.md`, `PRIVACY.md` and the audit. |
-| The Home Assistant blueprint | Both `ha/launcher_event.yaml` and `ha/launcher_event.cs.yaml`, the receiver and `HA_EVENT_ACTION` stay in agreement; `HaEventContractTest` fails otherwise. |
-| The Mac bridge protocol — `docs/bridge-protocol.md` or `fixtures/bridge/` | The paired commit in the macOS app's repository with the same `bridgeProtocolVersion`, bumped unless the change is additive, carrying the vectors copied over by its `tools/sync-vectors.sh` — its parity test fails until they match — see [The Mac bridge and its macOS app](#the-mac-bridge-and-its-macos-app). `SECURITY.md` and the audit change with anything in the pairing or the cryptography. |
-| The vault format — `docs/vault-format.md`, `scripts/cuevault.py` or `fixtures/vault/` | Format version 1 is frozen: new vectors and changes that leave every byte as it is keep it, anything else is a new format version. The vectors are regenerated and pass `--check`, and the paired commit in Cue Vault's repository carries the Swift codec and the copy its `tools/sync-vectors.sh` makes — its parity test fails until they match — see [The vault format and its recovery script](#the-vault-format-and-its-recovery-script). |
-| `scripts/cuevault-requirements.txt` | Every pinned version still supports Python 3.9, the system Python of macOS, and every hash comes from PyPI, covering the CPython wheels for macOS arm64, manylinux x86_64 and aarch64 and Windows x86_64; a fresh venv installs the file with `--require-hashes`. |
-| The signing key | Never into the repository; `keystore.properties` points at it, and it is backed up in two independent places. It cannot be replaced: once Cue: React & Act is on Play, Play keeps signing with its enrolled copy, but a lost key means no APK on GitHub can ever update an installed copy again, and a new key would also change the certificate under [Verifying a download](README.md#verifying-a-download). |
+| What the TV's helper and launcher say to each other — `HelperProtocol`, `HelperArgs`, the provider's calls | `HelperProtocol.VERSION` goes up; no older counterpart is ever served (see [TV background switches](#tv-background-switches)). A new class the helper runs joins the list in `HelperClassesTest`, which keeps coroutines, Metro and Compose out of them, and the entry point and its lock field stay kept in `tv/proguard-rules.pro`. A change to what the helper reads or may do updates `SECURITY.md`, `PRIVACY.md` and the audit. |
+| What the phone and the watch say to each other — `:wearcontract` | An added optional field to a message keeps `WearProtocol.VERSION`; anything else raises it, and each app then shows the other as needing an update until both are. The hello — `HelloRequest`, `HelloReply` and `WearPaths.HELLO` — is the exception: it is how each side learns the other's version, so every version, past and future, has to read it, and it never changes but by an added optional field. A new path lives under `WearPaths.PREFIX`, and each app's manifest lists every path its listener answers exactly — the phone's held by `WatchLinkManifestTest` — so neither side wakes for anything else. |
+| A new condition, action or content kind | Classify it for the watch: `watchSignal` for a condition, `watchRun` for an action, `watchBlocks` for what keeps a scenario off the watch. A condition classified `SIGNALLED` needs its wake in `watchWakeOf` — exhaustive, so a new state does not compile until it is decided there — or has to be one the Mac bridge's window reports; `WatchSupportTest` fails otherwise. Then `docs/scenario-format.md`'s table under [The watch](docs/scenario-format.md#the-watch) and the README's list under [Scenarios on the watch](README.md#scenarios-on-the-watch) follow. |
+| Remote Compose, Glance Wear or the watch widget's look | Glance Wear, Remote Compose and Wear Remote Material move together, so Renovate proposes them in one pull request (`wear widget`). `HostClockTest` fails when the host clock's internal getter moved; once Remote Compose makes the epoch second public, `HostClock` switches to it and drops the reflection. Two restricted calls ride on `@SuppressLint("RestrictedApi")` — `createReference` in `HostTime.shared` and Glance's `captureRawContent` in `CueWidget` — so check that both still exist and behave; without the second the document's size is no longer logged or guarded. A new look of the widget renders its three picker previews again with `WidgetPreviewReceiver` (see [The watch widget](#the-watch-widget)), and every render is checked in the watch's log, where a document that fails to capture crashes the widget's process. |
+| The Home Assistant blueprint | Both blueprints change together, as [Rules the code follows](#rules-the-code-follows) asks. |
+| The Mac bridge protocol — `docs/bridge-protocol.md` or `fixtures/bridge/` | The paired commit in the macOS app's repository and the version, as [The Mac bridge and its macOS app](#the-mac-bridge-and-its-macos-app) describes. `SECURITY.md` and the audit change with anything in the pairing or the cryptography. |
+| The vault format — `docs/vault-format.md`, `scripts/cuevault.py` or `fixtures/vault/` | The format version, the regenerated vectors passing `--check` and the paired commit in Cue Vault's repository, as [The vault format and its recovery script](#the-vault-format-and-its-recovery-script) describes. |
+| `scripts/cuevault-requirements.txt` | The checks of its pins under [The vault format and its recovery script](#the-vault-format-and-its-recovery-script). |
+| The signing key | Never into the repository; `keystore.properties` points at it, and it is backed up in two independent places. It cannot be replaced: Play keeps signing with its enrolled copy, but a lost key means no APK on GitHub can ever update an installed copy again, and a new key would also change the certificate under [Verifying a download](README.md#verifying-a-download). The watch face's key is under the same rule, see [Release build](#release-build). |
 
 ---
 
@@ -1137,23 +1716,47 @@ Play would otherwise install only the strings of the device's language.
 Signing is driven by `keystore.properties` in the repository root: copy
 `keystore.example.properties` to it and fill it in. The file is gitignored and so is the key it
 points at; neither is in the repository, and without them the release build simply comes out
-unsigned. The same key signs the APK published on GitHub and will sign the bundle for Google Play,
-where a release is planned; it gets enrolled in Play App Signing as the app's own key rather than
-one Google generates — so a copy from either source will update the other, and both carry the
-certificate listed under [Verifying a download](README.md#verifying-a-download).
+unsigned. The same key signs the APK published on GitHub and the bundle for Google Play, where it is
+enrolled in Play App Signing as the app's own key rather than one Google generates — so a copy from
+either source updates the other, and both carry the certificate listed under
+[Verifying a download](README.md#verifying-a-download).
 
 ```bash
-./gradlew assembleRelease      # APKs in app/build/outputs/apk/release/ and tv/build/outputs/apk/release/
-./gradlew installRelease       # install on a connected device
+./gradlew :app:assembleRelease :tv:assembleRelease   # APKs in app/ and tv/build/outputs/apk/release/
+./gradlew :watch:assembleRelease                     # the watch launcher: watch/build/outputs/apk/release/
+./gradlew :app:installRelease                        # install the phone launcher on a connected device
 ```
 
 The same `keystore.properties` signs the TV launcher's release APK; without it, `:tv` too comes
 out unsigned.
 
-Debug and release have different application ids and install side by side, each with its own data,
-settings and widgets. R8 renames classes, so `app/build/outputs/mapping/release/mapping.txt` is what
-turns a stack trace from a release build back into something readable — keep the copy that belongs
-to the build you are running.
+It signs the watch launcher's release APK too, but not the watch face that APK carries. The face is
+a package of its own, and a face installed on a watch is only ever updated by an APK signed with the
+key it was installed with — with any other key the watch silently keeps the old face for good — so
+it has a key of its own, which can never change either. Create it once, outside the repository, and
+back it up like the app's, in two independent places: lost, it cannot be replaced, and the face
+already pushed to every watch can never be updated again. `keytool` asks for the store's password,
+which a PKCS12 store also uses for the key:
+
+```bash
+keytool -genkeypair -keystore <outside the repository>/cue-watchface.jks -storetype PKCS12 -alias cue-watchface -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Cue: React & Act watch face"
+```
+
+Then fill in the four `watchFace*` keys of `keystore.properties`, as `keystore.example.properties`
+lists them: `watchFaceStoreFile` (that file, absolute or relative to the repository root),
+`watchFaceStorePassword`, `watchFaceKeyAlias` (`cue-watchface`) and `watchFaceKeyPassword` (the same
+password). A release build without them carries no default face, which is what CI builds; packaging
+a watch launcher signed with the app's key but without the face's fails in
+`requireReleaseWatchFaceKey` instead of publishing one with an unsigned face. Compiling, tests and
+lint never ask for the face's key, but a plain `assembleRelease` or `bundleRelease` packages every
+module, `:watch` included, which is why the commands above name each module. The debug face is
+signed with `watchface/debug-face.jks`, which the first debug build generates, git ignores and
+`clean` leaves alone; what deleting it does is a trap under [The emulator pair](#the-emulator-pair).
+
+How the debug builds install beside the release ones is under
+[Build and install](#build-and-install). R8 renames classes, so
+`app/build/outputs/mapping/release/mapping.txt` is what turns a stack trace from a release build
+back into something readable — keep the copy that belongs to the build you are running.
 
 ### Publishing a release
 
@@ -1162,20 +1765,40 @@ to the build you are running.
    something users rely on — a `schemaVersion` bump of the scenario format among them. Raise
    `versionCode` by one, whatever the step: it is the number Android compares and users never see.
    Play refuses a `versionCode` it has already seen, and an installed app only updates to a higher
-   one.
-2. Run the full check, then both artifacts:
-   `./gradlew test detekt lintRelease :engine:lint bundleRelease assembleRelease`.
+   one. The version codes must be unique across all three artifacts of `app.cue.launcher` on Play:
+   the phone counts from 1, the TV module owns the 100000 range and the watch module the 200000
+   range.
+2. Run the checks under [Before a pull request](#before-a-pull-request), then build both artifacts
+   of the phone launcher, `./gradlew :app:bundleRelease :app:assembleRelease`.
 3. Install the release APK on a device and go through what a debug build cannot show: becoming the
    home app, a Home Assistant call, an import.
-4. Once Cue: React & Act is on Play, upload `app/build/outputs/bundle/release/app-release.aab`
-   there. The bundle carries its own R8 mapping, so Play deobfuscates crash reports without a
+4. Upload `app/build/outputs/bundle/release/app-release.aab` to the closed test's track in Play
+   Console. The bundle carries its own R8 mapping, so Play deobfuscates crash reports without a
    separate upload.
-5. Check that the APK carries the certificate published under
+5. When the watch app changed, raise its `versionCode` in `watch/build.gradle.kts`, within its range
+   (step 1), and its `versionName` by the same rules, and build it with
+   `./gradlew :watch:bundleRelease :watch:assembleRelease`. `keystore.properties` has to name the
+   watch face's key as well (see [Release build](#release-build)). Upload
+   `watch/build/outputs/bundle/release/watch-release.aab` to the Wear OS track in Play Console (the
+   Wear OS form factor is added once under *Test and release → Advanced settings → Form factors*);
+   like the phone's, the bundle carries its own R8 mapping. On a watch, check that the release APK
+   installs over the previous one and that the face it carries is updated with it.
+6. When the TV launcher changed, raise its `versionCode` in `tv/build.gradle.kts`, within its range
+   (step 1), and its `versionName` by the same rules, and build it with
+   `./gradlew :tv:bundleRelease :tv:assembleRelease`. Play's Android TV form factor shares the
+   phone's track and artifacts, so every release on that track carries both bundles: the one that
+   changed and the current one of the other, which Play otherwise withdraws. Upload
+   `tv/build/outputs/bundle/release/tv-release.aab` there, and on a TV, or the TV emulator, check
+   that the release APK installs over the previous one. A release of the TV launcher alone is tagged
+   `tv-v<versionName>` rather than `v<versionName>`; either way the GitHub release carries the TV's
+   APK, its SHA-256 and `tv/build/outputs/mapping/release/mapping.txt` when the TV launcher changed.
+7. Check that the APK carries the certificate published under
    [Verifying a download](README.md#verifying-a-download)
    (`apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk`), tag the commit
    `v<versionName>` and attach to the GitHub release the APK, its SHA-256 (`shasum -a 256`) and the
-   `mapping.txt` of that build.
-6. Read `SECURITY.md`, `PRIVACY.md` and `docs/security-audit.md` against what the release changed.
+   `mapping.txt` of that build — for a release that brings the watch app, its APK, SHA-256 and
+   `watch/build/outputs/mapping/release/mapping.txt` too.
+8. Read `SECURITY.md`, `PRIVACY.md` and `docs/security-audit.md` against what the release changed.
 
 ---
 
@@ -1273,53 +1896,13 @@ adb uninstall app.cue.launcher && adb uninstall app.cue.launcher.baselineprofile
 
 ---
 
-## Repository layout
-
-| Path | Contents |
-|---|---|
-| `app/` | the phone launcher, Cue: React & Act |
-| `designsystem/` | the design system core shared by the phone and the TV launcher: tokens, contrast engine, type, motion, MDI glyphs, theme |
-| `engine/` | the scenario engine, the scenario model it evaluates and the scenario format, plain Kotlin on the JVM without the Android SDK, in the packages they had in the phone launcher: `engine` (the vault reader in `engine/safe/`), the model with the TV scenes' `Scene` and the format — `ScenarioFormat`, its reader, the validator and the length caps, the whole-configuration envelope — in `data.scenario`, and the few `data.calendar` and `data.ha` types it reads, the bridge's `X25519`, `Hkdf` and `ChaCha20Poly1305` in `system.bridge`, the license texts' `reflowLicense` in `system.licenses` (new with the TV launcher — the phone had it in `feature.settings`), and over them, in `system.tvmanage`, the wire of the TV configuration protocol both launchers speak — handshake, records, frames and the pairing code's `PairingOffer`; the phone launcher uses all of it, the TV launcher the model, the format and the evaluation rules for its scenes. Its tests' fakes, scenario builders and vault fixtures sit in `src/testFixtures/`, shared with the phone launcher's tests. The Compose compiler runs over it with `app/compose-stability.conf`, so the model's classes stay as stable in the phone launcher's composables as they were inside it |
-| `tv/` | the TV launcher, a separate APK under the same applicationId, minSdk 34; it follows `:app`'s Metro conventions — the singletons live in `di/TvGraph`, which `TvApplication` holds as `CueApplication` holds `AppGraph`, the home screen gets its sources as one unscoped `TvHomeServices`, and WorkManager builds the News worker through `TvWorkerFactory`, so the worker's class name is the job's stored key; `TvTokens` holds only the TV layer of the design system, `AccentRoles` derives the accent family from the accent each profile picks, and `TvTokensContractTest` keeps both to the design's `tokens.json` (the test resource `tv/src/test/resources/design/tokens.json`) — the derived family by feeding the design's accent through the derivation, and the few values the owner overrode by its list of overrides; `continuewatching/` reads Watch Next behind `ContinueWatchingSource` for the Continue row, adds the YouTube videos the helper reports (`YoutubeProgress`, `YoutubeContinue`) and keeps those and the titles hidden from the row in a Room database of its own (schema in `tv/schemas/`), `adb/` is the minimal adb client the background switches reach the TV's own adbd with, its key in the Keystore, `helper/` the helper of YouTube resume detection that runs under the shell's uid, with the provider it reports to, its boot path and the binder link to it, `homeservice/` the home switch's accessibility service and its decisions (`HomeGuard`), `apps/` lists the TV apps and holds the dock's order rules and the Apps grid's column rules, `settings/` is the per-profile store with the Streaming Availability key sealed under a Keystore key and the TV's `LicenseNotice` list, `news/` is the News data — the Streaming Availability client, the Room cache with the titles hidden from it (schema in `tv/schemas/`), the daily WorkManager refresh and the rules, applied at read, for which titles the row shows and in which genre, `system/` the system screens the header opens (search, Google TV's profile chooser, settings) in their order of fallbacks and the minute ticks, `scenes/` the scenes — `SceneStore` keeps the documents as files read through the shared format, `SceneRules` picks the scene in force with the engine's rules over the clock and the switch by hand stored in the settings, `TvScenes` works it out while the screen collects it, and `HomeRows` with its siblings turns the winner's look into the dock, the rows, the genre and the accent — `manage/` the management from a phone — `ManageServer` and `ManageConnection` the listener and one connection of `docs/tv-config-protocol.md` over the wire shared in `:engine`, `TvConfig` the configuration a phone reads and writes, `PinGate` the parent PIN of a child's profile and `TvManage` what ties them to the screen — `notifications/` the notification listener behind the header's bell (`ShadeLink` binds it only while the screen is started) with the access screens it tries in order, and `home/` is the screen: header, hero, Continue row, dock, News row with its detail, Apps grid, the Discover page, the rows' filter cards with the filter panel (`HomeFilters`, the News row's genres derived in `NewsFeed`) and the options, profile, settings and notification panels, with `TvHomeState` moving focus between them and keeping the anchor focus returns to from the header; the glass blurs live through Haze on the header, the dock's tray and the side panels only (`home/Glass.kt`, the backdrop and the scrolling content as its two sources), and `TvAppearance` turns it opaque and every move into a jump when the animator duration scale is zero, Android TV having no reduce-transparency switch; its baseline profile is generated into `tv/src/release/generated/baselineProfiles/` by `:baselineprofile:tv` |
-| `README.md` | the user documentation |
-| `CONTRIBUTING.md` | this file: the contributor documentation |
-| `docs/scenario-format.md` | the reference of the scenario JSON, `schemaVersion 1` |
-| `docs/bridge-protocol.md` | the normative protocol between the launcher and the macOS bridge app, `bridgeProtocolVersion 1`; `BridgeSpecParityTest` keeps its version, message and frame types, derivation labels, close and abort reasons, GATT UUIDs and MTU floor and vector catalog in step with the code; CC0-1.0, not GPL |
-| `docs/tv-config-protocol.md` | the protocol by which a paired phone manages a TV profile's configuration, version 1 — the code, the handshake and records reused from the bridge's L2CAP transport, the requests and their errors; internal, GPL like the rest |
-| `docs/vault-format.md` | the normative vault container format, format version 1, which Cue Vault, the launcher and `scripts/cuevault.py` implement; CC0-1.0, not GPL |
-| `LICENSE`, `NOTICE`, `LICENSES/` | the GPL text; the license notice with its section 7 terms, the CC0 dedication of the bridge and vault specs, their vectors and the vault's recovery script, and the third-party material; the license texts that material and the dedication need. All three are packaged into both APKs by the `licenseAssets` task of `cue.license-assets` and shown in both apps, reflowed by `reflowLicense` in `:engine` |
-| `art/icon/`, `fastlane/metadata/android/` | the icon master files; the store listing texts, screenshots and graphics. They are GPL files like the rest, but the GPL grants no trademark rights to the name and icon, see `NOTICE` |
-| `fixtures/scenarios/` | example scenarios in the JSON contract, a TV scene among them; also used by round-trip tests |
-| `fixtures/bridge/` | the bridge protocol's test vectors, CC0-1.0 like the spec; the canonical copy, whose JSON files the macOS app's repository mirrors with its `tools/sync-vectors.sh` and checks byte for byte |
-| `fixtures/vault/` | the vault format's test vectors, `vectors.json` and the `*.cuevault` files, CC0-1.0 like the spec; the canonical copy, which Cue Vault's repository mirrors with its `tools/sync-vectors.sh` and checks byte for byte |
-| `fixtures/baselineprofile/` | the whole configuration the baseline profile journeys seed the measured app with; packaged into the test APK only, not an example to import |
-| `ha/launcher_event.yaml`, `ha/launcher_event.cs.yaml` | the Home Assistant blueprint in English and Czech, packaged into the APK straight from here |
-| `baselineprofile/app/` | baseline profile generator for the phone launcher |
-| `baselineprofile/tv/` | baseline profile generator for the TV launcher |
-| `config/detekt/detekt.yml` | deviations from the default detekt config |
-| `scripts/background-audit.sh` | emulator check that nothing needless runs while the home screen is not shown |
-| `scripts/cuevault.py`, `scripts/cuevault-requirements.txt` | the vault format's reference implementation and recovery tool (`extract`, `create`, `vectors`), and its dependencies pinned with hashes; CC0-1.0, not GPL |
-| `gradle/libs.versions.toml` | version catalog |
-| `build-logic/` | the convention plugins the modules apply: `cue.jvm-target` (the bytecode level, `CUE_JVM_TARGET`), `cue.detekt` (detekt and its pinned `jvmTarget`), `cue.junit5` (JUnit Jupiter and its libraries), `cue.manifest-verify` (the merged manifest check, with each app's allowlist in its own build script), `cue.dependency-floors` (dependency floors and the check that each is still needed) and `cue.license-assets` (`LICENSE`, `NOTICE` and `LICENSES/` packaged into an app's assets); an included build that reads the version catalog |
-| `keystore.example.properties` | the template for the gitignored `keystore.properties` that signs the release build |
-| `.github/workflows/ci.yml` | CI: build, lint, tests, detekt, merged manifest and license checks; the vault vectors; dependency graph for Dependabot |
-| `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md` | the forms for bug reports and feature requests, and the pull request checklist; *About → Report a bug* fills the bug form's `device`, `android` and `version` fields by their ids and opens it at `REPOSITORY_URL` (`feature/scenarios/AboutLinks.kt`), which a fork points at its own repository; `AboutLinksTest` fails if an id goes missing |
-| `renovate.json` | dependency and action updates, security updates labelled |
-| `SECURITY.md` | how to report a vulnerability, and the threat model the launcher is built against |
-| `docs/security-audit.md` | what a security audit covered and what it found |
-| `PRIVACY.md` | the privacy policy: what the app reads, stores and sends, and to whom |
-| `CLAUDE.md` | conventions for AI executors working in this repo |
-
----
-
 ## Commits and pull requests
 
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) and are in
   English: `feat: …`, `fix: …`, `docs: …`, `refactor: …`, `test: …`, `build: …`, `ci: …`.
-- Keep a pull request to one concern. Before opening it, run
-  `./gradlew test detekt lintRelease :engine:lint verifyDebugMergedManifest licensee` (with
-  `verifyReleaseDependencyFloors` when a dependency changed), check both locales and review the
-  README and this file as described under [Documentation](#documentation).
+- Keep a pull request to one concern. Before opening it, go through
+  [Before a pull request](#before-a-pull-request).
 - A change to the scenario format, a permission or a data flow is worth an issue first, since it
   touches the public contract, `SECURITY.md` or `PRIVACY.md`.
-- Contributions are accepted under the project's license, GPL-3.0-or-later.
+- Contributions are accepted under the project's license, GPL-3.0-or-later, including the additional
+  permission (c) in `NOTICE` to combine it with the Google Play services client libraries.

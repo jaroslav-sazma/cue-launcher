@@ -160,6 +160,8 @@ private fun rawDefects(scenario: JsonObject): List<ScenarioDefect> {
         if (TileSize.fromJsonName(size) == null) defects += ScenarioDefect.UnknownEnum(FIELD_SIZE, size)
     }
 
+    defects += unknownSurfaces(scenario)
+
     (scenario[FIELD_CONDITIONS] as? JsonArray)?.forEach { element ->
         val condition = element as? JsonObject ?: return@forEach
         val rawType = condition.stringFieldOrNull(FIELD_TYPE)

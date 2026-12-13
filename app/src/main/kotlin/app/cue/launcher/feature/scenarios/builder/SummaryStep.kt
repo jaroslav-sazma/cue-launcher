@@ -20,10 +20,12 @@ import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.feature.scenarios.conditionsText
 import app.cue.launcher.feature.widgets.WidgetHosting
 import app.cue.launcher.system.LauncherAppsRepository
+import app.cue.launcher.designsystem.Message
 import app.cue.launcher.designsystem.TonalRow
 import app.cue.launcher.designsystem.RowText
 import app.cue.launcher.designsystem.SectionLabel
 import app.cue.launcher.designsystem.RowSwitch
+import app.cue.launcher.feature.scenarios.watchBlocksText
 
 @Composable
 internal fun SummaryStep(
@@ -34,6 +36,7 @@ internal fun SummaryStep(
     onEditStep: (Int) -> Unit,
     onEnabled: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    offersSurfaces: Boolean = false,
 ) {
     val size = draft.size ?: TileSize.GRID_2X2
     Column(
@@ -73,7 +76,8 @@ internal fun SummaryStep(
             value = draft.priorityText.trim(),
             onClick = { onEditStep(PRIORITY_STEP) },
         )
-        if (canPin(size)) {
+        if (offersSurfaces) SurfaceSummary(draft = draft, onEdit = { onEditStep(PRIORITY_STEP) })
+        if (canPin(size) && draft.showsOnPhone) {
             SummaryRow(
                 label = stringResource(R.string.builder_summary_position),
                 value = pinSummary(draft.pinnedPosition),
@@ -82,6 +86,18 @@ internal fun SummaryStep(
         }
         SectionLabel(title = stringResource(R.string.builder_state_section))
         EnabledRow(enabled = draft.enabled, onChange = onEnabled)
+    }
+}
+
+@Composable
+private fun SurfaceSummary(draft: ScenarioDraft, onEdit: () -> Unit) {
+    SummaryRow(
+        label = stringResource(R.string.builder_summary_surface),
+        value = surfaceLabel(draft.surfaces),
+        onClick = onEdit,
+    )
+    if (draft.surfaceBlocked) {
+        Message(text = stringResource(R.string.builder_surface_invalid, watchBlocksText(draft.watchBlocks)))
     }
 }
 

@@ -1,5 +1,7 @@
 package app.cue.launcher.data.scenario
 
+import app.cue.launcher.engine.WatchBlock
+
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -34,7 +36,29 @@ class ScenarioDefectDescriptionTest {
         ScenarioDefect.TooManyExtractRules(count = 5),
         ScenarioDefect.InvalidHaEntity("the TV"),
         ScenarioDefect.TooLong(field = "name", max = SCENARIO_NAME_MAX_LENGTH),
+        ScenarioDefect.NoSurface,
+        ScenarioDefect.WatchUnsupported(
+            listOf(
+                WatchBlock.LauncherWidget,
+                WatchBlock.AppWidget,
+                WatchBlock.LargeTile,
+                WatchBlock.UnsignalledState(ConditionType.WIFI),
+                WatchBlock.UnsignalledGateTooLong(ConditionType.HA_STATE),
+                WatchBlock.VaultUnlock,
+            ),
+        ),
     ) + ExtractProblem.entries.map { ScenarioDefect.InvalidExtractRule(name = "parcel_code", problem = it) }
+
+    @Test
+    fun `a watch defect names every reason and the way out`() {
+        val text = ScenarioDefect.WatchUnsupported(
+            listOf(WatchBlock.UnsignalledState(ConditionType.WIFI), WatchBlock.VaultUnlock),
+        ).description()
+
+        assertTrue("\"wifi\" condition starts or holds" in text, text)
+        assertTrue("vault_unlock" in text, text)
+        assertTrue("Leave \"watch\" out of \"surfaces\"" in text, text)
+    }
 
     @Test
     fun `every defect variant has a sample`() {

@@ -16,7 +16,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 @Suppress("TooManyFunctions")
 @SingleIn(AppScope::class)
@@ -24,6 +26,8 @@ import kotlinx.coroutines.flow.first
 class SettingsRepository(private val dataStore: DataStore<LauncherSettings>) : AlarmMemory {
 
     val settings: Flow<LauncherSettings> = dataStore.data
+
+    val watchSeen: Flow<Boolean> = dataStore.data.map { it.watchSeen }.distinctUntilChanged()
 
     suspend fun setDockSeeded(seeded: Boolean) {
         dataStore.updateData { it.copy(dockSeeded = seeded) }
@@ -118,6 +122,14 @@ class SettingsRepository(private val dataStore: DataStore<LauncherSettings>) : A
 
     suspend fun setNotificationBadges(enabled: Boolean) {
         dataStore.updateData { it.copy(appearance = it.appearance.copy(notificationBadges = enabled)) }
+    }
+
+    suspend fun setWatchSeen() {
+        dataStore.updateData { if (it.watchSeen) it else it.copy(watchSeen = true) }
+    }
+
+    suspend fun clearWatchSeen() {
+        dataStore.updateData { if (it.watchSeen) it.copy(watchSeen = false) else it }
     }
 
     suspend fun setLastBackup(summary: BackupSummary) {

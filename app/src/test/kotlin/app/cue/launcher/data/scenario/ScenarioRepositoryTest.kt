@@ -85,11 +85,108 @@ class ScenarioRepositoryTest {
 
         assertEquals(0, dao.fullReads)
     }
+
+    @Test
+    fun `an update rewrites stored scenarios in place, keeping their tiles, and adds none`() = runTest {
+        val shared = scenario("shared").copy(surfaces = listOf(Surface.PHONE, Surface.WATCH))
+        repository.save(shared)
+        dao.activations += "shared"
+        val phoneOnly = shared.copy(surfaces = DEFAULT_SURFACES)
+
+        val updated = repository.update(listOf(phoneOnly, scenario("deleted meanwhile")))
+
+        assertEquals(1, updated)
+        assertEquals(setOf("shared"), dao.activations)
+        assertEquals(phoneOnly, repository.scenario("shared"))
+        assertEquals(ScenarioFormat.canonicalJson(phoneOnly), dao.scenario("shared")?.json)
+        assertEquals(null, repository.scenario("deleted meanwhile"))
+    }
+
+    @Test
+    fun `a new priority, name, size or content keeps the showing tile`() = runTest {
+        repository.save(scenario("gate", priority = 100))
+        dao.activations += "gate"
+
+        repository.setPriority("gate", 900)
+        repository.save(scenario("gate", priority = 900, size = TileSize.GRID_2X2).copy(name = "Front gate"))
+        repository.save(
+            scenario("gate", priority = 900, size = TileSize.GRID_2X2)
+                .copy(name = "Front gate", content = TileContent.Template(TemplateLayout.TEXT_ONLY, text = "Open")),
+        )
+        repository.setEnabled("gate", enabled = true)
+
+        assertEquals(setOf("gate"), dao.activations)
+        assertEquals(900, repository.scenario("gate")?.priority)
+    }
+
+    @Test
+    fun `switching a scenario off takes its tile, by the list's switch or by an edit`() = runTest {
+        repository.save(scenario("gate"))
+        repository.save(scenario("door"))
+        dao.activations += setOf("gate", "door")
+
+        repository.setEnabled("gate", enabled = false)
+        repository.save(scenario("door").copy(enabled = false))
+
+        assertEquals(emptySet<String>(), dao.activations)
+        assertEquals(false, repository.scenario("gate")?.enabled)
+    }
+
+    @Test
+    fun `other conditions take the tile once, and a save after that keeps the one the engine started`() = runTest {
+        val wifi = Condition.Wifi(WifiMode.SSID, ssid = "Home")
+        repository.save(scenario("home").copy(conditions = listOf(wifi)))
+        dao.activations += "home"
+
+        val gated = scenario("home").copy(conditions = listOf(wifi, Condition.Manual))
+        repository.save(gated)
+        assertEquals(emptySet<String>(), dao.activations)
+
+        dao.activations += "home"
+        repository.save(gated.copy(name = "At home"))
+        repository.save(gated.copy(name = "At home", match = ConditionMatch.ALL))
+        assertEquals(setOf("home"), dao.activations)
+
+        repository.save(gated.copy(name = "At home", match = ConditionMatch.ANY))
+        assertEquals(emptySet<String>(), dao.activations)
+    }
+
+    @Test
+    fun `saving a new scenario deletes no tile`() = runTest {
+        dao.activations += "other"
+
+        repository.save(scenario("new"))
+        repository.saveAll(listOf(scenario("imported")))
+
+        assertEquals(setOf("other"), dao.activations)
+    }
+
+    @Test
+    fun `an import over a stored scenario keeps its tile unless it is off or started otherwise`() = runTest {
+        repository.save(scenario("gate"))
+        repository.save(scenario("door"))
+        repository.save(scenario("lamp"))
+        dao.activations += setOf("gate", "door", "lamp")
+
+        repository.saveAll(
+            listOf(
+                scenario("gate", priority = 900),
+                scenario("door").copy(conditions = listOf(Condition.Manual)),
+                scenario("lamp").copy(enabled = false),
+            ),
+        )
+
+        assertEquals(setOf("gate"), dao.activations)
+    }
 }
 
+// Models the activation's ON DELETE CASCADE, which only deleting the scenario's row fires: an
+// upsert and an update rewrite it in place.
 private class FakeScenarioDao : ScenarioDao {
 
     private val rows = MutableStateFlow<Map<String, ScenarioEntity>>(emptyMap())
+
+    val activations = mutableSetOf<String>()
 
     var fullReads: Int = 0
         private set
@@ -107,16 +204,21 @@ private class FakeScenarioDao : ScenarioDao {
 
     override suspend fun count(): Int = rows.value.size
 
-    override suspend fun upsert(scenario: ScenarioEntity) {
-        rows.value = rows.value + (scenario.id to scenario)
-    }
-
     override suspend fun upsertAll(scenarios: List<ScenarioEntity>) {
         rows.value = rows.value + scenarios.associateBy { it.id }
     }
 
+    override suspend fun deleteActivation(id: String): Int = if (activations.remove(id)) 1 else 0
+
+    override suspend fun updateAll(scenarios: List<ScenarioEntity>): Int {
+        val stored = scenarios.filter { it.id in rows.value }
+        rows.value = rows.value + stored.associateBy { it.id }
+        return stored.size
+    }
+
     override suspend fun deleteById(id: String): Int {
         val existing = rows.value[id] ?: return 0
+        activations -= id
         rows.value = rows.value - existing.id
         return 1
     }

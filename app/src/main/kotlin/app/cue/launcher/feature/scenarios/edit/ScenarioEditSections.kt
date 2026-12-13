@@ -206,6 +206,7 @@ internal fun PrioritySection(
     name: String,
     scenarios: ScenarioRepository,
     outrankedBy: List<Scenario>,
+    offersSurfaces: Boolean = false,
 ) {
     PriorityStep(
         draft = screen.draft,
@@ -214,6 +215,8 @@ internal fun PrioritySection(
         onChange = { screen.draft = screen.draft.copy(priorityText = it) },
         onPin = { screen.draft = screen.draft.copy(pinnedPosition = it) },
         excludeId = screen.id,
+        offersSurfaces = offersSurfaces,
+        onSurfaces = { screen.draft = screen.draft.copy(surfaces = it) },
     )
     if (outrankedBy.isNotEmpty()) {
         Note(text = stringResource(R.string.edit_outranked, outrankedBy.joinToString { it.name }))

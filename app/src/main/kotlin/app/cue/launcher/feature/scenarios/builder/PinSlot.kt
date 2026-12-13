@@ -24,7 +24,7 @@ private val HOLDER_ORDER = compareBy<Scenario> { it.isFallback }
 
 fun pinHolders(scenarios: List<Scenario>, size: TileSize, excludeId: String?): Map<Int, List<String>> =
     scenarios
-        .filter { it.size == size && it.id != excludeId }
+        .filter { it.size == size && it.showsOnPhone && it.id != excludeId }
         .mapNotNull { scenario -> scenario.pinnedPosition?.let { position -> position to scenario } }
         .groupBy({ it.first }, { it.second })
         .mapValues { (_, holders) -> holders.sortedWith(HOLDER_ORDER).map { it.name } }

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "watch-doorbell",
+  "name": "Doorbell on the wrist",
+  "enabled": true,
+  "priority": 900,
+  "size": "2x2",
+  "surfaces": ["phone", "watch"],
+  "conditions": [
+    { "type": "ha_event", "code": "doorbell", "durationSec": 120 }
+  ],
+  "content": {
+    "kind": "template",
+    "layout": "text_two_icons",
+    "text": "Someone is at the door",
+    "text2": null,
+    "items": [
+      { "label": "Camera", "icon": "mdi:cctv", "action": { "kind": "deeplink", "uri": "homeassistant://navigate/lovelace/cameras" } },
+      { "label": "Open gate", "icon": "mdi:gate", "action": { "kind": "ha", "service": "cover.open_cover", "entity": "{{PLACEHOLDER:ha_gate}}", "data": {}, "confirm": true } }
+    ]
+  }
+}

@@ -42,4 +42,8 @@ fun placeUri(place: SavedPlace): String {
     return "geo:$point?q=$point"
 }
 
+// Walking directions in Google Maps, which on a watch start the navigation on the wrist.
+fun placeWalkUri(place: SavedPlace): String =
+    "google.navigation:q=${coordinate(place.latitude)},${coordinate(place.longitude)}&mode=w"
+
 private fun coordinate(value: Double): String = String.format(Locale.ROOT, "%.6f", value)

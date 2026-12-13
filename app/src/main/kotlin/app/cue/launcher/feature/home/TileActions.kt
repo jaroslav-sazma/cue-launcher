@@ -17,7 +17,6 @@ import app.cue.launcher.data.scenario.LauncherWidgetType
 import app.cue.launcher.data.scenario.NotificationReply
 import app.cue.launcher.data.scenario.SystemActionType
 import app.cue.launcher.data.scenario.TapAction
-import app.cue.launcher.engine.ScenarioEngine
 import app.cue.launcher.feature.scenarios.JitPermission
 import app.cue.launcher.feature.scenarios.JitRequirement
 import app.cue.launcher.feature.scenarios.builder.rememberRequirementResolver
@@ -48,7 +47,6 @@ class TileActions(
 @Composable
 fun rememberTileActions(
     executor: ActionExecutor,
-    engine: ScenarioEngine,
 
     gestures: GesturesConfig = GesturesConfig(),
     onOpenVault: () -> Unit = {},
@@ -63,7 +61,6 @@ fun rememberTileActions(
     LifecycleStartEffect(placeTap) { onStopOrDispose { placeTap.cancel() } }
     return remember(
         executor,
-        engine,
         context,
         scope,
         gestures.searchbarTap,
@@ -79,7 +76,7 @@ fun rememberTileActions(
                 val job = scope.launch { report(executor.perform(actions, sourceBounds)) }
                 if (actions.any(::remembersPlace)) placeTap.replace(job)
             },
-            close = { scenarioId -> scope.launch { engine.deactivate(scenarioId) } },
+            close = { scenarioId -> scope.launch { executor.closeTile(scenarioId) } },
 
             reply = { reply, text ->
                 scope.launch {
@@ -204,7 +201,7 @@ fun TileActions.tileClick(
 
 @StringRes
 @Suppress("CyclomaticComplexMethod")
-private fun ActionOutcome.messageRes(): Int? = when (this) {
+internal fun ActionOutcome.messageRes(): Int? = when (this) {
     ActionOutcome.DONE -> null
     ActionOutcome.TARGET_MISSING -> R.string.action_target_missing
     ActionOutcome.FAILED -> R.string.action_failed

@@ -192,13 +192,55 @@ class ListenerHoldTest {
         assertEquals(5_000L, hold.connected(now = 5_000) { 400 })
     }
 
+    @Test
+    fun `the watch holds the listener on its own, across processes, and releases it last`() {
+        val hold = ListenerHold(store)
+        hold.watch()
+
+        assertTrue(hold.wanted)
+        assertTrue(ListenerHold(store).wanted)
+        assertTrue(ListenerHold(store).heldForWatch)
+
+        hold.need()
+        assertFalse(hold.unwatch())
+        assertTrue(hold.unneed())
+        assertFalse(ListenerHold(store).wanted)
+    }
+
+    @Test
+    fun `a listener held for the watch is not released by the last other holder`() {
+        val hold = ListenerHold(store)
+        hold.watch()
+        hold.need()
+        hold.bridge()
+
+        assertFalse(hold.unneed())
+        assertFalse(hold.unbridge())
+        assertTrue(hold.unwatch())
+    }
+
+    @Test
+    fun `a process after one the watch held replays the gap since its death`() {
+        store.watching = true
+
+        assertEquals(400L, ListenerHold(store).connected(now = 5_000) { 400 })
+    }
+
     private class MemoryStore : NeedStore {
         var value = false
+
+        var watching = false
 
         override fun read(): Boolean = value
 
         override fun write(needed: Boolean) {
             value = needed
+        }
+
+        override fun readWatch(): Boolean = watching
+
+        override fun writeWatch(watching: Boolean) {
+            this.watching = watching
         }
     }
 }

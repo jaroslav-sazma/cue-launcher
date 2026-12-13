@@ -55,6 +55,9 @@ data class LauncherSettings(
     val aiChatPending: Boolean = false,
 
     val bridge: BridgeSettings = BridgeSettings(),
+
+    // A watch with Cue: has answered this phone once; only then does the builder offer the watch.
+    val watchSeen: Boolean = false,
 )
 
 @Serializable

@@ -1,0 +1,21 @@
+{
+ "note": "Boxes of the readouts and the date measured in the reference, in the rotated frame (before rotation). A text box is its line box: y is its top, the baseline lies at y + 0.966 · fontSize (the font's ascent). The same boxes serve both modes; only the colours differ.",
+ "texts": {
+  "temperature": {"sample": "29°", "x": 69.16, "y": 173, "w": 54.84, "h": 48, "right": 124, "fontSize": 38},
+  "steps": {"sample": "1000", "x": 59.8, "y": 237, "w": 58.2, "h": 31, "right": 118, "fontSize": 25},
+  "heart": {"sample": "71", "x": 95.69, "y": 268, "w": 22.31, "h": 31, "right": 118, "fontSize": 25},
+  "battery": {"sample": "100", "x": 75.98, "y": 299, "w": 42.02, "h": 31, "right": 118, "fontSize": 25},
+  "weekday": {"sample": "Po", "x": 392.53, "y": 199, "w": 29.47, "h": 31, "right": 422, "fontSize": 25},
+  "date": {"sample": "3. lis", "x": 372.92, "y": 231, "w": 49.08, "h": 31, "right": 422, "fontSize": 25}
+ },
+ "icons": {
+  "weather": {"x": 80, "y": 137, "w": 38, "h": 38},
+  "steps": {"x": 32.8, "y": 242, "w": 21, "h": 21},
+  "heart": {"x": 66.69, "y": 272.5, "w": 22, "h": 22},
+  "battery": {"x": 51.98, "y": 304, "w": 21, "h": 21}
+ },
+ "colors": {
+  "active": {"text": "#F2EEE9", "icon": "#CBC5BE"},
+  "ambient": {"text": "#A7A19B", "icon": "#8B8580"}
+ }
+}

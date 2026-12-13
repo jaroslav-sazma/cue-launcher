@@ -119,6 +119,20 @@ class NotificationListenerLink(private val application: Application) {
         }
     }
 
+    // Held while a connected watch shows a Do Not Disturb scenario (WatchWakes), for the
+    // interruption filter's changes, which reach no receiver.
+    fun holdForWatch(wanted: Boolean) = synchronized(lock) {
+        if (wanted) {
+            hold.watch()
+            refresh()
+        } else if (hold.unwatch()) {
+            counts.value = emptyMap()
+            requestNotificationListenerUnbind(application)
+        }
+    }
+
+    val heldForWatch: Boolean get() = hold.heldForWatch
+
     // With the bridge off this stays empty, and checking it is all the listener's callbacks do for it.
     val mirrors: List<NotificationMirrorSink> get() = mirrorSinks
 
@@ -242,9 +256,16 @@ private class SharedNeed(application: Application) : NeedStore {
         preferences.edit(commit = true) { putBoolean(KEY, needed) }
     }
 
+    override fun readWatch(): Boolean = preferences.getBoolean(KEY_WATCH, false)
+
+    override fun writeWatch(watching: Boolean) {
+        preferences.edit(commit = true) { putBoolean(KEY_WATCH, watching) }
+    }
+
     private companion object {
         const val FILE = "notification_listener"
         const val KEY = "needed"
+        const val KEY_WATCH = "watch"
     }
 }
 

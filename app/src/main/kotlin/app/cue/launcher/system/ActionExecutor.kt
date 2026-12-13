@@ -34,6 +34,7 @@ import app.cue.launcher.system.media.MediaPlayers
 import app.cue.launcher.system.notifications.NotificationReplySender
 import app.cue.launcher.system.safe.SafeState
 import app.cue.launcher.system.safe.SafeVault
+import app.cue.launcher.system.watch.WatchDismissals
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -71,15 +72,31 @@ class ActionExecutor(
 
     // Lazy for the same reason: until a vault action is tapped nothing of the vault is built.
     private val safe: Lazy<SafeVault>,
+
+    private val watchDismissals: WatchDismissals,
 ) {
 
     private val service: LauncherApps = application.getSystemService(LauncherApps::class.java)
 
+    // The engine forgets a closed tile with its activation; the watch's replay has to be told.
+    suspend fun closeTile(scenarioId: String) {
+        if (activations.deactivate(scenarioId)) watchDismissals.record(scenarioId, clock.nowMillis())
+    }
+
     // One prompt covers the whole tap, however many of its actions asked for it: the user confirmed
     // the tap, and a second prompt for the second action would read as the first one failing.
-    suspend fun perform(actions: List<TapAction>, sourceBounds: Rect? = null): ActionOutcome {
-        confirmationOutcome(actions)?.let { return it }
-        return combinedOutcome(executionOrder(actions).map { run(it, sourceBounds) })
+    // confirmedOnWatch is for WatchTaps alone, on a request that came over the Data Layer, which only
+    // the same signed app on the paired watch can send: the wearer confirmed there (SECURITY.md).
+    // placeFromWatch, also for WatchTaps alone, is where the watch found itself for remember_place,
+    // which then saves that instead of reading the phone's location.
+    suspend fun perform(
+        actions: List<TapAction>,
+        sourceBounds: Rect? = null,
+        confirmedOnWatch: Boolean = false,
+        placeFromWatch: PlaceReading.Found? = null,
+    ): ActionOutcome {
+        if (!confirmedOnWatch) confirmationOutcome(actions)?.let { return it }
+        return combinedOutcome(executionOrder(actions).map { run(it, sourceBounds, placeFromWatch) })
     }
 
     suspend fun perform(action: TapAction, sourceBounds: Rect? = null): ActionOutcome =
@@ -95,7 +112,11 @@ class ActionExecutor(
     }
 
     @Suppress("CyclomaticComplexMethod")
-    private suspend fun run(action: TapAction, sourceBounds: Rect? = null): ActionOutcome =
+    private suspend fun run(
+        action: TapAction,
+        sourceBounds: Rect? = null,
+        placeFromWatch: PlaceReading.Found? = null,
+    ): ActionOutcome =
         when (val route = actionRouteOf(action)) {
             is ActionRoute.MainActivity -> launchApp(route.packageName, route.profile, sourceBounds)
             is ActionRoute.Activity -> start(activityIntent(route), sourceBounds)
@@ -111,7 +132,7 @@ class ActionExecutor(
             is ActionRoute.SystemScreen -> start(systemScreenIntent(route.screen), sourceBounds)
 
             is ActionRoute.HaService -> haService(route.call)
-            ActionRoute.RememberPlace -> rememberPlace()
+            ActionRoute.RememberPlace -> rememberPlace(placeFromWatch)
             ActionRoute.ShowPlace -> showPlace(sourceBounds)
             ActionRoute.LockMac -> lockMacOutcome(lockMac.value.lock())
             ActionRoute.UnlockVault -> tapVault(toggle = false)
@@ -152,9 +173,9 @@ class ActionExecutor(
 
     // Asked before the fix: with nothing waiting for a place, the wait for the satellites would buy
     // nothing.
-    private suspend fun rememberPlace(): ActionOutcome {
+    private suspend fun rememberPlace(fromWatch: PlaceReading.Found?): ActionOutcome {
         if (!conditionMonitor.awaitsPlace()) return ActionOutcome.PLACE_NOT_AWAITED
-        return when (val reading = places.read()) {
+        return when (val reading = fromWatch ?: places.read()) {
             is PlaceReading.Found -> {
                 val place = SavedPlace(reading.latitude, reading.longitude, clock.nowMillis())
                 // Once the fix is in, a screen going off must not leave the place half saved.

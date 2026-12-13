@@ -22,6 +22,11 @@
       "groupName": "kotlin"
     },
     {
+      "description": "The watch widget's alpha stack moves together, as gradle/libs.versions.toml notes: Glance Wear documents are rendered by Remote Compose in the host, and the Wear Remote Material components build on both; one of them updated alone can fail at runtime in the widget's process rather than at build time. Wear Compose (androidx.wear.compose), the watch app's screens, keeps its own version and its own pull requests.",
+      "matchPackageNames": ["androidx.glance.wear:*", "androidx.compose.remote:*", "androidx.wear.compose.remote:*"],
+      "groupName": "wear widget"
+    },
+    {
       "description": "The validation API shares its catalog version with the screenshot Gradle plugin but is often published first; only the plugin moves that version, or the build asks for a plugin that does not exist.",
       "matchPackageNames": ["com.android.tools.screenshot:screenshot-validation-api"],
       "enabled": false

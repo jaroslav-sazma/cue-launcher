@@ -94,7 +94,6 @@ fun LauncherPager(
         .collectAsStateWithLifecycle(initialValue = LauncherSettings())
     val tileActions = rememberTileActions(
         executor = actionExecutor,
-        engine = engine,
         gestures = settings.gestures,
         onOpenVault = rememberVaultOpener(onOpenSettings),
     )

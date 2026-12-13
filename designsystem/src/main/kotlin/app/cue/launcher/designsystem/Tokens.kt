@@ -876,6 +876,35 @@ object Tokens {
         val header = TypeSpec(size = 16.sp, weight = FontWeight.Medium)
         val item = TypeSpec(size = 15.sp, weight = FontWeight.Normal)
     }
+
+    // The watch's widget and stack screen; everything else there comes from Wear Material 3's own
+    // defaults.
+    object Watch {
+        val glyph = 24.dp
+        val glyphSmall = 20.dp
+        val glyphLarge = 32.dp
+        val moreBadge = 32.dp
+        val mark = 36.dp
+        val gap = 4.dp
+        val rowGap = 6.dp
+        val cellHeight = 48.dp
+        val cellPadding = 2.dp
+
+        // The widget's count has a column of its own at the card's end, as wide as the badge and a gap.
+        val moreColumn = moreBadge + gap
+
+        val stackCardGap = 8.dp
+
+        // The neutral steps of the watch's own palette around the phone's dark surface tone, for a
+        // watch whose system offers no colours of its own.
+        object Palette {
+            const val SURFACE_LOW = 0x121414
+            const val SURFACE_HIGH = 0x272B2B
+            const val OUTLINE = 0x8B928F
+            const val OUTLINE_VARIANT = 0x434947
+            const val SECONDARY_CONTAINER = 0x2C3B38
+        }
+    }
 }
 
 data class MaterialSpec(

@@ -4,8 +4,11 @@
 
 ## Checklist
 
-- [ ] `./gradlew test detekt lintRelease verifyDebugMergedManifest licensee` passes
-- [ ] New or changed strings are in both `values/strings.xml` and `values-cs/strings.xml`
+- [ ] `./gradlew test detekt lintRelease :engine:lint :wearcontract:lint` passes
+- [ ] `./gradlew verifyDebugMergedManifest licensee` passes, with `verifyReleaseDependencyFloors`
+  when a dependency changed
+- [ ] New or changed strings are in both `values/strings.xml` and `values-cs/strings.xml` of their
+  module
 - [ ] `README.md` and `CONTRIBUTING.md` reviewed and updated where the change touches them
 - [ ] `docs/scenario-format.md` updated if the scenario JSON changed
 - [ ] `SECURITY.md`, `PRIVACY.md` and the audit updated if a control or a data flow changed

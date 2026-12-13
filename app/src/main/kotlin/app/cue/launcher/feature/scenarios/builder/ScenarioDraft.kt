@@ -3,9 +3,14 @@ package app.cue.launcher.feature.scenarios.builder
 import app.cue.launcher.data.scenario.Condition
 import app.cue.launcher.data.scenario.ConditionMatch
 import app.cue.launcher.data.scenario.ConditionType
+import app.cue.launcher.data.scenario.DEFAULT_SURFACES
 import app.cue.launcher.data.scenario.Scenario
+import app.cue.launcher.data.scenario.Surface
 import app.cue.launcher.data.scenario.TileSize
 import app.cue.launcher.data.scenario.pinFits
+import app.cue.launcher.engine.WatchBlock
+import app.cue.launcher.engine.watchBlocks
+import app.cue.launcher.engine.watchSupport
 import java.util.UUID
 
 data class ScenarioDraft(
@@ -27,9 +32,21 @@ data class ScenarioDraft(
     val pinnedPosition: Int? = null,
 
     val enabled: Boolean = true,
+
+    val surfaces: List<Surface> = DEFAULT_SURFACES,
 ) {
 
     val canContinue: Boolean get() = fallback || conditions.isNotEmpty()
+
+    val showsOnPhone: Boolean get() = Surface.PHONE in surfaces
+
+    val showsOnWatch: Boolean get() = Surface.WATCH in surfaces
+
+    // What keeps this scenario off the watch, whichever surfaces it has chosen.
+    val watchBlocks: List<WatchBlock>
+        get() = watchBlocks(match, if (fallback) emptyList() else conditions, size, tileContentOf(content))
+
+    val surfaceBlocked: Boolean get() = showsOnWatch && watchBlocks.isNotEmpty()
 
     fun withSize(next: TileSize): ScenarioDraft = if (next == size) {
         this
@@ -96,17 +113,19 @@ fun scenarioOf(draft: ScenarioDraft, id: String, name: String): Scenario? {
     val size = draft.size ?: return null
     val content = tileContentOf(draft.content) ?: return null
     val priority = parsePriority(draft.priorityText) ?: return null
+    if (draft.surfaceBlocked) return null
     return Scenario(
         id = id,
         name = name,
         enabled = draft.enabled,
         priority = priority,
-        pinnedPosition = draft.pinnedPosition.takeIf { pinFits(size, it) },
+        pinnedPosition = draft.pinnedPosition.takeIf { draft.showsOnPhone && pinFits(size, it) },
         size = size,
 
         match = draft.match,
         conditions = draft.conditions,
         content = content,
+        surfaces = draft.surfaces,
     )
 }
 
@@ -122,6 +141,7 @@ fun scenarioDraftOf(scenario: Scenario): ScenarioDraft = ScenarioDraft(
     priorityText = scenario.priority.toString(),
     pinnedPosition = scenario.pinnedPosition,
     enabled = scenario.enabled,
+    surfaces = scenario.surfaces,
 )
 
 fun editedScenario(original: Scenario, draft: ScenarioDraft, name: String): Scenario {
@@ -138,13 +158,19 @@ fun editedScenario(original: Scenario, draft: ScenarioDraft, name: String): Scen
         name = name.trim().ifEmpty { original.name },
         enabled = draft.enabled,
         priority = parsePriority(draft.priorityText) ?: original.priority,
-        pinnedPosition = pinned.takeIf { pinFits(size, it) },
+        pinnedPosition = pinned.takeIf { draft.showsOnPhone && pinFits(size, it) },
         size = size,
         match = draft.match,
         conditions = draft.conditions,
         content = content ?: original.content,
+        surfaces = draft.surfaces,
     )
 }
+
+// The editor saves as it goes; a scenario the watch cannot show is not saved with the watch in it,
+// and the editor says why until the choice or the change is undone.
+fun watchSaveBlocks(edited: Scenario): List<WatchBlock> =
+    if (edited.showsOnWatch) watchSupport(edited) else emptyList()
 
 enum class CatalogAvailability {
 

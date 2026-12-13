@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Debug builds only: renders the widget's picker previews. No app a user installs can hold
+             DUMP and the shell does, so only adb sends this. -->
+        <receiver
+            android:name="app.cue.launcher.watch.WidgetPreviewReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

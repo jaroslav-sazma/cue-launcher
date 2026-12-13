@@ -6,6 +6,16 @@ dependencies {
     compileOnly(libs.android.gradle.api)
     compileOnly(libs.kotlin.gradle.plugin)
     compileOnly(libs.detekt.gradle.plugin)
+    testImplementation(platform(libs.junit5.bom))
+    testImplementation(libs.junit5.api)
+    testImplementation(libs.junit5.params)
+    testRuntimeOnly(libs.junit5.engine)
+    testRuntimeOnly(libs.junit5.platform.launcher)
+}
+
+tasks.test {
+    useJUnitPlatform()
+    systemProperty("java.awt.headless", "true")
 }
 
 gradlePlugin {
@@ -29,6 +39,10 @@ gradlePlugin {
         register("licenseAssets") {
             id = "cue.license-assets"
             implementationClass = "app.cue.conventions.LicenseAssetsConventionPlugin"
+        }
+        register("watchFace") {
+            id = "cue.watchface"
+            implementationClass = "app.cue.conventions.watchface.WatchFaceConventionPlugin"
         }
         register("manifestVerify") {
             id = "cue.manifest-verify"

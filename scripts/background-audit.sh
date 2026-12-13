@@ -7,8 +7,9 @@
 # launcher stored says so — and the process is then in the bound-service state, otherwise in the
 # home state. Reading the stored need takes a debug build.
 #
-#   scripts/background-audit.sh [seconds] [--with-listener] [--vault-unlocked] [--serial=SERIAL]
+#   scripts/background-audit.sh [seconds] [--with-listener] [--vault-unlocked] [--watch] [--serial=SERIAL]
 #   scripts/background-audit.sh --tv [seconds] [--with-listener] [--switches-on] [--serial=SERIAL]
+#   scripts/background-audit.sh --watch-app [seconds] --serial=SERIAL
 #
 # --serial picks the device when more than one is connected, a phone and a TV emulator side by side;
 # ANDROID_SERIAL does the same, and with neither set the run stops rather than guess.
@@ -21,6 +22,15 @@
 # --vault-unlocked says the vault was unlocked on the emulator before the run, with an automatic lock
 # longer than the run. Its documents provider and the provider's reading thread exist only from an
 # unlock to the lock: without the flag both must be absent, with it both present.
+#
+# The watch's wakes on the phone — the Bluetooth receiver of the watch, the notification listener held
+# for Do Not Disturb, the calendar job — exist only while a watch with Cue: is connected and a watch
+# scenario reads their state. Without --watch none of them may be armed: the phone without a watch,
+# or with one that is away, does nothing new. --watch, for a run with a paired watch and watch
+# scenarios, reports which are armed and checks that exactly those are: the receiver enabled for
+# BLUETOOTH, the listener's stored watch hold for DO_NOT_DISTURB, one job of the package for CALENDAR,
+# as the launcher's own record of what it armed says. The Data Layer listener (WatchLinkService) is
+# bound by Play services only for a moment per event and must not be bound after the run either way.
 #
 # --tv audits the TV launcher's debug build on a TV emulator instead: it is opened, then left with
 # Home (Settings when it holds the Home role itself or its home service is bound, which would bring it
@@ -39,6 +49,15 @@
 # the helper's process, under the shell's uid, and its boot receiver, enabled in the main profile. A
 # switch that is off is still held to the rule above.
 #
+# --watch-app audits the watch app's debug build on a watch emulator instead, named with --serial as
+# a phone emulator usually runs beside it: its list is opened, then left for the watch face, and after
+# the wait the app must hold nothing that outlives its own short steps — no alarm, job, location
+# request, wake lock or registered receiver, no service of it running or bound (the Cue: widget's
+# render and the Data Layer listener are bound only for a moment each), no binding to another app's
+# service, and its process, if still there, cached. Its CPU time is held to the phone's limit. The
+# phone may put a content meanwhile, which wakes the listener and may start a new process: that is
+# reported, not failed.
+#
 # On the phone the TV screen connects to paired TVs only while it is shown: after the run no socket of
 # the package may reach the port of a TV it knows, and the code scanner's thread must be gone.
 set -euo pipefail
@@ -48,6 +67,8 @@ WITH_LISTENER=false
 VAULT_UNLOCKED=false
 TV=false
 SWITCHES_ON=false
+WATCH=false
+WATCH_APP=false
 # 100 Hz clock ticks; a launcher at rest costs well under a tick per second.
 TICKS_PER_MINUTE=30
 
@@ -57,10 +78,12 @@ for arg in "$@"; do
         --vault-unlocked) VAULT_UNLOCKED=true ;;
         --tv) TV=true ;;
         --switches-on) SWITCHES_ON=true ;;
+        --watch) WATCH=true ;;
+        --watch-app) WATCH_APP=true ;;
         --serial=*) export ANDROID_SERIAL=${arg#--serial=} ;;
         --*)
             echo "Unknown option $arg (the serial is given as --serial=SERIAL)" >&2
-            echo "Usage: $0 [--tv] [seconds] [--with-listener] [--vault-unlocked] [--switches-on] [--serial=SERIAL]" >&2
+            echo "Usage: $0 [--tv|--watch-app] [seconds] [--with-listener] [--vault-unlocked] [--watch] [--switches-on] [--serial=SERIAL]" >&2
             exit 2
             ;;
         *) SECONDS_AWAY=$arg ;;
@@ -69,6 +92,18 @@ done
 if $SWITCHES_ON && ! $TV; then
     echo "--switches-on audits the TV launcher's switches and needs --tv" >&2
     echo "Usage: $0 --tv [seconds] [--with-listener] [--switches-on] [--serial=SERIAL]" >&2
+    exit 2
+fi
+if $WATCH && $TV; then
+    echo "--watch audits the phone launcher's watch wakes and cannot go with --tv" >&2
+    exit 2
+fi
+if $WATCH_APP && { $TV || $WATCH || $WITH_LISTENER || $VAULT_UNLOCKED || $SWITCHES_ON; }; then
+    echo "--watch-app audits the watch app alone and takes only seconds and --serial" >&2
+    exit 2
+fi
+if $WATCH_APP && [ -z "${ANDROID_SERIAL:-}" ]; then
+    echo "--watch-app needs the watch emulator named with --serial=SERIAL or ANDROID_SERIAL" >&2
     exit 2
 fi
 
@@ -88,6 +123,8 @@ else
     LISTENER=$PACKAGE/app.cue.launcher.system.notifications.$LISTENER_CLASS
 fi
 VAULT_PROVIDER=app.cue.launcher.system.safe.SafeDocumentsProvider
+WATCH_RECEIVER=app.cue.launcher.system.watch.WatchBluetoothReceiver
+WATCH_JOB=app.cue.launcher.system.watch.WatchCalendarJob
 VAULT_READS_THREAD=CueSafeReads
 
 fail=0
@@ -102,6 +139,64 @@ if [ -z "${ANDROID_SERIAL:-}" ] && [ "$(adb devices | grep -c $'\tdevice$')" -gt
 fi
 adb get-state >/dev/null
 adb shell pm path "$PACKAGE" >/dev/null || { echo "$PACKAGE is not installed"; exit 2; }
+
+if $WATCH_APP; then
+    # The watch app's debug build has the phone's package, which the Data Layer requires.
+    watch_ticks() { adb shell cat "/proc/$1/stat" | awk '{ print $14 + $15 }'; }
+    uid=$(adb shell pm list packages -U "$PACKAGE" | tr -d '\r' | sed -n "s/^package:$PACKAGE uid://p")
+    adb shell am start -n "$PACKAGE/app.cue.launcher.watch.MainActivity" >/dev/null
+    sleep 6
+    adb shell input keyevent KEYCODE_HOME
+    sleep 4
+    pid=$(adb shell pidof "$PACKAGE" | tr -d '\r' || true)
+    start=0
+    if [ -n "$pid" ]; then start=$(watch_ticks "$pid"); fi
+    sleep "$SECONDS_AWAY"
+    now=$(adb shell pidof "$PACKAGE" | tr -d '\r' || true)
+    max_ticks=$(( TICKS_PER_MINUTE * SECONDS_AWAY / 60 ))
+    if [ -z "$now" ]; then
+        report "process" "ok    gone"
+    elif [ "$now" != "$pid" ]; then
+        report "process" "new   ${pid:-none} -> $now (a content from the phone woke it)"
+    else
+        spent=$(( $(watch_ticks "$pid") - start ))
+        if [ "$spent" -le "$max_ticks" ]; then
+            report "cpu over ${SECONDS_AWAY}s" "ok    $spent ticks"
+        else
+            problem "cpu over ${SECONDS_AWAY}s" "$spent ticks (limit $max_ticks)"
+        fi
+    fi
+    if [ -n "$now" ]; then
+        state=$(adb shell dumpsys activity p "$PACKAGE" | awk '/state: cur=/ { sub("cur=", "", $2); print $2; exit }')
+        if echo "$state" | grep -qxE 'CEM|CACT|CACR|CRE|LAST|HOME'; then
+            report "process state" "ok    $state"
+        else
+            problem "process state" "$state (expected a cached state)"
+        fi
+        receivers=$(adb shell dumpsys activity broadcasts | awk '/Registered Receivers:/,/Receiver Resolver Table:/' \
+            | awk -v pid=" $now " '/ReceiverList\{/ { on = index($0, pid) > 0; next } on && /Action:/ { print $2 }' | sort -u)
+        if [ -z "$receivers" ]; then report "registered receivers" "ok    none"; else problem "registered receivers" "$(echo "$receivers" | paste -sd ' ' -)"; fi
+        outgoing=$(adb shell dumpsys activity p "$PACKAGE" | awk '/^    Connections:/ { on = 1; next } on && /^    [A-Za-z]/ { on = 0 } on && /ConnectionRecord/' | wc -l | tr -d ' ')
+        if [ "$outgoing" = 0 ]; then report "bindings to other apps" "ok    none"; else problem "bindings to other apps" "$outgoing"; fi
+    fi
+    services=$(adb shell dumpsys activity services "$PACKAGE")
+    running=$(echo "$services" | grep -c 'ServiceRecord{' || true)
+    bound=$(echo "$services" | { grep 'ConnectionRecord{' || true; } | sed 's/.*ConnectionRecord{[^ ]* [^ ]* //; s/}.*//' | sort -u | paste -sd ' ' -)
+    if [ "$running" = 0 ]; then report "services" "ok    none running"; else problem "services" "$running running: $(echo "$services" | grep -o 'ServiceRecord{[^}]*}' | paste -sd ' ' -)"; fi
+    if [ -z "$bound" ]; then report "service bindings" "ok    none"; else problem "service bindings" "$bound"; fi
+    alarms=$(adb shell dumpsys alarm | grep 'Alarm{' | grep -cF " $PACKAGE}" || true)
+    if [ "$alarms" = 0 ]; then report "alarms" "ok    none"; else problem "alarms" "$alarms"; fi
+    jobs=$(adb shell dumpsys jobscheduler | grep '^  JOB ' | grep -cF "$PACKAGE/" || true)
+    if [ "$jobs" = 0 ]; then report "scheduled jobs" "ok    none"; else problem "scheduled jobs" "$jobs"; fi
+    # Only the providers' live listeners; the history below them names every past request.
+    location=$(adb shell dumpsys location | awk '/^  Location Providers:/ { on = 1; next } on && /^  [^ ]/ { on = 0 } on' \
+        | grep 'Request\[' | grep -cF "$PACKAGE" || true)
+    if [ "$location" = 0 ]; then report "location requests" "ok    none"; else problem "location requests" "$location"; fi
+    wakelocks=$(adb shell dumpsys power | awk '/^Wake Locks:/ { on = 1; next } on && /^$/ { on = 0 } on' \
+        | grep -cE "uid=${uid:-none}[^0-9]|$PACKAGE" || true)
+    if [ "$wakelocks" = 0 ]; then report "wake locks" "ok    none"; else problem "wake locks" "$wakelocks"; fi
+    exit $fail
+fi
 
 granted_before=$(adb shell settings get secure enabled_notification_listeners | grep -c "$LISTENER" || true)
 if $WITH_LISTENER && [ "$granted_before" = 0 ]; then
@@ -172,17 +267,18 @@ services=$(adb shell dumpsys activity services "$PACKAGE")
 process=$(adb shell dumpsys activity p "$PACKAGE")
 listener_bound=$(echo "$services" | grep 'ConnectionRecord{' | grep -c "$LISTENER_CLASS" || true)
 # The TV's listener has no background need to store: it is wanted only while its screen is started.
+# The watch's Do Not Disturb wake holds it as well, under its own key.
 needed=0
 if ! $TV; then
     needed=$(adb shell run-as "$PACKAGE" cat shared_prefs/notification_listener.xml 2>/dev/null \
-        | grep -c 'name="needed" value="true"' || true)
+        | grep -cE 'name="(needed|watch)" value="true"' || true)
 fi
 state=$(echo "$process" | awk '/state: cur=/ { sub("cur=", "", $2); print $2; exit }')
 if [ "$listener_bound" -gt 0 ] && [ "$needed" = 0 ]; then
     problem "notification listener" "bound although nothing needs it"
     expected="BFGS"
 elif [ "$listener_bound" -gt 0 ]; then
-    report "notification listener" "bound (a scenario or the badges need it)"
+    report "notification listener" "bound (a scenario, the badges or the watch need it)"
     expected="BFGS"
 else
     report "notification listener" "not bound"
@@ -366,6 +462,28 @@ if [ -n "$uid" ] && [ "$tv_sockets" = 0 ] && [ "$scanner" = 0 ]; then
     report "TV connections" "ok    none ($tvs TV ports known)"
 else
     problem "TV connections" "uid ${uid:-unknown}: $tv_sockets sockets to a TV, $scanner scanner threads"
+fi
+
+# The watch's wakes, against the launcher's own record of what it armed.
+# Only the armed set: the Bluetooth wake's devices sit beside it as strings too.
+armed=$(adb shell run-as "$PACKAGE" cat shared_prefs/watch_wakes.xml 2>/dev/null | sed -n '/<set name="armed">/,/<\/set>/s/.*<string>\(.*\)<\/string>.*/\1/p' | sort | paste -sd ' ' - || true)
+watch_receiver=$(enabled "$WATCH_RECEIVER")
+watch_hold=$(adb shell run-as "$PACKAGE" cat shared_prefs/notification_listener.xml 2>/dev/null | grep -c 'name="watch" value="true"' || true)
+watch_jobs=$(adb shell dumpsys jobscheduler | grep '^  JOB ' | grep -cF "$PACKAGE/$WATCH_JOB" || true)
+other_jobs=$(adb shell dumpsys jobscheduler | grep '^  JOB ' | grep -F "$PACKAGE/" | grep -vcF "$WATCH_JOB" || true)
+has() { case " $armed " in *" $1 "*) echo 1 ;; *) echo 0 ;; esac; }
+if [ "$other_jobs" = 0 ]; then report "scheduled jobs" "ok    none but the watch's"; else problem "scheduled jobs" "$other_jobs besides the watch's calendar job"; fi
+if $WATCH; then
+    report "watch wakes" "armed ${armed:-none}"
+    mismatch=""
+    [ "$watch_receiver" = "$(has BLUETOOTH)" ] || mismatch="$mismatch receiver=$watch_receiver"
+    [ "$watch_hold" = "$(has DO_NOT_DISTURB)" ] || mismatch="$mismatch listener-hold=$watch_hold"
+    [ "$watch_jobs" = "$(has CALENDAR)" ] || mismatch="$mismatch calendar-jobs=$watch_jobs"
+    if [ -z "$mismatch" ]; then report "watch wake components" "ok    exactly the armed ones"; else problem "watch wake components" "differ from the record:$mismatch"; fi
+elif [ -z "$armed" ] && [ "$watch_receiver" = 0 ] && [ "$watch_hold" = 0 ] && [ "$watch_jobs" = 0 ]; then
+    report "watch wakes" "ok    none armed"
+else
+    problem "watch wakes" "armed ${armed:-none}, receiver $watch_receiver, listener hold $watch_hold, calendar jobs $watch_jobs (audit a run with a watch with --watch)"
 fi
 
 vault_enabled=$(enabled "$VAULT_PROVIDER")

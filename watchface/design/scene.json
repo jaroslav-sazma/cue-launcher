@@ -1,0 +1,946 @@
+{
+ "canvas": {
+  "width": 456,
+  "height": 456,
+  "center": [
+   228,
+   228
+  ],
+  "note": "All coordinates are display px of 456 x 456 (Pixel Watch 4, 45 mm); Watch Face Format scales the scene down to 384 x 384 on 41 mm itself."
+ },
+ "accent": {
+  "setting": "ColorConfiguration id=\"accent\": the first colour tints the hands, the hub and the heart icon, the second is the date's text",
+  "default": "0",
+  "options": [
+   {
+    "id": "0",
+    "key": "mint",
+    "colors": [
+     "#8FD3C4",
+     "#8FD3C4"
+    ]
+   },
+   {
+    "id": "1",
+    "key": "turquoise",
+    "colors": [
+     "#4CC9E0",
+     "#4CC9E0"
+    ]
+   },
+   {
+    "id": "2",
+    "key": "blue",
+    "colors": [
+     "#8AB4F8",
+     "#8AB4F8"
+    ]
+   },
+   {
+    "id": "3",
+    "key": "green",
+    "colors": [
+     "#9BD67C",
+     "#9BD67C"
+    ]
+   },
+   {
+    "id": "4",
+    "key": "orange",
+    "colors": [
+     "#FC3C2C",
+     "#FF6A50"
+    ]
+   },
+   {
+    "id": "5",
+    "key": "gold",
+    "colors": [
+     "#E7C27A",
+     "#E7C27A"
+    ]
+   },
+   {
+    "id": "6",
+    "key": "pink",
+    "colors": [
+     "#F4A3C4",
+     "#F4A3C4"
+    ]
+   },
+   {
+    "id": "7",
+    "key": "violet",
+    "colors": [
+     "#C1A4F4",
+     "#C1A4F4"
+    ]
+   }
+  ]
+ },
+ "tilt_frame": {
+  "setting": "ListConfiguration id=\"rotation\" (Dial rotation); configurations must not nest in the scene, so the tree reads it through a Condition on [CONFIGURATION.rotation]",
+  "options": {
+   "0": {
+    "angle_deg": 10,
+    "files": "r10",
+    "name": "Tilted right 10° (default)",
+    "key": "right"
+   },
+   "1": {
+    "angle_deg": 0,
+    "files": "r0",
+    "name": "Straight",
+    "key": "straight"
+   },
+   "2": {
+    "angle_deg": -10,
+    "files": "rm10",
+    "name": "Tilted left 10°",
+    "key": "left"
+   }
+  },
+  "default": "0",
+  "pivot": [
+   228,
+   228
+  ],
+  "note": "Digits, plate, well with its readouts and the date are drawn in a frame rotated by the rotation angle (clockwise) around the centre. Groups with \"rotate_deg\": \"ROT\" turn by the chosen option's angle. Images and masks with \"{rot}\" in the file name have a file and a position of their own per option (by_rotation, keys r10 / r0 / rm10)."
+ },
+ "tilt_model": {
+  "depth": {
+   "setting": "ListConfiguration id=\"depth\" (Depth on tilt)",
+   "default": "2",
+   "options": [
+    {
+     "id": "0",
+     "key": "off",
+     "k": 0
+    },
+    {
+     "id": "1",
+     "key": "subtle",
+     "k": 1.0
+    },
+    {
+     "id": "2",
+     "key": "medium",
+     "k": 1.5
+    },
+    {
+     "id": "3",
+     "key": "strong",
+     "k": 2.0
+    }
+   ]
+  },
+  "t": "tx, ty in -1..1: tx = clamp((angle_x - neutral_x) / 27°, -1, 1), ty likewise, with the angles in degrees and a dead zone of ±2° around the neutral. tx = +1 when the edge at 3 o'clock comes closer to the eye; ty = +1 when the edge at 6 o'clock does. Signs and the neutral angle are calibrated on the watch (README.md).",
+  "translate": "group offset = (a·k·tx, a·k·ty), a in px is the group's gyro.translate_per_t",
+  "light": "light-driven shadow offsets = (-h·k·tx, -h·k·ty), h is the element's gyro.light_per_t (the minus sign is already in the formula)",
+  "rotate": "angle = (rx·tx + ry·ty)·k degrees clockwise, gyro.rotate_per_t = [rx, ry]",
+  "alpha": "alpha = clamp(alpha + p·k·tx, 0, 1), p is the element's gyro.alpha_per_t and alpha its own alpha"
+ },
+ "active": [
+  {
+   "type": "background",
+   "color": "#151818"
+  },
+  {
+   "type": "group",
+   "name": "wall",
+   "comment": "The ring's inner wall as a whole disc. The dial above it is clipped by the r 209 mask, so the wall only shows between the ring and the dial.",
+   "gyro": {
+    "translate_per_t": 3
+   },
+   "children": [
+    {
+     "type": "image",
+     "name": "wall_disc",
+     "file": "layers/wall_disc.png",
+     "x": -28,
+     "y": -28,
+     "w": 512,
+     "h": 512,
+     "gyro": {
+      "rotate_per_t": [
+       20,
+       18
+      ]
+     },
+     "pivot": [
+      0.5,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "name": "dial",
+   "comment": "The dial with the plate: one rigid piece, depth 16 px.",
+   "gyro": {
+    "translate_per_t": 8
+   },
+   "masked_by": "mask_dial",
+   "children": [
+    {
+     "type": "mask",
+     "name": "mask_dial",
+     "file": "masks/mask_dial.png",
+     "x": -28,
+     "y": -28,
+     "w": 512,
+     "h": 512
+    },
+    {
+     "type": "image",
+     "name": "dial_sunburst",
+     "file": "layers/dial_sunburst.png",
+     "x": -28,
+     "y": -28,
+     "w": 512,
+     "h": 512,
+     "gyro": {
+      "rotate_per_t": [
+       40,
+       36
+      ]
+     },
+     "pivot": [
+      0.5,
+      0.5
+     ],
+     "comment": "sunburst; only its sheen turns"
+    },
+    {
+     "type": "group",
+     "name": "well_shadow_under",
+     "masked_by": "mask_well_{rot}",
+     "children": [
+      {
+       "type": "mask",
+       "name": "mask_well_{rot}",
+       "file": "masks/mask_well_{rot}.png",
+       "x": -28,
+       "y": -28,
+       "w": 512,
+       "h": 512
+      },
+      {
+       "type": "image",
+       "name": "well_shadow_under",
+       "file": "layers/well_shadow_under_{rot}.png",
+       "gyro": {
+        "light_per_t": 2
+       },
+       "by_rotation": {
+        "r10": {
+         "x": 41,
+         "y": -28,
+         "w": 443,
+         "h": 512
+        },
+        "r0": {
+         "x": 88,
+         "y": -28,
+         "w": 396,
+         "h": 512
+        },
+        "rm10": {
+         "x": 41,
+         "y": -28,
+         "w": 443,
+         "h": 512
+        }
+       }
+      }
+     ]
+    },
+    {
+     "type": "image",
+     "name": "ring_shadow_1_light",
+     "file": "layers/ring_shadow_1_light.png",
+     "x": -92,
+     "y": -92,
+     "w": 640,
+     "h": 640,
+     "gyro": {
+      "light_per_t": 10
+     },
+     "comment": "the ring's inner shadow, the light-dependent part"
+    },
+    {
+     "type": "image",
+     "name": "ring_shadow_1_ambient",
+     "file": "layers/ring_shadow_1_ambient.png",
+     "x": -28,
+     "y": -28,
+     "w": 512,
+     "h": 512
+    },
+    [
+     {
+      "type": "image",
+      "name": "well_line",
+      "file": "layers/well_line_{rot}.png",
+      "by_rotation": {
+       "r10": {
+        "x": 3,
+        "y": 187,
+        "w": 137,
+        "h": 27
+       },
+       "r0": {
+        "x": 0,
+        "y": 227,
+        "w": 138,
+        "h": 2
+       },
+       "rm10": {
+        "x": 3,
+        "y": 242,
+        "w": 137,
+        "h": 27
+       }
+      },
+      "comment": "line on the floor of the well; the image is already rotated, so it stands outside the rotated info group"
+     },
+     {
+      "type": "group",
+      "name": "info",
+      "rotate_deg": "ROT",
+      "pivot": [
+       228,
+       228
+      ],
+      "comment": "the well with the readouts",
+      "children": [
+       {
+        "type": "dynamic",
+        "name": "info_icons_and_texts"
+       }
+      ]
+     }
+    ],
+    {
+     "type": "group",
+     "name": "well_shadow_over",
+     "masked_by": "mask_well_{rot}",
+     "children": [
+      {
+       "type": "mask",
+       "name": "mask_well_{rot}",
+       "file": "masks/mask_well_{rot}.png",
+       "x": -28,
+       "y": -28,
+       "w": 512,
+       "h": 512
+      },
+      {
+       "type": "image",
+       "name": "well_shadow_over",
+       "file": "layers/well_shadow_over_{rot}.png",
+       "gyro": {
+        "light_per_t": 2
+       },
+       "by_rotation": {
+        "r10": {
+         "x": 51,
+         "y": -28,
+         "w": 433,
+         "h": 512
+        },
+        "r0": {
+         "x": 98,
+         "y": -28,
+         "w": 386,
+         "h": 512
+        },
+        "rm10": {
+         "x": 51,
+         "y": -28,
+         "w": 433,
+         "h": 512
+        }
+       }
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "name": "plate_soft_sunburst",
+     "masked_by": "mask_plate_{rot}",
+     "children": [
+      {
+       "type": "mask",
+       "name": "mask_plate_{rot}",
+       "file": "masks/mask_plate_{rot}.png",
+       "x": -28,
+       "y": -28,
+       "w": 512,
+       "h": 512
+      },
+      {
+       "type": "image",
+       "name": "dial_sunburst_soft",
+       "file": "layers/dial_sunburst_soft.png",
+       "x": -28,
+       "y": -28,
+       "w": 512,
+       "h": 512,
+       "gyro": {
+        "rotate_per_t": [
+         40,
+         36
+        ]
+       },
+       "pivot": [
+        0.5,
+        0.5
+       ],
+       "comment": "sunburst seen through the milk glass (blurred beforehand)"
+      }
+     ]
+    },
+    {
+     "type": "image",
+     "name": "plate",
+     "file": "layers/plate_{rot}.png",
+     "comment": "milk glass: gradient, milk, grain",
+     "by_rotation": {
+      "r10": {
+       "x": 91,
+       "y": -28,
+       "w": 393,
+       "h": 512
+      },
+      "r0": {
+       "x": 138,
+       "y": -28,
+       "w": 346,
+       "h": 512
+      },
+      "rm10": {
+       "x": 91,
+       "y": -28,
+       "w": 393,
+       "h": 512
+      }
+     }
+    },
+    {
+     "type": "group",
+     "name": "digit_shadow",
+     "masked_by": "mask_plate_{rot}",
+     "children": [
+      {
+       "type": "mask",
+       "name": "mask_plate_{rot}",
+       "file": "masks/mask_plate_{rot}.png",
+       "x": -28,
+       "y": -28,
+       "w": 512,
+       "h": 512
+      },
+      {
+       "type": "group",
+       "x": -5,
+       "y": 9,
+       "gyro": {
+        "light_per_t": 3
+       },
+       "children": [
+        {
+         "type": "dynamic",
+         "name": "digits",
+         "variant": "shadow",
+         "rotate_deg": "ROT"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "dynamic",
+     "name": "digits",
+     "variant": "fill",
+     "rotate_deg": "ROT"
+    },
+    {
+     "type": "image",
+     "name": "plate_edge_glint",
+     "file": "layers/plate_edge_glint_{rot}.png",
+     "alpha": 0.44,
+     "gyro": {
+      "alpha_per_t": -0.22
+     },
+     "by_rotation": {
+      "r10": {
+       "x": 91,
+       "y": -28,
+       "w": 92,
+       "h": 512
+      },
+      "r0": {
+       "x": 138,
+       "y": -28,
+       "w": 2,
+       "h": 512
+      },
+      "rm10": {
+       "x": 91,
+       "y": -28,
+       "w": 92,
+       "h": 512
+      }
+     }
+    },
+    {
+     "type": "image",
+     "name": "plate_edge_dark",
+     "file": "layers/plate_edge_dark_{rot}.png",
+     "by_rotation": {
+      "r10": {
+       "x": 94,
+       "y": -28,
+       "w": 92,
+       "h": 512
+      },
+      "r0": {
+       "x": 141,
+       "y": -28,
+       "w": 1,
+       "h": 512
+      },
+      "rm10": {
+       "x": 94,
+       "y": -28,
+       "w": 92,
+       "h": 512
+      }
+     }
+    },
+    {
+     "type": "image",
+     "name": "plate_midline",
+     "file": "layers/plate_midline_{rot}.png",
+     "by_rotation": {
+      "r10": {
+       "x": 139,
+       "y": 211,
+       "w": 281,
+       "h": 52
+      },
+      "r0": {
+       "x": 138,
+       "y": 227,
+       "w": 284,
+       "h": 2
+      },
+      "rm10": {
+       "x": 139,
+       "y": 193,
+       "w": 281,
+       "h": 52
+      }
+     }
+    },
+    {
+     "type": "image",
+     "name": "ring_shadow_2_light",
+     "file": "layers/ring_shadow_2_light.png",
+     "x": -92,
+     "y": -92,
+     "w": 640,
+     "h": 640,
+     "gyro": {
+      "light_per_t": 10
+     }
+    },
+    {
+     "type": "image",
+     "name": "ring_shadow_2_ambient",
+     "file": "layers/ring_shadow_2_ambient.png",
+     "x": -28,
+     "y": -28,
+     "w": 512,
+     "h": 512
+    },
+    {
+     "type": "group",
+     "name": "hand_shadow_plate",
+     "masked_by": "mask_plate_{rot}",
+     "children": [
+      {
+       "type": "mask",
+       "name": "mask_plate_{rot}",
+       "file": "masks/mask_plate_{rot}.png",
+       "x": -28,
+       "y": -28,
+       "w": 512,
+       "h": 512
+      },
+      {
+       "type": "group",
+       "x": -4.8,
+       "y": 8,
+       "alpha": 0.55,
+       "gyro": {
+        "light_per_t": 8
+       },
+       "children": [
+        {
+         "type": "dynamic",
+         "name": "analog_clock",
+         "hands": [
+          "shadow_plate_hour",
+          "shadow_plate_minute",
+          "shadow_plate_second"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "name": "hand_shadow_well",
+     "masked_by": "mask_well_handshadow_{rot}",
+     "children": [
+      {
+       "type": "mask",
+       "name": "mask_well_handshadow_{rot}",
+       "file": "masks/mask_well_handshadow_{rot}.png",
+       "x": -28,
+       "y": -28,
+       "w": 512,
+       "h": 512
+      },
+      {
+       "type": "group",
+       "x": -6,
+       "y": 10,
+       "alpha": 0.62,
+       "gyro": {
+        "light_per_t": 10
+       },
+       "children": [
+        {
+         "type": "dynamic",
+         "name": "analog_clock",
+         "hands": [
+          "shadow_well_hour",
+          "shadow_well_minute",
+          "shadow_well_second"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "group",
+     "name": "date",
+     "rotate_deg": "ROT",
+     "pivot": [
+      228,
+      228
+     ],
+     "children": [
+      {
+       "type": "dynamic",
+       "name": "date_texts"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "name": "ring",
+   "comment": "Ring of clear glass, depth 6 px.",
+   "gyro": {
+    "translate_per_t": 3
+   },
+   "children": [
+    {
+     "type": "image",
+     "name": "ring_body",
+     "file": "layers/ring_body.png",
+     "x": -25,
+     "y": -25,
+     "w": 506,
+     "h": 506
+    },
+    {
+     "type": "group",
+     "name": "ring_refraction",
+     "masked_by": "mask_ring",
+     "comment": "Plate and digits seen through the ring's glass: apparent depth 12.7 px from refraction. The mask moves with the ring, the content 3.35·k more.",
+     "children": [
+      {
+       "type": "mask",
+       "name": "mask_ring",
+       "file": "masks/mask_ring.png",
+       "x": -28,
+       "y": -28,
+       "w": 512,
+       "h": 512
+      },
+      {
+       "type": "group",
+       "gyro": {
+        "translate_per_t": 3.35
+       },
+       "children": [
+        {
+         "type": "image",
+         "name": "ring_milk",
+         "file": "layers/ring_milk_{rot}.png",
+         "by_rotation": {
+          "r10": {
+           "x": 92,
+           "y": -24,
+           "w": 388,
+           "h": 504
+          },
+          "r0": {
+           "x": 138,
+           "y": -24,
+           "w": 342,
+           "h": 504
+          },
+          "rm10": {
+           "x": 92,
+           "y": -24,
+           "w": 388,
+           "h": 504
+          }
+         }
+        },
+        {
+         "type": "group",
+         "scale": 1.018,
+         "pivot": [
+          228,
+          228
+         ],
+         "children": [
+          {
+           "type": "dynamic",
+           "name": "digits",
+           "variant": "ring",
+           "rotate_deg": "ROT"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "image",
+     "name": "ring_sheen",
+     "file": "layers/ring_sheen.png",
+     "x": -28,
+     "y": -28,
+     "w": 512,
+     "h": 512,
+     "gyro": {
+      "rotate_per_t": [
+       20,
+       18
+      ]
+     },
+     "pivot": [
+      0.5,
+      0.5
+     ]
+    },
+    {
+     "type": "image",
+     "name": "ring_edge",
+     "file": "layers/ring_edge.png",
+     "x": 12,
+     "y": 12,
+     "w": 432,
+     "h": 432
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "name": "hands",
+   "comment": "The hands lie at the height of the ring's top face and are the highest moving layer.",
+   "gyro": {
+    "translate_per_t": 3
+   },
+   "children": [
+    {
+     "type": "dynamic",
+     "name": "analog_clock",
+     "hands": [
+      "hour",
+      "minute (tint accent)",
+      "second (tint accent, tick 1 s)"
+     ]
+    },
+    {
+     "type": "image",
+     "name": "hub_fill",
+     "file": "hands/hub_fill.png",
+     "x": 209,
+     "y": 0,
+     "w": 38,
+     "h": 456,
+     "tint": "accent"
+    },
+    {
+     "type": "image",
+     "name": "hub_ring",
+     "file": "hands/hub_ring.png",
+     "x": 209,
+     "y": 0,
+     "w": 38,
+     "h": 456
+    }
+   ]
+  },
+  {
+   "type": "image",
+   "name": "vignette",
+   "file": "layers/vignette.png",
+   "x": -1,
+   "y": -1,
+   "w": 458,
+   "h": 458,
+   "comment": "fixed darkening at the display edge"
+  },
+  {
+   "type": "image",
+   "name": "glare",
+   "file": "layers/glare.png",
+   "x": 125,
+   "y": -1,
+   "w": 332,
+   "h": 203,
+   "gyro": {
+    "translate_per_t": -120
+   },
+   "comment": "the lamp's reflection on the cover glass; only while tilt is on"
+  }
+ ],
+ "ambient": [
+  {
+   "type": "background",
+   "color": "#000000"
+  },
+  {
+   "type": "image",
+   "name": "amb_plate_edge",
+   "file": "layers/amb_plate_edge_{rot}.png",
+   "by_rotation": {
+    "r10": {
+     "x": 101,
+     "y": -3,
+     "w": 79,
+     "h": 431
+    },
+    "r0": {
+     "x": 138,
+     "y": 10,
+     "w": 2,
+     "h": 436
+    },
+    "rm10": {
+     "x": 101,
+     "y": 28,
+     "w": 79,
+     "h": 431
+    }
+   }
+  },
+  {
+   "type": "image",
+   "name": "amb_plate_midline",
+   "file": "layers/amb_plate_midline_{rot}.png",
+   "by_rotation": {
+    "r10": {
+     "x": 139,
+     "y": 211,
+     "w": 281,
+     "h": 52
+    },
+    "r0": {
+     "x": 138,
+     "y": 227,
+     "w": 284,
+     "h": 2
+    },
+    "rm10": {
+     "x": 139,
+     "y": 193,
+     "w": 281,
+     "h": 52
+    }
+   }
+  },
+  {
+   "type": "group",
+   "name": "info",
+   "rotate_deg": "ROT",
+   "pivot": [
+    228,
+    228
+   ],
+   "children": [
+    {
+     "type": "dynamic",
+     "name": "info_icons_and_texts",
+     "colors": "ambient"
+    }
+   ]
+  },
+  {
+   "type": "group",
+   "name": "date",
+   "rotate_deg": "ROT",
+   "pivot": [
+    228,
+    228
+   ],
+   "children": [
+    {
+     "type": "dynamic",
+     "name": "date_texts",
+     "colors": "ambient"
+    }
+   ]
+  },
+  {
+   "type": "dynamic",
+   "name": "digits",
+   "variant": "ambient",
+   "rotate_deg": "ROT"
+  },
+  {
+   "type": "dynamic",
+   "name": "analog_clock",
+   "hands": [
+    "ambient_hour",
+    "ambient_minute_outline (tint accent)",
+    "ambient_minute_core"
+   ],
+   "no_second_hand": true
+  },
+  {
+   "type": "image",
+   "name": "ambient_hub",
+   "file": "hands/ambient_hub.png",
+   "x": 209,
+   "y": 0,
+   "w": 38,
+   "h": 456
+  }
+ ]
+}

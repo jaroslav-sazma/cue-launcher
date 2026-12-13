@@ -52,7 +52,16 @@ With **Turn on Cue: as the default home screen** the user enables an accessibili
 launcher in the TV's settings, which filters the remote's keys and sees which window is in front,
 never its content. On a TV whose vendor keeps the launcher from starting on its own, **Allow it with
 USB debugging** uses the same adbd connection, with the same key, to grant the launcher the vendor's
-`AUTO_START` app op, which starting the helper grants as well.
+`AUTO_START` app op, which starting the helper grants as well. The watch launcher, a Wear OS APK
+under the same application id, talks to nothing but the phone, over the Data Layer of Google Play
+services, which connects only the same app signed with the same key on paired devices. It evaluates
+nothing: the phone sends it what to show, and a tap on it names a scenario and a button for the
+phone to run from its own copy of that scenario. For a button that needs the phone's screen, the
+watch asks the phone's Wear OS app to open a link on the phone, which carries a single-use code the
+phone handed out a moment before. While the watch app is open and shows a Home Assistant state, it
+asks the phone for the states every few seconds, naming only the scenarios and buttons it shows; the
+phone reads them from Home Assistant itself and sends back the states, never a credential or an
+address.
 
 Sensitive data it can hold, all of it inside the app's private storage, kept out of cloud backup and
 out of device-to-device transfer when moving to a new phone:
@@ -305,8 +314,66 @@ What Cue: React & Act defends against:
   Keystore key that every use has to unlock with the user's fingerprint, face or screen lock, so a
   locked vault stays closed to whoever holds the phone without them; while it is locked, nothing of
   its content is on the phone at all.
+- **Other apps and web pages, against the watch's way into the phone.** Only the Data Layer carries
+  a tap, and it connects only Cue: React & Act signed with the same key on the paired watch. A tap
+  names a scenario and a button, never an action: the phone builds that scenario's card afresh from
+  its own scenarios and runs what it holds there only if the scenario shows on the watch at that
+  moment, the button is enabled and runs without the phone's screen, and the button is still the one
+  the watch drew — the tap carries a key of the button (a SHA-256 over the scenario, its label and
+  its actions, as the phone made it) and a tap whose key differs from the phone's own, or carries
+  none, runs nothing and is answered as stale. So a tap on a card drawn before the user edited,
+  reordered or re-triggered the scenario never runs the button that took its place. The vault's
+  unlock never runs from the watch, whatever arrives. A place the watch read for *Remember the
+  place* comes the same way, on a request of its own that names the button too: the phone takes it
+  only for a button that still remembers the place and is otherwise unchanged, only while a scenario
+  waits for a place, and only as a real point that states its accuracy, no rougher than 150 m, and
+  is stamped around now, and saves it as it saves a place read on the phone — so the worst a forged
+  one could do is mark a wrong spot, which the phone trusts the paired watch not to send, as it
+  trusts its confirmation. What needs the phone's screen runs only through a link to
+  `WatchOpenActivity`, which is exported and `BROWSABLE` because the phone's Wear OS app opens it as
+  a link. Any app or web page can therefore open that link, but it runs nothing without a code the
+  phone handed out over the Data Layer for one button: 128 random bits, good once and for a minute,
+  held in memory only, spent as the link arrives. An unknown, used or expired code finishes the
+  activity without a trace, and even a good one runs only that button, and only if it is still the
+  same, as a tap on the phone would, fingerprint prompt included. On a locked phone it asks for the
+  unlock first and runs nothing unless the user unlocks. The codes are not secrets from the user's
+  own devices — the phone's Wear OS app carries them, and the system's activity dump shows the last
+  one to whoever has `adb` — which is why each is spent at its first use. A link is scoped to its
+  build's application id, so a debug build's link never opens the release build beside it. A request
+  for Home Assistant states comes the same way and names only scenarios and the keys of their
+  buttons, never an entity: the phone reads the entities its own scenarios name, only for scenarios
+  that show on the watch at that moment, through the same connection and rules as its tiles, answers
+  at most three requests in any second, and changes nothing in Home Assistant for it.
 
 What it does not defend against, by design:
+
+- **Whoever wears an unlocked watch, and the watch's word for it.** A Home Assistant action that
+  asks for confirmation takes the fingerprint, the face or the screen lock on the phone, but on the
+  watch a deliberate gesture or a tap on the confirm button: a double pinch confirms, a turn of the
+  wrist or the cancel button dismisses. The two prove different things — the fingerprint who is
+  asking, the gesture that the wearer of an unlocked watch meant it — as with payments from the
+  watch. The phone skips its prompt only for a tap that came over the Data Layer marked as
+  confirmed, and the watch asks only when it has a screen lock, so a watch taken off the wrist locks
+  and confirms nothing until it is unlocked; without a screen lock it refuses to confirm at all. The
+  phone cannot check either: it takes the watch's word that the wearer confirmed and that the watch
+  has a screen lock, and it trusts that word only because it comes from Cue: React & Act signed with
+  the same key on the paired watch. Whoever holds the watch unlocked on their wrist can confirm what
+  its app offers, as they could tap it on an unlocked phone, and sees the Home Assistant states its
+  cards show.
+
+- **A watch without a screen lock, or a lost one.** The phone runs what a tap from the paired
+  watch's app names, within the checks above, without knowing who tapped: whoever holds an unlocked
+  watch, or any watch without a screen lock, can run every button that does not ask for confirmation
+  — a Home Assistant action without it, Do Not Disturb, the ringer, the flashlight, *Lock the Mac* —
+  and sees the Home Assistant states its cards show. Distance does not limit this: a watch with
+  Wi-Fi or a mobile connection of its own reaches the phone through Google's servers, where the Data
+  Layer relays it. A button that asks for confirmation is still refused on a watch without a screen
+  lock. A watch without one is the owner's choice, as a phone without one is: the phone runs the
+  same buttons for whoever holds it, and the watch app adds no lock requirement the phone does not
+  have. The defence is the watch's own screen lock, which the README asks the user to set; a lost
+  watch is cut off by *Remove watch* (**⋮** → **Watch**), which takes every scenario off the watch
+  so that no tap from it names one that shows there, and for good by unpairing it in the watch's
+  companion app.
 
 - **A rooted or physically unlocked device.** Anything with root, `adb` or the unlocked screen can
   read the app's private storage and therefore the pairing secret. Android's app sandbox is the

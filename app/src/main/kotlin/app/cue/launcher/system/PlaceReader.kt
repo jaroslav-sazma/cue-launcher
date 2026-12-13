@@ -50,11 +50,7 @@ class PlaceReader(private val application: Application) {
     }
 
     private suspend fun currentLocation(manager: LocationManager): Location? {
-        val provider = if (manager.hasProvider(LocationManager.FUSED_PROVIDER)) {
-            LocationManager.FUSED_PROVIDER
-        } else {
-            LocationManager.GPS_PROVIDER
-        }
+        val provider = locationProviderOf(manager::hasProvider) ?: return null
         val request = LocationRequest.Builder(0L)
             .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
             .setDurationMillis(FIX_TIMEOUT_MS)
@@ -78,3 +74,7 @@ class PlaceReader(private val application: Application) {
         const val FIX_GRACE_MS = 1_000L
     }
 }
+
+// getCurrentLocation throws for a provider the device lacks; a device with neither finds no place.
+internal fun locationProviderOf(hasProvider: (String) -> Boolean): String? =
+    listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER).firstOrNull(hasProvider)

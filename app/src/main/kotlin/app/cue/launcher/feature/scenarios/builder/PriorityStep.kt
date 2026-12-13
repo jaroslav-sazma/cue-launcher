@@ -28,8 +28,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import app.cue.launcher.R
+import app.cue.launcher.data.scenario.DEFAULT_SURFACES
 import app.cue.launcher.data.scenario.Scenario
 import app.cue.launcher.data.scenario.ScenarioRepository
+import app.cue.launcher.data.scenario.Surface
 import app.cue.launcher.data.scenario.TileSize
 import app.cue.launcher.data.scenario.canPin
 import app.cue.launcher.designsystem.GlyphIcon
@@ -37,7 +39,9 @@ import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.designsystem.TonalRow
 import app.cue.launcher.designsystem.RowText
 import app.cue.launcher.designsystem.SectionLabel
+import app.cue.launcher.designsystem.Message
 import app.cue.launcher.designsystem.Note
+import app.cue.launcher.feature.scenarios.watchBlocksText
 
 @Composable
 internal fun PriorityStep(
@@ -49,12 +53,15 @@ internal fun PriorityStep(
     modifier: Modifier = Modifier,
 
     excludeId: String? = null,
+    offersSurfaces: Boolean = false,
+    onSurfaces: (List<Surface>) -> Unit = {},
 ) {
 
     val all by remember(scenarios) { scenarios.observeScenarios() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val size = draft.size ?: TileSize.GRID_2X2
-    val peers = remember(all, size, draft.priorityText, draft.fallback, name, excludeId) {
+    val onWatch = !draft.showsOnPhone
+    val peers = remember(all, size, draft.priorityText, draft.fallback, name, excludeId, onWatch) {
         priorityPeers(
             scenarios = all,
             size = size,
@@ -66,6 +73,7 @@ internal fun PriorityStep(
                 fallback = draft.fallback,
                 isDraft = true,
             ),
+            onWatch = onWatch,
         )
     }
 
@@ -73,6 +81,7 @@ internal fun PriorityStep(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Tokens.Scenarios.rowGap),
     ) {
+        if (offersSurfaces) SurfaceSection(draft = draft, onSurfaces = onSurfaces)
         SectionLabel(title = stringResource(R.string.builder_priority_section))
         OutlinedTextField(
             value = draft.priorityText,
@@ -84,17 +93,24 @@ internal fun PriorityStep(
             singleLine = true,
         )
         Note(
-            text = stringResource(R.string.builder_priority_note),
+            // The watch keeps one list whatever the sizes; the phone compares a size with its own.
+            text = stringResource(
+                if (onWatch) R.string.builder_priority_note_watch else R.string.builder_priority_note,
+            ),
             modifier = Modifier.padding(horizontal = Tokens.Settings.screenPadding),
         )
-        PositionSection(
-            size = size,
-            scenarios = all,
-            selected = draft.pinnedPosition,
-            excludeId = excludeId,
-            onPin = onPin,
+        if (draft.showsOnPhone) {
+            PositionSection(
+                size = size,
+                scenarios = all,
+                selected = draft.pinnedPosition,
+                excludeId = excludeId,
+                onPin = onPin,
+            )
+        }
+        SectionLabel(
+            title = if (onWatch) stringResource(R.string.builder_priority_watch_peers) else tileSizeGroupTitle(size),
         )
-        SectionLabel(title = tileSizeGroupTitle(size))
         peers.forEach { peer -> PeerRow(peer = peer) }
         Note(
             text = stringResource(R.string.builder_priority_tiebreak),
@@ -102,6 +118,56 @@ internal fun PriorityStep(
         )
     }
 }
+
+// Without a watch that has Cue: the choice would only be noise; a scenario that was on the watch when
+// the session began keeps it for the whole session, so choosing Phone does not take the choice away.
+internal fun offersSurfaces(initialSurfaces: List<Surface>, watchSeen: Boolean): Boolean =
+    watchSeen || initialSurfaces != DEFAULT_SURFACES
+@Composable
+private fun SurfaceSection(draft: ScenarioDraft, onSurfaces: (List<Surface>) -> Unit) {
+    val blocks = draft.watchBlocks
+    SectionLabel(title = stringResource(R.string.builder_surface_section))
+    ConnectedChoiceRow(
+        options = SURFACE_CHOICES.map { (choice, _, short) ->
+            ConnectedChoice(
+                label = stringResource(short),
+                selected = draft.surfaces == choice,
+                enabled = draft.surfaces == choice || Surface.WATCH !in choice || blocks.isEmpty(),
+                onSelect = { onSurfaces(choice) },
+            )
+        },
+    )
+    when {
+        draft.surfaceBlocked ->
+            Message(text = stringResource(R.string.builder_surface_invalid, watchBlocksText(blocks)))
+        blocks.isNotEmpty() -> Note(text = stringResource(R.string.builder_surface_blocked, watchBlocksText(blocks)))
+        else -> Note(text = stringResource(surfaceNote(draft)))
+    }
+}
+
+private fun surfaceNote(draft: ScenarioDraft): Int = when {
+    !draft.showsOnWatch -> R.string.builder_surface_note_phone
+    draft.showsOnPhone -> R.string.builder_surface_note_watch
+    else -> R.string.builder_surface_note_watch_only
+}
+
+// Three buttons leave a phone's width too little room for the full names, which the summary shows.
+private data class SurfaceChoice(val surfaces: List<Surface>, val label: Int, val short: Int)
+
+private val SURFACE_CHOICES: List<SurfaceChoice> = listOf(
+    SurfaceChoice(listOf(Surface.PHONE), R.string.builder_surface_phone, R.string.builder_surface_phone),
+    SurfaceChoice(
+        listOf(Surface.PHONE, Surface.WATCH),
+        R.string.builder_surface_both,
+        R.string.builder_surface_both_short,
+    ),
+    SurfaceChoice(listOf(Surface.WATCH), R.string.builder_surface_watch, R.string.builder_surface_watch),
+)
+
+@Composable
+internal fun surfaceLabel(surfaces: List<Surface>): String =
+    SURFACE_CHOICES.firstOrNull { it.surfaces == surfaces }?.let { stringResource(it.label) }
+        ?: surfaces.joinToString { it.jsonName }
 
 @Composable
 private fun PositionSection(

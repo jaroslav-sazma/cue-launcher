@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The date strings are a day and a month, not a count, so they are no plurals. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="PluralsCandidate">
+    <string name="face_name">Cue: Watch</string>
+    <string name="cfg_accent">Accent</string>
+    <string name="accent_mint">Mint</string>
+    <string name="accent_turquoise">Turquoise</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_green">Green</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_gold">Gold</string>
+    <string name="accent_pink">Pink</string>
+    <string name="accent_violet">Violet</string>
+    <string name="cfg_depth">Depth on tilt</string>
+    <string name="depth_off">Off</string>
+    <string name="depth_subtle">Subtle</string>
+    <string name="depth_medium">Medium</string>
+    <string name="depth_strong">Strong</string>
+    <string name="cfg_rotation">Dial rotation</string>
+    <string name="rotation_right">Tilted right 10°</string>
+    <string name="rotation_straight">Straight</string>
+    <string name="rotation_left">Tilted left 10°</string>
+    <!-- [DAY_OF_WEEK] counts from Sunday = 1. -->
+    <string name="weekday_1">Sun</string>
+    <string name="weekday_2">Mon</string>
+    <string name="weekday_3">Tue</string>
+    <string name="weekday_4">Wed</string>
+    <string name="weekday_5">Thu</string>
+    <string name="weekday_6">Fri</string>
+    <string name="weekday_7">Sat</string>
+    <string name="date_1">%1$d Jan</string>
+    <string name="date_2">%1$d Feb</string>
+    <string name="date_3">%1$d Mar</string>
+    <string name="date_4">%1$d Apr</string>
+    <string name="date_5">%1$d May</string>
+    <string name="date_6">%1$d Jun</string>
+    <string name="date_7">%1$d Jul</string>
+    <string name="date_8">%1$d Aug</string>
+    <string name="date_9">%1$d Sep</string>
+    <string name="date_10">%1$d Oct</string>
+    <string name="date_11">%1$d Nov</string>
+    <string name="date_12">%1$d Dec</string>
+</resources>

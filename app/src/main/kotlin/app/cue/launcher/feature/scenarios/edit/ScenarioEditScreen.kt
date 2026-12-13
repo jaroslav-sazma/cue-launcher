@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,6 +34,7 @@ import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.engine.ActivationStore
 import app.cue.launcher.engine.SystemState
 import app.cue.launcher.engine.SystemStateSource
+import app.cue.launcher.engine.WatchBlock
 import app.cue.launcher.engine.haStateRefs
 import app.cue.launcher.feature.scenarios.ScenarioNotice
 import app.cue.launcher.feature.scenarios.builder.BuilderSheet
@@ -50,7 +54,10 @@ import app.cue.launcher.feature.scenarios.builder.nameSuggestion
 import app.cue.launcher.feature.scenarios.builder.rememberContentCallbacks
 import app.cue.launcher.feature.scenarios.builder.rememberRequirementResolver
 import app.cue.launcher.feature.scenarios.builder.scenarioDraftOf
+import app.cue.launcher.feature.scenarios.builder.offersSurfaces
+import app.cue.launcher.feature.scenarios.builder.watchSaveBlocks
 import app.cue.launcher.feature.scenarios.diagnoseScenario
+import app.cue.launcher.feature.scenarios.watchBlocksText
 import app.cue.launcher.feature.widgets.WidgetHosting
 import app.cue.launcher.system.AppActionsRepository
 import app.cue.launcher.system.LauncherAppsRepository
@@ -80,6 +87,7 @@ internal fun ScenarioEditScreen(
     notice: String? = null,
     ha: HaAccess = HaAccess.NOT_CONFIGURED,
     onConfigureBridge: (() -> Unit)? = null,
+    watchSeen: Boolean = false,
 ) {
 
     val original by produceState<Scenario?>(initialValue = null, scenarioId, scenarios) {
@@ -100,6 +108,7 @@ internal fun ScenarioEditScreen(
             notice = notice,
             ha = ha,
             onConfigureBridge = onConfigureBridge,
+            watchSeen = watchSeen,
         )
     }
 }
@@ -119,6 +128,7 @@ private fun ScenarioEditor(
     notice: String? = null,
     ha: HaAccess = HaAccess.NOT_CONFIGURED,
     onConfigureBridge: (() -> Unit)? = null,
+    watchSeen: Boolean = false,
 ) {
     val screen = rememberSaveable(saver = BuilderState.Saver) {
         BuilderState(draft = scenarioDraftOf(original), id = original.id)
@@ -145,6 +155,10 @@ private fun ScenarioEditor(
     AutoSave(original = original, edited = edited, scenarios = scenarios)
     BackHandler(enabled = tileOpen) { tileOpen = false }
 
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    val blocked = watchSaveBlocks(edited)
+    UnsavedWatchChange(blocked, tileOpen, leaving, onLeaving = { leaving = it }, onClose = onClose)
+
     val actions = rememberEditActions(edited, scenarios, onNotice, flash, onClose)
 
     EditorLayout(
@@ -164,8 +178,9 @@ private fun ScenarioEditor(
         flash = flash,
         tileOpen = tileOpen,
         onTileOpen = { tileOpen = it },
-        onClose = onClose,
+        onClose = { if (blocked.isEmpty()) onClose() else leaving = true },
         modifier = modifier,
+        offersSurfaces = offersSurfaces(screen.initialSurfaces, watchSeen),
     )
 
     BuilderSheetHost(
@@ -209,6 +224,7 @@ private fun EditorLayout(
     onTileOpen: (Boolean) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    offersSurfaces: Boolean = false,
 ) {
     DetailPaneScaffold(
         title = name,
@@ -247,11 +263,15 @@ private fun EditorLayout(
                     actions = actions,
                     haRead = haRead,
                     onOpenTile = { onTileOpen(true) },
+                    offersSurfaces = offersSurfaces,
                 )
             }
         }
         contentFormError(screen.draft.content)?.let { error ->
             Message(text = contentFormErrorText(error, screen.draft.content, screen.draft.size ?: original.size))
+        }
+        watchSaveBlocks(edited).takeIf { it.isNotEmpty() }?.let { blocks ->
+            Message(text = stringResource(R.string.builder_surface_not_saved, watchBlocksText(blocks)))
         }
     }
 }
@@ -272,6 +292,7 @@ private fun EditBody(
     actions: EditActions,
     haRead: HaStateRead?,
     onOpenTile: () -> Unit,
+    offersSurfaces: Boolean = false,
 ) {
     val context = LocalContext.current
     val unavailable = remember(context, edited.content) { unavailableSystemActions(context) }
@@ -319,6 +340,7 @@ private fun EditBody(
         name = name,
         scenarios = scenarios,
         outrankedBy = diagnosis.outrankedBy,
+        offersSurfaces = offersSurfaces,
     )
     StateSection(screen = screen)
     EditActionsSection(actions = actions, name = name)
@@ -350,8 +372,41 @@ private fun TileAndContentBody(
 @Composable
 private fun AutoSave(original: Scenario, edited: Scenario, scenarios: ScenarioRepository) {
     LaunchedEffect(edited) {
-        if (edited != original) withContext(NonCancellable) { scenarios.save(edited) }
+        if (edited != original && watchSaveBlocks(edited).isEmpty()) {
+            withContext(NonCancellable) { scenarios.save(edited) }
+        }
     }
+}
+
+// Autosave skips a change the watch cannot show, so leaving with one asks rather than drop it.
+@Composable
+private fun UnsavedWatchChange(
+    blocked: List<WatchBlock>,
+    tileOpen: Boolean,
+    leaving: Boolean,
+    onLeaving: (Boolean) -> Unit,
+    onClose: () -> Unit,
+) {
+    BackHandler(enabled = blocked.isNotEmpty() && !tileOpen) { onLeaving(true) }
+    if (!leaving || blocked.isEmpty()) return
+    AlertDialog(
+        onDismissRequest = { onLeaving(false) },
+        title = { Text(text = stringResource(R.string.edit_watch_unsaved_title)) },
+        text = { Text(text = stringResource(R.string.edit_watch_unsaved_detail, watchBlocksText(blocked))) },
+        confirmButton = {
+            TextButton(onClick = { onLeaving(false) }) { Text(text = stringResource(R.string.edit_watch_unsaved_fix)) }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    onLeaving(false)
+                    onClose()
+                },
+            ) {
+                Text(text = stringResource(R.string.edit_watch_unsaved_discard))
+            }
+        },
+    )
 }
 
 @Composable

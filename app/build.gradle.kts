@@ -182,6 +182,20 @@ licensee {
     allowUrl("https://opensource.org/license/mit") {
         because("MIT")
     }
+    // Google Play services' client libraries for the Data Layer to the watch, under the Android SDK
+    // terms rather than a license in LICENSES/: pinned one by one with the ones they bring, so a bump
+    // that changes any of them fails here first. :watch has the same list, which LicenseNoticesTest
+    // holds identical.
+    listOf(
+        "play-services-wearable" to libs.versions.playServicesWearable.get(),
+        "play-services-base" to "18.5.0",
+        "play-services-basement" to "18.10.0",
+        "play-services-tasks" to "18.2.0",
+    ).forEach { (artifact, version) ->
+        allowDependency("com.google.android.gms", artifact, version) {
+            because("Android SDK terms; linked under the additional permission in NOTICE")
+        }
+    }
     unusedAction(app.cash.licensee.UnusedAction.IGNORE)
 }
 
@@ -231,6 +245,12 @@ dependencies {
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.compose)
     implementation(libs.zxing.core)
+    // The Data Layer to the watch launcher; the fragment it brings is raised, see the catalog.
+    implementation(project(":wearcontract"))
+    implementation(libs.play.services.wearable)
+    implementation(libs.kotlinx.coroutines.play.services)
+    implementation(libs.wear.remote.interactions)
+    implementation(libs.androidx.fragment)
     // On devices without Play Store the profile is only converted to its AOT form by
     // ProfileInstaller on first start.
     implementation(libs.androidx.profileinstaller)

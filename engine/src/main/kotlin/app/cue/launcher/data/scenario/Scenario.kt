@@ -53,7 +53,35 @@ data class Scenario(
 
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     override val tv: TvPayload? = null,
-) : ScenarioCore
+
+    // Added after schemaVersion 1 froze; absent is the phone alone, as every older file means.
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val surfaces: List<Surface> = DEFAULT_SURFACES,
+) : ScenarioCore {
+
+    val showsOnPhone: Boolean get() = Surface.PHONE in surfaces
+
+    val showsOnWatch: Boolean get() = Surface.WATCH in surfaces
+}
+
+@Serializable
+enum class Surface(val jsonName: String) {
+    @SerialName("phone")
+    PHONE("phone"),
+
+    @SerialName("watch")
+    WATCH("watch"),
+    ;
+
+    companion object {
+        fun fromJsonName(jsonName: String): Surface? = entries.firstOrNull { it.jsonName == jsonName }
+    }
+}
+
+val DEFAULT_SURFACES: List<Surface> = listOf(Surface.PHONE)
+
+// Stored in one order and without repeats, so equal choices compare equal and the default is left out.
+fun tidySurfaces(surfaces: List<Surface>): List<Surface> = Surface.entries.filter { it in surfaces }
 
 @Serializable
 enum class ConditionMatch {
@@ -368,6 +396,7 @@ fun Scenario.tidied(): Scenario = copy(
     conditions = tidiedConditions(conditions),
     content = content.tidied(),
     tv = tv?.tidied(),
+    surfaces = tidySurfaces(surfaces),
 )
 
 internal fun tidiedConditions(conditions: List<Condition>): List<Condition> =

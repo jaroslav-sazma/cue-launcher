@@ -1,0 +1,110 @@
+package app.cue.launcher.watch.stack
+
+import app.cue.launcher.wearcontract.WatchContent
+import app.cue.launcher.wearcontract.WatchContentEntry
+import app.cue.launcher.wearcontract.WatchContentItem
+import app.cue.launcher.wearcontract.WatchLayout
+import app.cue.launcher.wearcontract.WatchOpenHint
+import app.cue.launcher.wearcontract.WatchRunClass
+import app.cue.launcher.wearcontract.WatchSemantic
+
+data class StackCard(
+    val scenarioId: String,
+    val generatedAt: Long,
+    val title: String,
+    val layout: WatchLayout,
+    val text: String?,
+    val text2: String?,
+    val semantic: WatchSemantic,
+    val buttons: List<StackButton>,
+
+    // A Home Assistant state shows on it, which the app asks the phone for while it shows the card.
+    val haLive: Boolean = false,
+) {
+    // text_only has no buttons of its own: its one item is the whole card, as on the phone's tile.
+    val bodyButton: StackButton? get() = if (layout == WatchLayout.TEXT_ONLY) buttons.firstOrNull() else null
+
+    val iconButtons: List<StackButton> get() = if (layout == WatchLayout.TEXT_ONLY) emptyList() else buttons
+
+    val loneButton: StackButton? get() = if (layout == WatchLayout.ICON_TEXT) buttons.firstOrNull() else null
+}
+
+data class StackButton(
+    val index: Int,
+    val label: String?,
+    val glyphs: List<String>,
+    val enabled: Boolean,
+    val key: String? = null,
+
+    // The Home Assistant state the phone last read for it, untranslated, and whether the phone's
+    // tile accents that state.
+    val state: String? = null,
+    val active: Boolean = false,
+)
+
+fun stackAt(content: WatchContent?, now: Long): List<StackCard> {
+    if (content == null) return emptyList()
+    return content.entries
+        .filter { it.isShownAt(now, content.horizonEnd) }
+        .sortedBy { it.order }
+        .map { cardOf(it, content.generatedAt) }
+}
+
+// With no phone in range only a remembered place still works, in Maps on the watch: what is left are
+// the entries that offer to walk there, every other item in them switched off.
+fun offlineContent(content: WatchContent?, opensPlaceHere: (WatchOpenHint) -> Boolean): WatchContent? {
+    if (content == null) return null
+    val entries = content.entries.mapNotNull { entry ->
+        val places = entry.items.filter { item ->
+            val hint = item.open
+            item.enabled && item.run == WatchRunClass.TRY_WATCH && hint?.walkUri != null && opensPlaceHere(hint)
+        }
+        entry.takeIf { places.isNotEmpty() }
+            ?.copy(items = entry.items.map { if (it in places) it else it.copy(enabled = false) })
+    }
+    return content.copy(entries = entries)
+}
+
+// Scheduled content never outlives the horizon the phone computed it for, even if an entry claims to.
+internal fun WatchContentEntry.isShownAt(now: Long, horizonEnd: Long): Boolean =
+    isValidAt(now) && (validUntil == null || now < horizonEnd)
+
+// The next moment the stack changes by time alone, or null when nothing in it is timed.
+fun nextChangeAfter(content: WatchContent?, now: Long): Long? {
+    val horizonEnd = content?.horizonEnd ?: return null
+    return content.entries
+        .flatMap { listOfNotNull(it.validFrom, it.validUntil?.coerceAtMost(horizonEnd)) }
+        .filter { it > now }
+        .minOrNull()
+}
+
+fun cardOf(entry: WatchContentEntry, generatedAt: Long): StackCard = StackCard(
+    scenarioId = entry.scenarioId,
+    generatedAt = generatedAt,
+    title = entry.name,
+    layout = entry.layout,
+    text = entry.text?.takeIf { it.isNotBlank() },
+    text2 = entry.text2?.takeIf { it.isNotBlank() },
+    semantic = entry.semantic,
+    buttons = entry.items.take(itemsOf(entry.layout)).map(::buttonOf),
+    haLive = entry.haLive,
+)
+
+private fun buttonOf(item: WatchContentItem) = StackButton(
+    index = item.index,
+    label = item.label?.takeIf { it.isNotBlank() },
+    glyphs = item.glyphs.ifEmpty { listOf(FALLBACK_GLYPH) },
+    enabled = item.enabled && item.run != WatchRunClass.NEVER,
+    key = item.itemKey,
+)
+
+private fun itemsOf(layout: WatchLayout): Int = when (layout) {
+    WatchLayout.ICON_TEXT, WatchLayout.TEXT_ONLY -> 1
+    WatchLayout.TEXT_TWO_ICONS -> 2
+    WatchLayout.FOUR_ICONS -> FOUR
+}
+
+private const val FOUR = 4
+
+// An app's own icon lives on the phone; the watch shows a generic one beside the label.
+private const val FALLBACK_GLYPH = "application-outline"

@@ -48,6 +48,10 @@ class PlaceRulesTest {
             "geo:50.087451,14.420671?q=50.087451,14.420671",
             placeUri(SavedPlace(50.087451, 14.420671, savedAt = 0L)),
         )
+        assertEquals(
+            "google.navigation:q=50.087451,14.420671&mode=w",
+            placeWalkUri(SavedPlace(50.087451, 14.420671, savedAt = 0L)),
+        )
     }
 
     @Test

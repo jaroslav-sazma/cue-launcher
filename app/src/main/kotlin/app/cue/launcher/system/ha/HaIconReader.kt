@@ -14,19 +14,22 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
 
-// Home Assistant's default icons, kept on disk. They are read only while a tile on screen has a Home
-// Assistant icon nobody chose, and again only for a domain the table was not read for or once a
-// handshake of this instance announces another version. A failed read waits before the next, unless
-// a handshake has come through since — a token put right, a network back.
+// Home Assistant's default icons, kept on disk. They are read only while a tile on screen, or a card
+// the watch asks states for, has a Home Assistant icon nobody chose, and again only for a domain the
+// table was not read for or once a handshake of this instance announces another version. A failed
+// read waits before the next, unless a handshake has come through since — a token put right, a
+// network back.
 @SingleIn(AppScope::class)
 class HaIconReader internal constructor(
     private val instance: Flow<String?>,
@@ -79,38 +82,87 @@ class HaIconReader internal constructor(
             .distinctUntilChanged()
     }
 
-    private suspend fun stored(): HaIconTable? = mutex.withLock {
+    // For a request that cannot wait, as the watch's: the table as it is, or as read within budget.
+    // Another reading under way is not waited for, and a read the budget cuts off counts as failed,
+    // so the next request does not start it again.
+    suspend fun tableWithin(domains: Set<String>, budget: Long): HaIconTable? {
+        val instance = domains.takeIf { it.isNotEmpty() }?.let { instance.first() } ?: return null
+        val handshake = handshakes.value
+        return if (!mutex.tryLock()) {
+            table?.takeIf { it.instance == instance }
+        } else {
+            try {
+                val known = loadedTable()?.takeIf { it.instance == instance }
+                refresh(instance, handshake, domains, budget) ?: known
+            } finally {
+                mutex.unlock()
+            }
+        }
+    }
+
+    private suspend fun stored(): HaIconTable? = mutex.withLock { loadedTable() }
+
+    private suspend fun loadedTable(): HaIconTable? {
         if (!loaded) {
             table = load()
             loaded = true
         }
-        table
+        return table
     }
 
-    // A table still current for the version only lacks domains, and keeps the ones it has.
     private suspend fun refreshed(instance: String, handshake: HaHandshake?, domains: Set<String>): HaIconTable? =
-        mutex.withLock {
-            val current = table?.takeIf { it.instance == instance && !it.isOutdated(handshake.versionOf(instance)) }
-            if (current != null && current.covers(domains)) return current
-            val now = clock.nowMillis()
-            if (failure?.holds(instance, handshake, now) == true) return null
-            val read = fetch(domains - current?.asked.orEmpty())?.takeIf { it.instance == instance }
-            failure = if (read == null) Failure(instance, handshake?.count, now) else null
-            read?.let { current?.with(it) ?: it }?.also {
-                table = it
-                save(it)
-            }
-        }
+        mutex.withLock { refresh(instance, handshake, domains, budget = null) }
 
-    private data class Failure(val instance: String, val handshake: Int?, val at: Long) {
+    // A table still current for the version only lacks domains, and keeps the ones it has.
+    private suspend fun refresh(
+        instance: String,
+        handshake: HaHandshake?,
+        domains: Set<String>,
+        budget: Long?,
+    ): HaIconTable? {
+        val current = table?.takeIf { it.instance == instance && !it.isOutdated(handshake.versionOf(instance)) }
+        return when {
+            current != null && current.covers(domains) -> current
+            failure?.holds(instance, handshake, clock.nowMillis()) == true -> null
+            else -> fetched(instance, handshake, current, domains - current?.asked.orEmpty(), budget)
+        }
+    }
+
+    private suspend fun fetched(
+        instance: String,
+        handshake: HaHandshake?,
+        current: HaIconTable?,
+        missing: Set<String>,
+        budget: Long?,
+    ): HaIconTable? {
+        val now = clock.nowMillis()
+        val read = if (budget == null) Read(fetch(missing)) else withTimeoutOrNull(budget) { Read(fetch(missing)) }
+        val fetched = read?.table?.takeIf { it.instance == instance }
+        failure = when {
+            fetched != null -> null
+            read == null -> Failure(instance, handshake?.count, now, CUT_OFF_RETRY_MILLIS)
+            else -> Failure(instance, handshake?.count, now, RETRY_MILLIS)
+        }
+        return fetched?.let { current?.with(it) ?: it }?.also {
+            table = it
+            save(it)
+        }
+    }
+
+    private class Read(val table: HaIconTable?)
+
+    private data class Failure(val instance: String, val handshake: Int?, val at: Long, val retry: Long) {
 
         fun holds(instance: String, handshake: HaHandshake?, now: Long): Boolean =
-            instance == this.instance && handshake?.count == this.handshake && now - at in 0 until RETRY_MILLIS
+            instance == this.instance && handshake?.count == this.handshake && now - at in 0 until retry
     }
 
     private companion object {
 
         const val RETRY_MILLIS = 15 * 60_000L
+
+        // A read cut off may only have been slow, so it is tried again sooner than a failed one.
+        const val CUT_OFF_RETRY_MILLIS = 60_000L
 
         const val FILE = "ha_icons.json"
 

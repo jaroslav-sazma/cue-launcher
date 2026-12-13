@@ -35,7 +35,11 @@ Every component in the merged manifest was traced from the entry point to the ef
 | `ZenModeStatusReceiver` | nothing | not exported; the system sends `AUTOMATIC_ZEN_RULE_STATUS_CHANGED` only to the package that owns the mode; it only removes the launcher's own Do Not Disturb mode once that is off |
 | `BridgeCompanionService` (exported service) | nothing | guarded by `BIND_COMPANION_DEVICE_SERVICE`, which only the system holds; declared disabled and enabled only while the Mac bridge is on and paired (section 12) |
 | `SafeDocumentsProvider` (exported documents provider) | while the vault is unlocked, read a file the user picked for it | guarded by `MANAGE_DOCUMENTS`, which only the system's document UI holds, so another app reaches a file only through the per-document read grant a picker hands it; read-only, no tree access; document ids that hold for one unlock, and every grant revoked at the lock; declared disabled and enabled only from an unlock to the lock (section 13) |
+| `WatchOpenActivity` (exported, `VIEW` + `BROWSABLE` on `cue://<applicationId>/watch/open`) | open the link, so start an invisible activity that finishes | the filter is exactly that scheme, host and path (`WatchLinkManifestTest`); the activity reads only a token of the exact shape from the link and redeems it with `WatchOpenTokens` as it is created, which forgets it at the first use and after 60 s; an unknown, used or expired token, a recreated instance or a host other than the build's own finishes it without running or showing anything (`watchOpenTokenOf`); on a locked phone it asks `KeyguardManager.requestDismissKeyguard` for the unlock and runs nothing unless that succeeds; a good one runs only the item it was issued for, once the activity is resumed, again only if the scenario still shows on the watch, the item's key still matches and the item needs the phone's screen, through `ActionExecutor` with its fingerprint prompt as a tap on the home screen; the run continues in the process's scope after the activity finishes, so nothing of it waits behind a screen that is gone |
 | `ProcessTextActivity` (exported, `PROCESS_TEXT` and `SEND` on `text/plain`) | while a Mac is paired, send a text to the user's own Mac clipboard | declared disabled and enabled only while the Mac bridge is on and paired; the text is read through the typed getter alone, an unreadable extras bundle is dropped, the text is capped at 100 KB, and the Mac announces it (section 12) |
+| `WatchLinkService` (exported service, Google Play services' Data Layer listener) | nothing | the library's binder admits Google Play services alone, which binds it only for a request on `/cue/hello`, `/cue/content/request`, `/cue/tap`, `/cue/open-token`, `/cue/place` or `/cue/ha/states`, or a change of the `cue_watch` capability, from a paired watch node whose app has the same package and signing key; the hello is decoded as the protocol's or dropped and answered with the protocol version and the app's version code; the content request is answered with the content the phone would put anyway, made from its own scenarios, never from anything in the request; a capability only arms or disarms the watch's wakes. A tap (`WatchTap`) is decoded as the protocol's or dropped and names a scenario and an item's index, never an action: the phone builds that scenario's entry afresh from its own scenarios (`WatchTaps`, `headlessPlan`) and runs the item's actions only while the entry holds now, the item exists, its key — a truncated SHA-256 over the scenario, the label and the resolved actions (`watchItemKey`), which the content carries and the tap echoes — matches the phone's own, and the item is enabled and runs without the phone's screen; a tap with another key or none is answered `stale` and runs nothing; an item that asks for confirmation runs only with `confirmed`, which alone skips `BiometricGate` for that call, and the vault's unlock is refused whatever the projection says; it is run within the binding under a 7 s budget, never queued, and answered with a small result code. A link request is checked the same way (`screenPlan`, only items that need the phone's screen or that the watch could not open, and never *Remember the place*, which reads the location on the phone's own screen alone) and answered with a token of 128 bits from `SecureRandom`, bound to that scenario, index and key, single use, 60 s, in memory only (`WatchOpenTokens`). A place (`WatchPlaceRequest`) is decoded as the protocol's or dropped and checked as a tap (`placePlan`): the item must exist with the same key and remember the place, with every other action of it running without the phone's screen and without a confirmation (`watchReadsPlace`); without a fix it only answers whether a scenario waits for a place, with one the fix must be a finite point within ±90°/±180°, state its accuracy, no rougher than 150 m — a fix without one is refused on both sides — and be stamped within a quarter of an hour of the phone's clock either way, a window that only absorbs the clocks' drift, as the watch itself sends nothing older than two minutes by the fix's elapsed-realtime age (`isPlausibleAt`, `WatchFixLimits`), and is then saved through `ActionExecutor.perform(placeFromWatch = …)` exactly as a place read on the phone — no second store, no other use — under the same 7 s budget. A request for Home Assistant states (`WatchHaRequest`) is decoded as the protocol's or dropped and names at most 16 scenarios with at most 4 item keys each (`WatchHaLimits`), never an entity: past three requests in any second (`WatchHaPace`) it is answered with nothing; otherwise the phone builds those scenarios' entries afresh (`WatchMirror.liveEntriesNow`, only of scenarios that may show a state), keeps only those that hold now and show a state, takes the entities from its own scenarios (`watchLiveEntities`), reads them once through `HaStateReader` — the same gateway, addresses, credential and home-network rule as the tiles, nothing kept open, nothing written — and answers, within the binding under a 2.5 s budget, only for the items whose key it still has, with the states, the glyph names the states draw, whether each is accented, and the scenario's texts and labels with the states filled in (`watchLiveEntry`). The log names a tap's kind and result, never its actions, a place's kind and result, never its coordinates, and of a request for states how many cards and states and how long it took, never an entity or a state |
+| `WatchBluetoothReceiver` (exported broadcast) | nothing | `ACL_CONNECTED`, `ACL_DISCONNECTED` and the A2DP and headset `CONNECTION_STATE_CHANGED` are protected broadcasts no app can send, and the receiver drops any other action and reads only the device's address, compared with the addresses the watch's `bt_connected` conditions name — any other device ends the broadcast before anything is built; exported for the reason `BluetoothDisconnectReceiver` is; declared disabled and enabled only while a watch with Cue: is connected and a watch scenario reads `bt_connected` |
+| `WatchCalendarJob` (job service) | nothing | not exported and guarded by `BIND_JOB_SERVICE`, which only the system holds; scheduled only while a watch with Cue: is connected and a watch scenario reads `calendar_event`, with `READ_CALENDAR` granted |
 
 `HaEventReceiver` has to stay exported — the Home Assistant companion app is a separate process and
 would not reach an unexported one. A signature-level permission cannot work either, since the
@@ -70,6 +74,57 @@ entities, the address nor anything in the request; it can only make the read hap
 successfully is reused for 30 seconds, and events that follow one another within five seconds share
 one reading, so a burst of events or a notification reposted every second does not become a request
 per event.
+
+The watch app has few entry points of its own. `WatchListenerService` is exported for Google Play
+services in the same way and admits it alone: it answers the hello at `/cue/hello`, takes the
+DataItem at `/cue/content`, which only the paired phone's app with the same package and signing key
+can put or delete — a deletion, the phone's *Remove watch*, clears what the watch stored — and hears
+the phone's `cue_phone` capability come and go. `CueWidgetService`, the widget's provider, is
+exported behind `BIND_TILE_PROVIDER`, a permission only the system holds, and draws only from what
+the watch has stored. `MainActivity` is exported as the launcher entry and reads nothing of its
+intent: started from the watch's list of apps or by the widget's one PendingIntent, it opens the
+list at its first card. A debug build adds `WidgetPreviewReceiver`, which renders the widget's
+picker previews and is exported behind `DUMP`, which no installed app can hold but the shell does; a
+release build does not contain it. The content is decoded as the protocol's `WatchContent` or
+dropped, a content of another protocol version is never stored, nor one older than the stored one
+unless that lies past the watch's clock, and nothing in it is run: the watch draws its texts and
+glyphs, a button opens an app or a link on the watch only through the hint the phone put there — a
+launchable app's own entry, or a plain link, never a serialized intent, a `file:` or a `content:`
+link — and every other tap goes back to the phone as the scenario, the item's index and the key of
+the item as it was drawn. Every tap comes from the app's own list, which a locked watch does not
+show; `PlaceActivity` is not exported and is started by the list alone, and a confirmation on the
+watch is asked only on a watch with a screen lock. The phone cannot verify either: it takes the
+watch's word for `confirmed` and for the watch's screen lock, and it trusts that word only because
+the Data Layer delivers it from the same app with the same signing key on the paired watch, and so
+it takes the place the watch reads for *Remember the place*. The watch holds `ACCESS_FINE_LOCATION`
+and `ACCESS_COARSE_LOCATION` only once the wearer grants them, asked in `PlaceActivity` after the
+phone has said it would take a place, reads nothing with the approximate one alone, and reads one
+fix per tap there, only while that screen is in front, cancelled when it stops; the position goes
+only to the phone, and the watch keeps the coordinates only inside the content the phone sends back,
+which drops them with the tile. Of the permission it keeps one flag, that the wearer refused the
+precise location, so that a refusal for good leads to the watch's settings rather than to a prompt
+the system answers unseen. The two place links the phone builds from coordinates are started with
+`BROWSABLE` and then without it; any other link stays `BROWSABLE`. With no phone in range the widget
+and the list still show such a tile, and only when Maps on the watch takes its link (a `<queries>`
+lookup of the `geo:` and `google.navigation:` schemes). While the list is started and shows a card
+with a Home Assistant state, the app asks the phone on `/cue/ha/states` every 3 s, every second for
+10 s after a tap on such a card, naming the cards and item keys only; it keeps the answer in memory,
+shows none older than 10 s and stops asking with `onStop`. The phone keeps three small preference
+files for the watch, all on the phone alone like the rest of its data: what it armed with the
+Bluetooth addresses its wake listens for, a hash of the last content it put with a fingerprint of
+what that was made of, and the moments tiles were closed, kept nine days. *Remove watch* clears all
+three and the flag that a watch was seen, and deletes the DataItem.
+
+The watch app holds `com.google.wear.permission.PUSH_WATCH_FACES`, which lets the system install one
+default face on its behalf: `assets/default_watchface.apk`, the `:watchface` APK built for the
+variant's own application id, whose package the system accepts only as
+`<application id>.watchfacepush.<name>`, and only with the validation token the watch face validator
+generated for exactly that APK at build time, which the manifest's
+`DEFAULT_WATCHFACE_VALIDATION_TOKEN` meta-data names. The face is a Watch Face Format package
+without code (`hasCode="false"`), signed with a key of its own, not the app's; an installed face is
+updated only by an APK signed with the same key, so that key can never change. A release build
+without the face's key carries no face and an empty token, and one signed with the app's key but not
+the face's fails to package (`requireReleaseWatchFaceKey`), so no release ships an unsigned face.
 
 ### 2. Untrusted file import
 
@@ -432,13 +487,20 @@ The history of every ref was searched for keystores, property files, private key
 passwords; none was ever committed. The fixtures contain no real addresses or networks.
 
 The release runtime has no analytics, crash reporting or advertising code, which the R8 mapping of a
-release build confirms, and the resolved release dependencies hold no Play Services or Firebase
-library. The app's network library is Ktor over OkHttp, used by the Home Assistant code alone. The
-Compose UI and Material 3 libraries come from the stable Compose BOM and run no network code. Guava
-arrives only through CameraX, and R8 keeps nothing of it but `ListenableFuture`; a dependency floor
-in `app/build.gradle.kts` still raises it to 33.7.2, past GHSA-xxph-c9ww-hj94, a memory exhaustion
-in the Java deserialization of its collections. The app deserializes no Java object from outside
-data in any case (section 1).
+release build confirms, and the resolved release dependencies hold no Firebase library and, of
+Google Play services, only the Data Layer client for the watch — `play-services-wearable` with the
+base, basement and tasks libraries it brings — which itself talks to nothing but the Play services
+app on the phone; Play services carries the messages to a paired watch running the same app with the
+same signing key, over Bluetooth or, when the watch is not connected to the phone over Bluetooth,
+over Wi-Fi or relayed through Google's servers. What the two apps exchange — each app's version, and
+what the watch is to show, as one DataItem at `/cue/content` that the watch stores only when its
+protocol version matches its own, and while the watch app is open the Home Assistant states its
+cards show — is described in `PRIVACY.md`. The app's network library is Ktor over OkHttp, used by
+the Home Assistant code alone. The Compose UI and Material 3 libraries come from the stable Compose
+BOM and run no network code. Guava arrives only through CameraX, and R8 keeps nothing of it but
+`ListenableFuture`; a dependency floor in `app/build.gradle.kts` still raises it to 33.7.2, past
+GHSA-xxph-c9ww-hj94, a memory exhaustion in the Java deserialization of its collections. The app
+deserializes no Java object from outside data in any case (section 1).
 
 A library's own `<provider>` or `androidx.startup` initializer would run in every process before
 any app code, so a Gradle task wired into `check`, `verifyDebugMergedManifest`, fails the build when
@@ -1188,6 +1250,49 @@ The phone's side of [the TV configuration protocol](tv-config-protocol.md) is th
 
 These are known, accepted and unfixed, because fixing them would cost more than the risk they carry.
 
+- **A confirmation on the watch is not a fingerprint.** A Home Assistant action with confirmation,
+  tapped on the watch, runs after a double pinch or a tap on the confirm button of the watch's own
+  dialog, and the phone skips `BiometricGate` for exactly that call. It proves the wearer of an
+  unlocked watch meant it, not who they are; the watch asks only with a screen lock set, which Wear
+  OS keeps locked off the wrist. The phone can check neither: it takes the word of the same-key app
+  on the paired watch that the wearer confirmed and that a screen lock is set. Off-body suppression
+  of the gestures could not be checked on the emulator, which has no off-body sensor.
+- **A watch without a screen lock runs the unprotected buttons, from anywhere.** The phone does not
+  know who tapped: whoever holds an unlocked watch, or any watch without a screen lock, runs every
+  button without confirmation — a Home Assistant action without it, Do Not Disturb, the ringer, the
+  flashlight, *Lock the Mac* — and reads the Home Assistant states its cards show, and a watch with
+  Wi-Fi or LTE of its own does so far from the phone, through Google's relay. A button that asks for
+  confirmation is still refused there. The README and `SECURITY.md` ask for a screen lock on the
+  watch and name the way out for a lost one: *Remove watch*, which leaves no scenario on the watch
+  for a tap to name, or unpairing it.
+- **Google's relay carries the watch's traffic.** Away from Bluetooth, Play services may carry the
+  content, the taps and the Home Assistant states over Wi-Fi or through Google's servers; that
+  transport and its protection are Google's, and Cue: React & Act adds no encryption of its own on
+  top. `PRIVACY.md` says so.
+- **Others can set off the watch's wakes.** An app that may write the calendar, or a device that
+  connects and disconnects nearby, makes the phone run its watch wake again and again. Each run is
+  one short step that reads, builds and puts at most one content and runs nothing: the Bluetooth
+  receiver ends at once for a device no watch scenario names, a wake that measures what the last one
+  did within a minute builds nothing, an answer about whether the watch is reachable is kept for a
+  minute — one that does not come is not, so the next wake asks again within its own deadline — and
+  the calendar job runs only after its trigger settles. The cost is battery, and only while a watch
+  with Cue: is connected.
+- **A stolen phone keeps its watch.** The pairing is Wear OS's: a phone taken while paired still
+  puts its content on the watch and answers its taps until the watch is unpaired or reset, so the
+  cards the wearer sees and what their buttons do are then the holder's. It reaches nothing on the
+  watch beyond the watch app's cards and the apps and links they open there, and unpairing ends it.
+- **The watch face validator is held to a checksum.** `validator-push-cli`, which issues the pushed
+  face's token, is resolved from Google's Maven repository and run as a JVM program by the same
+  build that reads the signing keys. Before it runs, the `:watch` build checks the jar's SHA-256
+  against `watchFaceValidatorSha256` in `gradle/libs.versions.toml`, restated by hand at every
+  version update against the `.sha1` Google Maven publishes, so a swapped jar stops the build
+  instead of running. The other build dependencies keep Gradle's ordinary resolution, without
+  `verification-metadata.xml`.
+- **A single-use link can be lost to another app.** Any app on the phone may also claim the
+  `cue://<applicationId>/watch/open` link; Android then lets the user choose, and the app chosen
+  holds a token it can redeem for the item it was issued for, or drop. It runs nothing the watch's
+  tap would not have run, and an App Link with a verified domain, the fix, would need a domain.
+
 - **"At home" can be impersonated.** A cleartext home address is used when the Wi-Fi name or BSSID
   is one the user listed, or when the paired instance answers on the local network by its `uuid`.
   None of these is secret: an SSID can be copied by anyone who raises an access point, and the
@@ -1479,7 +1584,9 @@ The properties above are not left to a future reader's memory:
   contain its address.
 - `HaIconReaderTest` — the icon table is read only while a tile needs it, never kept for an instance
   other than the one set up, read again only for a missing domain or a new version of the same
-  instance, and a failed read waits before the next unless a handshake has come through since.
+  instance, and a failed read waits before the next unless a handshake has come through since; the
+  watch's request reads a missing table at once, and a read its one-second budget cut off waits a
+  minute before the next.
 - `HaServiceNamesCacheTest` — names read for one instance, address or language are never reused for
   another, and a read that failed is not kept.
 - `HaServiceCallTest`, `HaStateRulesTest` — a service name and an entity id have the shape that
@@ -1528,6 +1635,30 @@ The properties above are not left to a future reader's memory:
   them.
 - `BluetoothDisconnectManifestTest` — the disconnect receiver listens for `ACL_DISCONNECTED` alone,
   stays exported so the Bluetooth module can reach it, and asks its sender for no permission.
+- `WatchLinkManifestTest`, `WatchTapsTest`, `WatchTapTest` — the watch link's listener answers
+  exactly the protocol's paths; the link to the phone's screen reaches `WatchOpenActivity` alone, in
+  exactly its scheme, the build's own host and its path; a tap runs only an enabled item of an entry
+  that shows now, a protected one only confirmed, nothing that needs the screen headless and never
+  the vault's unlock; a tap whose item was edited, reordered or re-triggered since the watch drew
+  it, or that carries no key, is stale and runs nothing, confirmed or not; a token opens its item
+  once and within a minute, and any other link, another build's host or a recreated trampoline
+  yields no token. `PhoneTapsTest` and `TapRouteTest` on the watch: a phone away, a lookup or an
+  answer that never comes ends the tap within its budget, late only once the request went out; a
+  stale answer comes through as such; a button the content changed under is stale before it is sent.
+  A place from the watch is taken only for an unchanged item that remembers the place and needs
+  nothing else of the phone's screen, only while a scenario waits for one and only as a real point
+  stamped around now and precise enough by the accuracy it states, and nothing is saved otherwise;
+  on the watch `PlaceSessionTest` asks the phone before the permission, sends no fix after a denial,
+  with the approximate location alone, a missing fix or a stopped screen, and `WatchLocatorTest`
+  refuses a fix rougher than 150 m, one that states no accuracy, or one older than two minutes.
+  `WatchHaStatesTest`, `WatchLiveTest`, `LiveFollowTest` and `StackModelTest`: a request for states
+  past three a second is refused; a scenario that does not show on the watch now, or a card that
+  shows no state, is not read, and a request is cut to its first 16 cards and their first 4 items;
+  the answer is built from the phone's own scenario, for the items whose key the watch still has,
+  with a state only for an entity that holds one; a value the event supplied and a button's script
+  or scene are never read; the pushed content carries a dash, never a state; the watch asks at its
+  pace, faster after a tap, never closer than 600 ms, never once its screen stopped, asks for
+  nothing without a card that shows a state, and drops an answer 10 seconds old.
 - `LauncherConfigTest` — an exported configuration is the same, byte for byte, with the AI chat
   switch on or off, whatever the user chose to share and with or without an answer pending.
 - `LauncherSettingsSerializerTest`, `AiChatPendingTest` — the AI chat switch is off by default, the

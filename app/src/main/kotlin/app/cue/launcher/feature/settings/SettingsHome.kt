@@ -22,6 +22,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -56,6 +57,7 @@ import app.cue.launcher.feature.settings.safe.SafeScreen
 import app.cue.launcher.feature.settings.safe.VaultSettings
 import app.cue.launcher.feature.settings.safe.leavesForHome
 import app.cue.launcher.feature.settings.safe.settingsStartKeys
+import app.cue.launcher.feature.settings.watch.WatchScreen
 import app.cue.launcher.feature.widgets.WidgetHosting
 import app.cue.launcher.system.AppActionsRepository
 import app.cue.launcher.system.ConfigBackup
@@ -89,6 +91,9 @@ data object Bridge : NavKey
 
 @Serializable
 data object BridgeApps : NavKey
+
+@Serializable
+data object WatchSettings : NavKey
 
 @Serializable
 data object HiddenApps : NavKey
@@ -219,6 +224,7 @@ private fun SettingsDestinations(
             entry<VaultSettings> { key -> SafeScreen(onClose = if (key.fromHome) onClose else pop) }
             entry<BridgeApps> { BridgeAppsScreen(launcherApps = deps.launcherApps, onBack = pop) }
             tvEntries(backStack, deps.systemState, pop)
+            entry<WatchSettings> { WatchScreen(watchSeen = deps.settings.watchSeen, onClose = pop) }
             entry<OpenSourceLicenses> {
                 LicensesScreen(onOpen = { backStack.add(LicenseTextKey(it.name)) }, onBack = pop)
             }
@@ -294,7 +300,8 @@ private fun SettingsTabBar(
                         tint = LocalContentColor.current,
                     )
                 },
-                label = { Text(text = stringResource(tabTitle(tab))) },
+                // The bar centres the label's box only; a label that wraps would align to its start.
+                label = { Text(text = stringResource(tabTitle(tab)), textAlign = TextAlign.Center) },
             )
         }
     }
@@ -353,6 +360,7 @@ private fun ScenariosDestination(
         onHomeAssistant = { backStack.add(HomeAssistant) },
         onBridge = { backStack.add(Bridge) },
         onTv = { backStack.pushOnce(TvList) },
+        onWatch = { backStack.pushOnce(WatchSettings) },
         onVault = { backStack.pushOnce(VaultSettings()) },
         onOpenLicenses = { backStack.add(OpenSourceLicenses) },
         onNewScenario = { backStack.add(ScenarioBuilder()) },
@@ -374,7 +382,10 @@ private fun BuilderDestination(
 ) {
     val pop: () -> Unit = { backStack.removeAt(backStack.lastIndex) }
     val initial = remember(key.scenarioJson) { key.scenarioJson?.let(ScenarioFormat::decodeCanonical) }
+    // Waited for, so the watch's choice does not appear a frame late.
+    val watchSeen = deps.settings.watchSeen.collectAsStateWithLifecycle(initialValue = null).value ?: return
     ScenarioBuilderScreen(
+        watchSeen = watchSeen,
         systemState = deps.systemState,
         scenarios = deps.scenarios,
         launcherApps = deps.launcherApps,
@@ -402,7 +413,9 @@ private fun EditorDestination(
     pop: () -> Unit,
     onListNotice: (ScenarioNotice?) -> Unit,
 ) {
+    val watchSeen = deps.settings.watchSeen.collectAsStateWithLifecycle(initialValue = null).value ?: return
     ScenarioEditScreen(
+        watchSeen = watchSeen,
         scenarioId = key.id,
         notice = key.notice,
         scenarios = deps.scenarios,

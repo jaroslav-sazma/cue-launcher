@@ -1,0 +1,234 @@
+package app.cue.launcher.watch.widget
+
+import android.app.PendingIntent
+import android.content.Context
+import androidx.compose.remote.creation.compose.action.RemoteAction
+import androidx.compose.remote.creation.compose.action.rememberPendingIntentAction
+import androidx.compose.remote.creation.compose.capture.RemoteImageVector
+import androidx.compose.remote.creation.compose.layout.RemoteAlignment
+import androidx.compose.remote.creation.compose.layout.RemoteArrangement
+import androidx.compose.remote.creation.compose.layout.RemoteBox
+import androidx.compose.remote.creation.compose.layout.RemoteColumn
+import androidx.compose.remote.creation.compose.layout.RemoteComposable
+import androidx.compose.remote.creation.compose.layout.RemoteRow
+import androidx.compose.remote.creation.compose.modifier.RemoteModifier
+import androidx.compose.remote.creation.compose.modifier.background
+import androidx.compose.remote.creation.compose.modifier.clickable
+import androidx.compose.remote.creation.compose.modifier.clip
+import androidx.compose.remote.creation.compose.modifier.contentDescription
+import androidx.compose.remote.creation.compose.modifier.fillMaxSize
+import androidx.compose.remote.creation.compose.modifier.fillMaxWidth
+import androidx.compose.remote.creation.compose.modifier.padding
+import androidx.compose.remote.creation.compose.modifier.semantics
+import androidx.compose.remote.creation.compose.modifier.size
+import androidx.compose.remote.creation.compose.modifier.visibility
+import androidx.compose.remote.creation.compose.shapes.RemoteCircleShape
+import androidx.compose.remote.creation.compose.state.RemoteBoolean
+import androidx.compose.remote.creation.compose.state.RemoteColor
+import androidx.compose.remote.creation.compose.state.RemoteDp
+import androidx.compose.remote.creation.compose.state.RemoteInt
+import androidx.compose.remote.creation.compose.state.RemoteString
+import androidx.compose.remote.creation.compose.state.rb
+import androidx.compose.remote.creation.compose.state.rdp
+import androidx.compose.remote.creation.compose.state.rf
+import androidx.compose.remote.creation.compose.state.ri
+import androidx.compose.remote.creation.compose.state.rs
+import androidx.compose.remote.creation.compose.text.RemoteTextAlign
+import androidx.compose.remote.creation.compose.text.RemoteTextOverflow
+import androidx.compose.runtime.Composable
+import androidx.wear.compose.remote.material3.RemoteIcon
+import androidx.wear.compose.remote.material3.RemoteMaterialTheme
+import androidx.wear.compose.remote.material3.RemoteText
+import app.cue.launcher.designsystem.Tokens
+import app.cue.launcher.watch.stack.StackLaunch
+import app.cue.launcher.watch.stack.WidgetPlan
+
+// A launcher's tile: the first card's glyph and name, the count of the others, and one target, the
+// whole document, that opens the app at its first card, where everything is acted on. The document
+// fills the container: the host lays it out inside its own padding, clear of the container's
+// rounded corners.
+@RemoteComposable
+@Composable
+internal fun WidgetBody(context: Context, face: WidgetFace, size: WidgetSize, texts: WidgetTexts, time: HostTime?) {
+    val open = openAction()
+    when (face) {
+        WidgetFace.Offline -> Notice(context, OFFLINE_GLYPH, texts.phoneAway, size, texts, open)
+        is WidgetFace.Notice -> Notice(context, noticeGlyph(face.status), texts.notice(face.status), size, texts, open)
+        is WidgetFace.Stack -> StackFace(context, face.plan, size, texts, time?.takeIf { face.timed }?.shared(), open)
+    }
+}
+
+// The host shows the first candidate whose window holds, and counts the rest that hold beside it;
+// both are expressions of the host's clock, evaluated there as time passes.
+@Suppress("LongParameterList")
+@RemoteComposable
+@Composable
+private fun StackFace(
+    context: Context,
+    plan: WidgetPlan,
+    size: WidgetSize,
+    texts: WidgetTexts,
+    time: HostTime?,
+    open: RemoteAction,
+) {
+    val shownHolds = plan.shown.map { holds(it.window, time) }
+    val anyShown = shownHolds.fold(false.rb) { any, holds -> any or holds }
+    val counted = plan.counted.fold(0.ri) { sum, window -> sum + holds(window, time).toRemoteInt() }
+    val more = MoreState(counted - anyShown.toRemoteInt(), texts)
+    RemoteBox(modifier = RemoteModifier.fillMaxSize()) {
+        var before: RemoteBoolean = false.rb
+        plan.shown.forEachIndexed { index, planned ->
+            val top = shownHolds[index] and before.not()
+            before = before or shownHolds[index]
+            val card = planned.card
+            Tile(
+                glyph = cardGlyph(context, card, size),
+                tint = semanticColor(card.semantic),
+                name = card.title,
+                nameColor = RemoteMaterialTheme.colorScheme.onSurface,
+                description = more.describe(card.title),
+                size = size,
+                more = more,
+                open = open,
+                modifier = RemoteModifier.visibility(top.toRemoteInt()),
+            )
+        }
+        Tile(
+            glyph = markOf(),
+            tint = RemoteMaterialTheme.colorScheme.primary,
+            name = texts.empty,
+            nameColor = RemoteMaterialTheme.colorScheme.onSurfaceVariant,
+            description = more.describe("${texts.name}, ${texts.empty}"),
+            size = size,
+            more = more,
+            open = open,
+            modifier = RemoteModifier.visibility(anyShown.not().toRemoteInt()),
+        )
+    }
+}
+
+// The glyph and the name, in a row in the small container and stacked in every other, with the count
+// at the end in a column the content gives up only while it shows. The count is drawn only: the
+// whole tile is the one target.
+@Suppress("LongParameterList")
+@RemoteComposable
+@Composable
+private fun Tile(
+    glyph: RemoteImageVector?,
+    tint: RemoteColor,
+    name: String,
+    nameColor: RemoteColor,
+    description: RemoteString,
+    size: WidgetSize,
+    more: MoreState,
+    open: RemoteAction,
+    modifier: RemoteModifier,
+) {
+    RemoteBox(
+        modifier = modifier
+            .fillMaxSize()
+            .clickable(open)
+            .semantics { contentDescription = description },
+        contentAlignment = RemoteAlignment.CenterEnd,
+    ) {
+        val content = RemoteModifier.fillMaxSize().padding(end = moreReserve(more))
+        val icon: @Composable () -> Unit = {
+            glyph?.let { RemoteIcon(imageVector = it, contentDescription = null, tint = tint) }
+        }
+        if (size == WidgetSize.COMPACT) {
+            RemoteRow(modifier = content, verticalAlignment = RemoteAlignment.CenterVertically) {
+                icon()
+                Name(name, nameColor, lines = 1, RemoteModifier.weight(1f.rf).padding(start = Tokens.Watch.gap.rdp))
+            }
+        } else {
+            val spaced = RemoteArrangement.spacedBy(Tokens.Watch.gap.rdp, RemoteAlignment.CenterVertically)
+            RemoteColumn(content, verticalArrangement = spaced, horizontalAlignment = RemoteAlignment.Start) {
+                icon()
+                Name(name, nameColor, lines = 2, RemoteModifier.fillMaxWidth())
+            }
+        }
+        MoreBadge(more)
+    }
+}
+
+@RemoteComposable
+@Composable
+private fun Name(name: String, color: RemoteColor, lines: Int, modifier: RemoteModifier) {
+    RemoteText(
+        text = name.rs,
+        modifier = modifier,
+        color = color,
+        style = RemoteMaterialTheme.typography.titleMedium,
+        textAlign = RemoteTextAlign.Left,
+        maxLines = lines,
+        overflow = RemoteTextOverflow.Ellipsis,
+    )
+}
+
+@RemoteComposable
+@Composable
+private fun MoreBadge(more: MoreState) {
+    val scheme = RemoteMaterialTheme.colorScheme
+    RemoteBox(
+        modifier = RemoteModifier
+            .visibility(more.visible)
+            .size(Tokens.Watch.moreBadge.rdp)
+            .clip(RemoteCircleShape)
+            .background(scheme.primaryContainer),
+        contentAlignment = RemoteAlignment.Center,
+    ) {
+        RemoteText(
+            text = more.label,
+            color = scheme.onPrimaryContainer,
+            style = RemoteMaterialTheme.typography.labelMedium,
+            maxLines = 1,
+        )
+    }
+}
+
+// In place of any scenario: no phone in range, or none whose Cue: speaks this watch's protocol. The
+// tap opens the app, which offers the install or the update.
+@RemoteComposable
+@Composable
+@Suppress("LongParameterList")
+private fun Notice(
+    context: Context,
+    glyph: String,
+    text: String,
+    size: WidgetSize,
+    texts: WidgetTexts,
+    open: RemoteAction,
+) {
+    Tile(
+        glyph = glyphOf(context, listOf(glyph), glyphSize(size)),
+        tint = RemoteMaterialTheme.colorScheme.primary,
+        name = text,
+        nameColor = RemoteMaterialTheme.colorScheme.onSurfaceVariant,
+        description = text.rs,
+        size = size,
+        more = MoreState(0.ri, texts),
+        open = open,
+        modifier = RemoteModifier,
+    )
+}
+
+internal class MoreState(count: RemoteInt, texts: WidgetTexts) {
+    private val any: RemoteBoolean = count.isGreaterThanOrEqualTo(1.ri)
+    private val spoken: RemoteString = texts.morePrefix.rs + count.toRemoteString() + texts.moreSuffix.rs
+    val visible: RemoteInt = any.toRemoteInt()
+    val label: RemoteString = "+".rs + count.toRemoteString()
+
+    fun describe(what: String): RemoteString = any.select("$what, ".rs + spoken, what.rs)
+}
+
+private fun moreReserve(more: MoreState): RemoteDp = Tokens.Watch.moreColumn.rdp * more.visible
+
+@Composable
+private fun openAction(): RemoteAction = rememberPendingIntentAction { context ->
+    PendingIntent.getActivity(
+        context,
+        0,
+        StackLaunch.intent(context),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+}

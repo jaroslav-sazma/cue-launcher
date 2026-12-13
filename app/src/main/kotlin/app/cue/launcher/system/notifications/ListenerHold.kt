@@ -7,16 +7,22 @@ package app.cue.launcher.system.notifications
 // the listener again, it has to decide before any screen has loaded a scenario. A sample picked in
 // the builder binds it only for the rest of the session; the Mac bridge binds it while a paired Mac
 // is in reach, for each holder on its own: the session link while the home screen is started, and
-// the companion window while the system keeps it bound.
+// the companion window while the system keeps it bound. A connected watch showing a Do Not Disturb
+// scenario holds it for the interruption filter's changes, kept on disk like the need.
+@Suppress("TooManyFunctions") // a taking and a letting go for each holder
 internal class ListenerHold(private val store: NeedStore) {
 
     private var sessions = 0
 
-    // Whether the process before this one needed the posts: only then did it hear them, and only
-    // then does this one have a gap to replay from its predecessor's death.
-    val neededAtStart: Boolean = store.read()
+    private val neededBefore = store.read()
 
-    private var needed = neededAtStart
+    private var watching = store.readWatch()
+
+    // Whether the process before this one held the listener: only then did it hear the posts, and
+    // only then does this one have a gap to replay from its predecessor's death.
+    val neededAtStart: Boolean = neededBefore || watching
+
+    private var needed = neededBefore
 
     private var sampling = false
 
@@ -27,7 +33,28 @@ internal class ListenerHold(private val store: NeedStore) {
     private var unheardSince: Long? = null
 
     val wanted: Boolean
-        @Synchronized get() = needed || sampling || bridges > 0
+        @Synchronized get() = needed || sampling || bridges > 0 || watching
+
+    val heldForWatch: Boolean
+        @Synchronized get() = watching
+
+    @Synchronized
+    fun watch() {
+        if (watching) return
+        watching = true
+        store.writeWatch(true)
+    }
+
+    // True when the watch was the last to want the listener, which is then released.
+    @Synchronized
+    fun unwatch(): Boolean {
+        if (!watching) return false
+        watching = false
+        store.writeWatch(false)
+        val release = !needed && !sampling && bridges == 0
+        if (release) released()
+        return release
+    }
 
     @Synchronized
     fun enter() {
@@ -41,7 +68,7 @@ internal class ListenerHold(private val store: NeedStore) {
         sessions = (sessions - 1).coerceAtLeast(0)
         if (sessions > 0 || !sampling) return false
         sampling = false
-        val release = !needed && bridges == 0
+        val release = !needed && bridges == 0 && !watching
         if (release) released()
         return release
     }
@@ -59,7 +86,7 @@ internal class ListenerHold(private val store: NeedStore) {
         if (!needed) return false
         needed = false
         store.write(false)
-        val release = !sampling && bridges == 0
+        val release = !sampling && bridges == 0 && !watching
         if (release) released()
         return release
     }
@@ -82,7 +109,7 @@ internal class ListenerHold(private val store: NeedStore) {
     @Synchronized
     fun unbridge(): Boolean {
         if (bridges == 0 || --bridges > 0) return false
-        val release = !needed && !sampling
+        val release = !needed && !sampling && !watching
         if (release) released()
         return release
     }
@@ -119,4 +146,8 @@ interface NeedStore {
     fun read(): Boolean
 
     fun write(needed: Boolean)
+
+    fun readWatch(): Boolean
+
+    fun writeWatch(watching: Boolean)
 }

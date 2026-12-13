@@ -3,7 +3,7 @@
 [![CI](https://github.com/jaroslav-sazma/cue-launcher/actions/workflows/ci.yml/badge.svg)](https://github.com/jaroslav-sazma/cue-launcher/actions/workflows/ci.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
-![Cue: React & Act — your rules, your triggers. A dynamic dashboard that reacts to your context.](fastlane/metadata/android/en-US/images/featureGraphic.jpg)
+![Cue: React & Act — your rules, your triggers. A dynamic dashboard that reacts to your context.](fastlane/metadata/android/en-US/images/featureGraphic.png)
 
 Cue: React & Act is an Android launcher that shows what you need right now, and you are the one who
 decides what "right now" means. Every tile at the top of the home screen is a small scenario of your
@@ -27,8 +27,9 @@ drawer with search.
 - **Open source.** Free software under GPL-3.0-or-later, in English and Czech.
 
 > [!IMPORTANT]
-> **Phones need Android 17 or newer, TVs Android TV 14 or newer.** Older versions cannot install
-> Cue: React & Act, and no build for them is planned.
+> **Phones need Android 17 or newer, TVs Android TV 14 or newer, watches Wear OS 7 or newer.**
+> Older versions cannot install Cue: React & Act, and no build for them is planned. The watch app
+> works only together with the phone launcher.
 
 **[More screenshots](fastlane/metadata/android/en-US/images/phoneScreenshots/) ·
 [Download](#download-and-install)** · on Google Play as "Cue: React & Act" in a closed test
@@ -52,9 +53,10 @@ anyone can join
 
 ## Contents
 
-**Using Cue: React & Act**
-
 - [How it works](#how-it-works)
+
+**[On the phone](#on-the-phone)**
+
 - [Finding your way around](#finding-your-way-around)
 - [The home screen](#the-home-screen)
 - [The widget page](#the-widget-page)
@@ -64,20 +66,48 @@ anyone can join
 - [Home Assistant](#home-assistant)
 - [Mac bridge](#mac-bridge)
 - [Vault](#vault)
-- [TVs](#tvs)
 - [Example scenarios](#example-scenarios)
 - [Creating scenarios in an AI chat](#creating-scenarios-in-an-ai-chat)
 
-**Reference**
+**[On a TV](#on-a-tv)**
+
+- [Install on a TV](#install-on-a-tv)
+- [The home screen](#the-home-screen-1)
+- [Discover and Apps](#discover-and-apps)
+- [News and Discover](#news-and-discover)
+- [Filters and hiding](#filters-and-hiding)
+- [The notification bell](#the-notification-bell)
+- [Settings](#settings)
+- [Making it the TV's home](#making-it-the-tvs-home)
+- [YouTube in Continue watching](#youtube-in-continue-watching)
+- [Profiles](#profiles)
+- [Scenes](#scenes)
+- [Manage from phone](#manage-from-phone)
+- [TVs](#tvs)
+
+**[On a watch](#on-a-watch)**
+
+- [Install on a watch](#install-on-a-watch)
+- [Scenarios on the watch](#scenarios-on-the-watch)
+- [The Cue: widget](#the-cue-widget)
+- [The watch app](#the-watch-app)
+- [Tapping on the watch](#tapping-on-the-watch)
+- [A screen lock on the watch](#a-screen-lock-on-the-watch)
+- [Home Assistant states on the watch](#home-assistant-states-on-the-watch)
+- [Parking from the wrist](#parking-from-the-wrist)
+- [The watch face](#the-watch-face)
+- [Battery on the watch](#battery-on-the-watch)
+- [Removing the watch](#removing-the-watch)
+
+**[Reference](#reference)**
 
 - [Backups and sharing](#backups-and-sharing)
 - [Scenario file format](docs/scenario-format.md)
 - [Permissions](#permissions)
 - [Battery and background](#battery-and-background)
 - [Privacy and security](#privacy-and-security)
-- [On a TV](#on-a-tv)
 
-**The project**
+**[The project](#the-project)**
 
 - [Download and install](#download-and-install)
 - [Roadmap](#roadmap)
@@ -115,6 +145,8 @@ its space, so the area never sits empty. A fresh install starts with one, the cl
 tile.
 
 ---
+
+# On the phone
 
 ## Finding your way around
 
@@ -261,8 +293,10 @@ Long-press an empty spot on the home screen → **Launcher settings**. There are
 
 - **Scenarios** — your scenarios and the **+** button for a new one (see [Scenarios](#scenarios)).
   Its **⋮** menu holds *Import*, **Home Assistant** (see [Home Assistant](#home-assistant)), **Mac
-  bridge** (see [Mac bridge](#mac-bridge)), **Vault** (see [Vault](#vault)) and *About*, with the
-  version, the licences and *Report a bug*.
+  bridge** (see [Mac bridge](#mac-bridge)), **TVs** (see [TVs](#tvs)), **Watch** — whether a Wear
+  OS watch is connected and has the watch app of Cue: React & Act, with **Install on watch** where
+  it has not — **Vault** (see [Vault](#vault)) and *About*, with the version, the licences and
+  *Report a bug*.
 - **Appearance & features** — how the launcher looks and behaves, below.
 - **Backups** — exporting and restoring (see [Backups and sharing](#backups-and-sharing)).
 
@@ -279,10 +313,10 @@ Long-press an empty spot on the home screen → **Launcher settings**. There are
 | **Lock the layout** | icons, folders and widgets can no longer be moved, added or removed. |
 | **Create scenarios in an AI chat** | experimental, off by default — see [Creating scenarios in an AI chat](#creating-scenarios-in-an-ai-chat). |
 
-There is no font setting on purpose: Cue: React & Act draws its text in Google Sans Flex — a
-Pixel's own cut, with the bolder text rounded the way the system rounds it, the bundled copy of
-the same font on any other phone — and follows the system font size; above 120 % the icon labels
-step aside rather than crowd the grid. Cue: React & Act speaks English and Czech. It takes whichever of the two
+There is no font setting on purpose: Cue: React & Act draws its text in Google Sans Flex — a Pixel's
+own cut, with the bolder text rounded the way the system rounds it, the bundled copy of the same
+font on any other phone — and follows the system font size; above 120 % the icon labels step aside
+rather than crowd the grid. Cue: React & Act speaks English and Czech. It takes whichever of the two
 comes first in the phone's list of languages, and English when neither is there; to use the other
 one for Cue: React & Act alone, pick it in *Settings → System → Languages → App languages*.
 
@@ -313,12 +347,16 @@ calendars are tied to one phone.
 1. **When it shows up** — the conditions, or none for static content, and an optional name.
 2. **Which tile** — large, medium or small.
 3. **What shows up** — the content, and what a tap does.
-4. **Priority and position** — see [Priority and position](#priority-and-position).
+4. **Priority and position** — see [Priority and position](#priority-and-position), and with a
+   watch also where it shows — see [Scenarios on the watch](#scenarios-on-the-watch).
 5. **Summary** — every row reopens its step; then **Save the scenario**.
 
 While you edit a condition, the builder tells you whether it holds right now — *✓ holds now* or *✗
 does not hold now* — so you see at once whether you got it right. Leaving a scenario you have not
-saved asks first. A scenario can be switched off without deleting it.
+saved asks first. A scenario can be switched off without deleting it. Changing a scenario whose tile
+is showing keeps the tile: a new priority, name, size, content or position simply redraws it.
+Switching the scenario off takes the tile away, and so does changing its conditions, until they hold
+again.
 
 The list groups the scenarios by size and orders each group by priority; drag a row to change its
 priority. Each row spells its conditions out as a sentence, such as *18:00–23:00 ∧ Wi-Fi Home*. An
@@ -374,6 +412,35 @@ Adding a second event to a lone event switches the scenario to *any of them* by 
 | **Mac locked** | the Mac you paired is close to the phone and its screen is locked. While the Mac is away it is neither locked nor unlocked | you locked the Mac at your desk → your messages app | the Mac bridge turned on and paired with your Mac; offered only once it is |
 | **Vault unlocked** | the [vault](#vault) is unlocked on the phone. With no vault set up it counts as locked | the vault is open → a button that locks it again | a vault set up on the phone |
 
+- **Home Assistant — state** is followed while the home screen is shown, and read once more when an
+  event fires a scenario that also depends on it. While Home Assistant cannot be reached, does not
+  answer in time or reports the entity `unavailable` or `unknown`, the condition is unknown and the
+  tile stays hidden, turned around or not — see [A state as a condition](#9-a-state-as-a-condition).
+- **Mac nearby** holds while the Mac you paired through the [Mac bridge](#mac-bridge) is close to
+  the phone: the phone finds it over Bluetooth, and once the Mac leaves it still counts for about a
+  minute, so a short gap does not end the tile. Turning the phone's Bluetooth off counts the same
+  way: after about a minute the Mac is away, and once Bluetooth is back on the bridge picks up again
+  by itself. With the phone locked and asleep the change can come a few minutes later, since the
+  phone does not wake up just to notice it. With the Mac bridge off or no Mac paired the condition
+  never holds — and turned around, as *Mac not nearby*, it always does. The builder says so and
+  offers **Set up the Mac bridge**.
+- **Mac locked** holds while the Mac counts as nearby, as above, and has told the phone its screen
+  is locked; turned around, as *Mac not locked*, it holds while the Mac is nearby and has told the
+  phone its screen is unlocked. A Mac that is away, or has not said anything about its screen yet,
+  counts as neither, and the same goes while the Mac bridge is off or no Mac is paired:
+  Cue: React & Act cannot tell, as with a missing permission, and the tile stays hidden, turned
+  around or not — though a tile an event has already brought up is not taken down just because the
+  Mac left: it ends the way an event's tile always does. The builder lists the condition only while
+  the Mac bridge is on and a Mac is paired; a scenario that already has it keeps it all the same,
+  and with the bridge off the builder says so and offers **Set up the Mac bridge**.
+- **Vault unlocked** holds from the moment you unlock the [vault](#vault) until it locks again: with
+  a tap, on its settings screen, by its automatic lock or when the phone or the launcher restarts.
+  It stops holding the moment the automatic lock runs out, wherever you are: while the home screen
+  or the launcher's settings are on screen the vault locks right then and a tile that depends on it
+  changes with it, and away from them a scenario that checks it from then on sees it locked, even
+  before the vault itself has locked. With no vault set up the condition never holds — and turned
+  around, as *Vault locked*, it always does. Unlike *Mac locked* it is always listed in the builder.
+
 #### Happens at a single moment
 
 | Condition | Fires when | Example | Needs |
@@ -413,34 +480,6 @@ A few of them need a word more:
   the tile to change before you lock the phone; leaving earlier cancels it and nothing is saved.
   With only approximate location allowed, the place is approximate too. The tile can show it as
   `{place:lat}` and `{place:lng}`.
-- **Home Assistant — state** is followed while the home screen is shown, and read once more when an
-  event fires a scenario that also depends on it. While Home Assistant cannot be reached, does not
-  answer in time or reports the entity `unavailable` or `unknown`, the condition is unknown and the
-  tile stays hidden, turned around or not — see [A state as a condition](#9-a-state-as-a-condition).
-- **Mac nearby** holds while the Mac you paired through the [Mac bridge](#mac-bridge) is close to
-  the phone: the phone finds it over Bluetooth, and once the Mac leaves it still counts for about a
-  minute, so a short gap does not end the tile. Turning the phone's Bluetooth off counts the same
-  way: after about a minute the Mac is away, and once Bluetooth is back on the bridge picks up again
-  by itself. With the phone locked and asleep the change can come a few minutes later, since the
-  phone does not wake up just to notice it. With the Mac bridge off or no Mac paired the condition
-  never holds — and turned around, as *Mac not nearby*, it always does. The builder says so and
-  offers **Set up the Mac bridge**.
-- **Mac locked** holds while the Mac counts as nearby, as above, and has told the phone its screen
-  is locked; turned around, as *Mac not locked*, it holds while the Mac is nearby and has told the
-  phone its screen is unlocked. A Mac that is away, or has not said anything about its screen yet,
-  counts as neither, and the same goes while the Mac bridge is off or no Mac is paired:
-  Cue: React & Act cannot tell, as with a missing permission, and the tile stays hidden, turned
-  around or not — though a tile an event has already brought up is not taken down just because the
-  Mac left: it ends the way an event's tile always does. The builder lists the condition only while
-  the Mac bridge is on and a Mac is paired; a scenario that already has it keeps it all the same,
-  and with the bridge off the builder says so and offers **Set up the Mac bridge**.
-- **Vault unlocked** holds from the moment you unlock the [vault](#vault) until it locks again: with
-  a tap, on its settings screen, by its automatic lock or when the phone or the launcher restarts.
-  It stops holding the moment the automatic lock runs out, wherever you are: while the home screen
-  or the launcher's settings are on screen the vault locks right then and a tile that depends on it
-  changes with it, and away from them a scenario that checks it from then on sees it locked, even
-  before the vault itself has locked. With no vault set up the condition never holds — and turned
-  around, as *Vault locked*, it always does. Unlike *Mac locked* it is always listed in the builder.
 - **Switched on by hand** belongs to the [scenes](#scenes) of the TV launcher. The builder does not
   offer it; a scenario from a file that carries it imports as usual, but on the phone the condition
   never fires.
@@ -479,34 +518,6 @@ condition needs.
   stay. *At the latest after* sets a limit of 1 h, 4 h or 24 h, and whichever comes first ends the
   tile. Without a limit the tile waits for the event however long it takes; the 60-second default
   does not apply.
-
-### Values from a notification
-
-A *Notification from an app* condition can pull up to four values out of the notification's title
-and text and put each on the tile, so a parcel tile reads just the pickup code instead of the whole
-message. A value is described by what stands before it and what it looks like — no pattern language:
-
-```
-extract:  [ { "name": "code", "after": "pickup code", "kind": "number" } ]
-template: "Pickup code {notif:code}"
-```
-
-In the builder this takes no typing. Under the condition, **Pick from a notification** lists the
-app's current notifications, or **Type or paste a sample** takes one by hand, with the title on the
-first line. The sample turns into tappable words; tap the value you want — the code, the amount —
-and the builder adds the rule that reads it, picking the kind from what the value looks like. A
-value that runs on into the next sentence of the same line is offered as *text up to a marker*. The
-words the rule looks for come from the same line or the line above, never from the title, so a
-sender's name does not end up in the scenario. The result is shown live on the sample and, for a
-picked notification, counted over the app's current notifications; every part of the rule stays
-editable. A tap on the first word of a value already pulled removes its rule, a tap further inside
-adds a new one. The sample lives only in the open form: it is not saved with the scenario and never
-logged.
-
-The builder offers eight kinds of value — number, code, amount, time, date, word, line and text up
-to a marker. What each of them reads, with an example notification, and how the text a value follows
-is matched are described in
-[the scenario format](docs/scenario-format.md#values-from-a-notification).
 
 ### What a tile shows
 
@@ -705,6 +716,34 @@ A notification that declares a style — info, safe, caution, danger — passes 
 of its tile, but a lit entity keeps the accent anyway: what is true right now outranks the mood of
 the message.
 
+### Values from a notification
+
+A *Notification from an app* condition can pull up to four values out of the notification's title
+and text and put each on the tile, so a parcel tile reads just the pickup code instead of the whole
+message. A value is described by what stands before it and what it looks like — no pattern language:
+
+```
+extract:  [ { "name": "code", "after": "pickup code", "kind": "number" } ]
+template: "Pickup code {notif:code}"
+```
+
+In the builder this takes no typing. Under the condition, **Pick from a notification** lists the
+app's current notifications, or **Type or paste a sample** takes one by hand, with the title on the
+first line. The sample turns into tappable words; tap the value you want — the code, the amount —
+and the builder adds the rule that reads it, picking the kind from what the value looks like. A
+value that runs on into the next sentence of the same line is offered as *text up to a marker*. The
+words the rule looks for come from the same line or the line above, never from the title, so a
+sender's name does not end up in the scenario. The result is shown live on the sample and, for a
+picked notification, counted over the app's current notifications; every part of the rule stays
+editable. A tap on the first word of a value already pulled removes its rule, a tap further inside
+adds a new one. The sample lives only in the open form: it is not saved with the scenario and never
+logged.
+
+The builder offers eight kinds of value — number, code, amount, time, date, word, line and text up
+to a marker. What each of them reads, with an example notification, and how the text a value follows
+is matched are described in
+[the scenario format](docs/scenario-format.md#values-from-a-notification).
+
 ---
 
 ## Home Assistant
@@ -723,7 +762,7 @@ independent directions, and either one works alone:
 | | Channel | Used for | Needs |
 |---|---|---|---|
 | **Events → launcher** | the companion app fires an Android broadcast | the *Home Assistant — event* condition | the companion app, plus the pairing secret. **No** URL, **no** token |
-| **Launcher → HA** | the launcher calls your instance directly | Home Assistant actions, `{ha:entity.id}` values, the *Home Assistant — state* condition | your Home Assistant address and either a sign-in or a long-lived token |
+| **Launcher → HA** | the launcher calls your instance directly | Home Assistant actions, `{ha:entity.id}` values, the *Home Assistant — state* condition, the states the watch app shows | your Home Assistant address and either a sign-in or a long-lived token |
 
 **The shortest way:** *Launcher settings → Scenarios → ⋮ → Home Assistant* → **Find my Home
 Assistant**, pick your instance → **Sign in to Home Assistant** → **Test the connection**. For
@@ -1005,9 +1044,9 @@ adb shell am broadcast -a app.cue.launcher.HA_EVENT -p app.cue.launcher \
   --es secret ABCD2345EFGH6789 --es code doorbell --es op end
 ```
 
-A debug build is the package `app.cue.launcher.debug` (see [Building](CONTRIBUTING.md#building)).
-The blueprints address the release app only, so events for a debug build are sent by hand, with
-`-p app.cue.launcher.debug`.
+A debug build is the package `app.cue.launcher.debug` (see
+[Build and install](CONTRIBUTING.md#build-and-install)). The blueprints address the release app
+only, so events for a debug build are sent by hand, with `-p app.cue.launcher.debug`.
 
 ---
 
@@ -1305,6 +1344,20 @@ cannot be read or opened at all says why, with **Try again** and **Choose anothe
 settings on this phone. The file itself stays on your Google Drive, and choosing it again sets the
 vault up anew with the master password and the default settings.
 
+### Recovering the vault
+
+The vault is created, filled and given a new master password on the Mac, in Cue Vault, as its README
+describes under [Setting up](https://github.com/jaroslav-sazma/cue-vault#setting-up) and
+[Changing the password](https://github.com/jaroslav-sazma/cue-vault#changing-the-password); the
+phone asks for the new password at its next unlock. Cue Vault keeps no copies of its own: an earlier
+version of the file comes back from Google Drive's version history, as its README describes under
+[Earlier versions](https://github.com/jaroslav-sazma/cue-vault#earlier-versions). A lost or reset
+phone loses nothing: set it up again with the file and the master password. Should every device with
+the apps be gone, the file and the master password are still enough to open the vault on any
+computer; Cue Vault's README walks you through that
+[recovery](https://github.com/jaroslav-sazma/cue-vault#recovering-the-vault-without-the-apps), step
+by step. The master password is the one thing nobody can replace.
+
 ### What the vault protects against
 
 - **Someone in your Google account** sees one file they cannot read, as Cue Vault's README
@@ -1340,104 +1393,6 @@ aside before the copy starts, and to make it may clear other apps' caches — fi
 build again when they need them. Without that much room, the vault says *There is not enough free
 storage space on the phone to open the vault*.
 
-### Recovering the vault
-
-The vault is created, filled and given a new master password on the Mac, in Cue Vault, as its README
-describes under [Setting up](https://github.com/jaroslav-sazma/cue-vault#setting-up) and
-[Changing the password](https://github.com/jaroslav-sazma/cue-vault#changing-the-password); the
-phone asks for the new password at its next unlock. Cue Vault keeps no copies of its own: an earlier
-version of the file comes back from Google Drive's version history, as its README describes under
-[Earlier versions](https://github.com/jaroslav-sazma/cue-vault#earlier-versions). A lost or reset
-phone loses nothing: set it up again with the file and the master password. Should every device with
-the apps be gone, the file and the master password are still enough to open the vault on any
-computer; Cue Vault's README walks you through that
-[recovery](https://github.com/jaroslav-sazma/cue-vault#recovering-the-vault-without-the-apps), step
-by step. The master password is the one thing nobody can replace.
-
----
-
-## TVs
-
-Cue: React & Act on the phone can look after Cue: React & Act on a TV ([On a TV](#on-a-tv)): the
-scenes of a TV profile, its dock, its accent colour, the Inputs row and the News settings. The TV
-keeps all of it and stays in charge; the phone edits a copy and carries it over, directly over your
-home network — no account, no server, no cloud. Open it under **Launcher settings → Scenarios → ⋮
-→ TVs**.
-
-### Adding a TV
-
-On the TV, open **Settings → Manage from phone**; it shows a code. On the phone, tap **Add a TV**,
-then **Scan the code** — the camera is asked for only now, runs only while that screen shows it, and
-keeps nothing it sees. If you allow it *Only this time*, Android takes the permission back a little
-after you leave Cue: React & Act and restarts the launcher to do it, so the home screen loads once
-more; *While using the app* avoids that. Without a camera, or if you would rather not allow it,
-**Enter the code manually**: the TV shows the code only as a QR code, so read it with another QR
-reader — another phone's camera, for example — and paste the text it finds, which starts with
-`cuetv:pair`. Below the field the phone says whose code it is, or that it is not one; **Pair** pairs
-the phone with that profile and reads its settings at once. When a pairing fails, the scanner comes
-back for the next code. A code works once and only while it is on the TV's screen. Each profile
-pairs on its own, so a TV with a children's profile appears twice when you pair both.
-
-The phone needs **local network access** to reach the TV, asked for on the same screen. Without it
-your edits still wait on the phone, and the screen says what is missing.
-
-### Editing a profile
-
-Tap a TV in the list to edit its profile:
-
-- **Scenes** — each with its conditions, **+ New scene**, and a tap to edit or delete one.
-- **Dock** — the TV's apps in order, from the apps the TV reported, with their names.
-- **Look** — the accent colour, from the TV's own palette, and **Inputs row**.
-- **News** — the genre, from the TV's list, and the catalogue country. **API key** shows what the
-  TV says of its key — set and working, turned down, unreadable, or none — and takes a new one. The
-  key goes to the TV only, which seals it on arrival; it never comes back to the phone, which keeps
-  it sealed only until the TV has it.
-
-A scene is made in the phone's own scenario builder, narrowed to what a TV measures: a **Time
-window** and **Switched on by hand**, or no conditions at all for a look that applies when no other
-scene holds. Below the conditions and the priority, **What the scene changes** sets each part of the
-look — the dock, the rows on Home, the News genre and the accent — or leaves it as set on the TV.
-For example: a scene *Afternoon* from 15:00 to 17:00 that puts two kids' apps in the dock and turns
-the accent pink takes over the TV in that window, and the TV's own look comes back at five.
-
-### Saving to the TV
-
-Every change is kept on the phone at once, and the TV gets it with **Save to TV**, or the next time
-you open **TVs** while the TV answers; nothing syncs in the background. A TV answers only while it
-is on, shows the Cue: React & Act home screen and is on the same network as the phone. The chip next
-to each TV says where it stands:
-
-- **Synced** — the TV has everything edited here.
-- **Waiting for the TV** — your edits are on the phone and go over at the next contact.
-- **Conflict – reloaded from the TV** — the settings changed on the TV, or from another phone, after
-  you started editing. The TV wins: your edits are dropped and what the TV holds now is loaded, so
-  you make them again if you still want them. Nothing is merged behind your back.
-- **This TV no longer knows this phone** — the phone was removed on the TV. Your edits stay; to
-  manage the profile again, pair once more from the TV.
-
-A TV that removed its last phone and has its code page closed no longer listens at all, so the phone
-then sees it only as not reachable. The same goes while the TV shows another of its profiles: that
-profile listens apart, on a port of its own, so the one you paired with is simply not reachable
-until it is back on the screen.
-
-Before it sends anything, the phone checks your edits against what the TV takes — at most 64
-scenes, a dock of at most 40 apps without one twice, an accent from the TV's palette. Edits that
-fail are not sent: they stay on the phone, and **Save to TV** says what to fix.
-
-### Switching a scene by hand
-
-A scene with **Switched on by hand** that is already on the TV offers **Switch on at** *the TV*:
-for an hour, for three hours, until midnight or until switched off. This goes to the TV at once and
-never waits in the queue — when the TV cannot be reached, nothing is switched and the phone says so.
-While it is on, **Switch off** ends it.
-
-### Unpairing
-
-**Unpair** at the bottom of a profile removes the phone from the TV and the TV from the phone;
-edits that did not reach the TV are lost. When the TV cannot be reached, the phone offers **Remove
-from this phone** instead, and the TV keeps listing the phone until you remove it there too, under
-**Settings → Manage from phone**.
-
 ---
 
 ## Example scenarios
@@ -1468,9 +1423,10 @@ conditions, different content.
 
 ### 4. A meeting, then the sound back on
 
-**Calendar event** → a small tile *Silence* that runs [two actions](#several-actions-on-one-tap),
-*Vibrate* and *Turn Do Not Disturb on*. **Ringer mode** *silent* → a small tile *Turn the sound on*.
-Fix both to the first small slot and they become
+**Calendar event** → a small tile *Silence* that runs *Turn Do Not Disturb on*. **Ringer mode**
+*Do Not Disturb* → a small tile *Sound on* that runs *Turn the sound on*, which ends any
+Do Not Disturb, the one you switched on yourself too — *Turn Do Not Disturb off* would end only the
+launcher's own. Both are fixed to the first small slot, so they become
 [one toggle that never moves](#priority-and-position). Ready in
 [`fixtures/scenarios/dnd-pair.json`](fixtures/scenarios/dnd-pair.json).
 
@@ -1494,16 +1450,23 @@ Two small scenarios fixed to the same slot, ready in
 [`fixtures/scenarios/parking-place.json`](fixtures/scenarios/parking-place.json):
 
 - *Save parking*: **any of them** — **Notification ended** from Google Maps (ongoing, shown for at
-  least two minutes) or **Bluetooth disconnected** from any device — for 30 minutes → an icon with
-  *Remember the place*. Priority 900.
-- *Where I parked*: **A place is remembered**, for three days → an icon with *Show the remembered
-  place*. Priority 800.
+  least two minutes) or **Bluetooth disconnected** from any device — for 30 minutes → an icon *Save
+  the spot* that runs *Remember the place*. Priority 900.
+- *Where I parked*: **A place is remembered**, for three days → an icon *Show on map* that runs
+  *Show the remembered place*. Priority 800.
 
 Ending a navigation or leaving the car's Bluetooth puts *Save parking* on screen. A tap remembers
 the place, the tile gives way, and *Where I parked* holds the slot until the three days are up or
 you close it. Tap while you are still by the car and wait for the tile to switch before you lock the
 phone. No pairing is needed, so it works in a rental car abroad too, as long as Google Maps
 navigated you there.
+
+On a watch, choose **Both** for the two scenarios. *Save parking* then reads where the watch is —
+the phone can stay in your pocket — the widget switches to *Where I parked* as soon as the phone has
+saved the place, and *Show on map* in the watch app opens walking directions in Google Maps on the
+watch. The watch already holds the place, so the icon is there even in a garage without signal, but
+Maps may need a data connection to plan the walking route. Without Maps on the watch it opens on the
+phone instead.
 
 ### 8. Doorbell, gate, and a small state machine
 
@@ -1563,177 +1526,7 @@ and are never part of a backup.
 
 ---
 
-## Backups and sharing
-
-### The Backups tab
-
-*Launcher settings → Backups* exports **the whole configuration** — scenarios, the home screen, both
-docks, the widget page and every setting, for moving to a new phone — or **only the scenarios**, in
-a form another phone can read. **Restore** takes either kind of file and shows what it holds before
-anything changes. A single scenario is exported from its menu in the scenario list, and *⋮ → Import*
-on the *Scenarios* tab adds scenarios from a file.
-
-Restoring a whole configuration **replaces** the home screen, the docks, the widget page, the
-appearance, the gestures, the hidden apps and the media widget's player; scenarios are only ever
-**added** alongside the ones you have, never overwritten. The preview names everything that will
-change.
-
-### Placeholders and portability
-
-Anything tied to one phone — a widget, a Bluetooth device, a Wi-Fi name — is exported as
-`{{PLACEHOLDER:<key>}}`, and a short wizard asks for it after the import. A scenario with an
-unfilled placeholder is imported **switched off**, with a `!` badge, rather than rejected.
-
-**The Home Assistant addresses, the sign-in or token and the pairing secret are never part of a
-file, and neither is anything of the Mac bridge or of the vault:** the bridge's pairing stays on the
-phone it was made on and a restore leaves it as it is, so on a new phone or after a reinstall you
-pair with the Mac again and set the vault up again with its file and master password. A *Mac nearby*
-or *Vault unlocked* condition travels with its scenario. Everything else is exported as it is, and
-is worth a look before you share a file: scenario names, the apps a notification condition listens
-to and the text it looks for, Home Assistant entity ids and service data, links (a `tel:` link
-carries the number), app shortcut ids (a messaging app's shortcut often names a contact), and — in a
-whole configuration — the home screen layout, folder names and the list of hidden apps.
-
-A file can come from anywhere, so the launcher takes it only when an app hands it over with access
-granted, never as a `file:` path or from a web page. A file that overdoes it — a value longer than
-its field allows, JSON nested absurdly deep — is refused with the field named. The preview lists
-what every tile will **do**: each action with its real target — an app screen with its package and
-class, a shortcut with its id, a Home Assistant call with its service, its target and every `*_id`
-in its data, and a link with the app and the address it opens — with a link the launcher would
-refuse marked as such. A Home Assistant call that will run without a confirmation prompt is marked
-in red, because the file decides that, and so is a *TV remote* on a phone without the Google TV
-app.
-
-### The scenario file
-
-Every file is plain JSON in one format, `schemaVersion 1` — the same for a backup, a shared scenario
-and the examples in [`fixtures/scenarios/`](fixtures/scenarios/), so a file can also be written or
-edited by hand. The format, with every condition, content and action, and the checks an import runs,
-is described in [docs/scenario-format.md](docs/scenario-format.md). The same format describes the
-[scenes](#scenes) of the TV launcher; a phone leaves the scenes in a file out of its import and says
-how many it left.
-
----
-
-## Permissions
-
-Setup asks for nothing. Every permission is requested **just in time** — when you set up the thing
-that needs it — and never before the launcher has said what it reads and what for: next to the
-button that asks, or in a short dialog with **Allow** (or a button to the settings screen it needs)
-and **Not now**. *Not now* leaves that feature off and does not ask again until you reach for it
-again. Nothing leaves the phone except the calls to your own Home Assistant, what the Mac bridge
-sends to your own paired Mac, what the TV screen sends to your own paired TVs
-([PRIVACY.md](PRIVACY.md) lists what each carries) and what you hand to another app yourself — a
-shared scenario, an exported file, the description for an AI chat.
-
-Some access has no dialog at all — notification access, Do Not Disturb access, location services —
-only a screen in the system settings. Wherever Cue: React & Act finds such access missing, it offers
-that screen, so you never have to hunt for it. On a phone without such a screen (Android Go leaves
-some out), a message says so and only the feature that needs it stays off.
-
-**Saying no never blocks the launcher.** A denial switches off exactly the feature that depends on
-it; everything else keeps working. You can change your mind in the system settings later, and the
-launcher picks it up the next time you return to the home screen.
-
-| Permission | Asked when | Without it |
-|---|---|---|
-| **Bluetooth** | you set up a *Bluetooth connected* or *Bluetooth disconnected* condition, or a tile that ends when a Bluetooth device disconnects | those conditions cannot be read, so their scenarios never show, and such an end never comes |
-| **Nearby devices** (the same permission as *Bluetooth*) | you find your Mac for the [Mac bridge](#pairing) — usually granted right in the dialog that finds it, otherwise by a button on the same screen | a notification closed or answered on the Mac, and text copied there, reach the phone only while you are in the launcher. Notifications still appear on the Mac, and the rest of the bridge works, but only where the phone and the Mac share a Wi-Fi |
-| **Location** | you pick a specific Wi-Fi network in a condition, fill in *Home Wi-Fi* for Home Assistant, or first tap a tile that remembers a place (approximate is enough for that one) | Android will not reveal the network name, so conditions for a named Wi-Fi never hold; *any Wi-Fi* keeps working. For Home Assistant the launcher falls back to asking whether the paired instance answers on this network; without a paired instance it cannot tell you are home, so an `http://` home address is never used. A tile that remembers a place remembers nothing until it is granted |
-| **Location services** (a system switch, not a permission) | same as above | the network name cannot be read and a place cannot be remembered; such a tile opens the location settings |
-| **Calendar** | you add a *Calendar event* condition or the calendar widget, tap a calendar widget without access, or choose its calendars | the condition cannot be evaluated, and the calendar widget shows *Tap to allow*: a tap asks for the access instead of running its action |
-| **Contacts** | you switch on contact search in the drawer (off by default) | the drawer searches apps only |
-| **Notification access** | you add a *Notification from an app*, *Notification ended* or *Something is playing* condition or a tile that ends when a notification arrives, put the media widget in a tile, tap a media widget without access, switch on notification count badges, or pair a Mac (the Mac bridge screen offers it) | those conditions never fire, a tile waiting for a notification stays until its limit or until you close it, icons carry no badges, and the media widget says it has no access, with its buttons greyed out. A sample notification for pulling a value can still be typed by hand. The Mac shows none of the phone's notifications. Home Assistant events are not affected |
-| **Do Not Disturb access** | you pick *Turn Do Not Disturb on* or *off* in the builder, or tap a tile whose sound action was refused for it | that action explains what is missing and offers the settings screen; the other actions on the same tile still run |
-| **Default home app** (a role, not a permission) | never — you choose it at the first start or in the system settings | Android lets only the current home app read app shortcuts, so those sections of the action sheet stay empty with a note, and long-pressing an icon offers no shortcuts. Everything else works |
-| **Local network** | your Home Assistant address is a local one and you did not pick the instance in *Find my Home Assistant*, you pair a Mac, or you open [TVs](#tvs) | since Android 17 a local address cannot be reached without it: everything goes to the away address, and the launcher says why. Picking the instance in the system picker needs no permission. A Nabu Casa or other public address is unaffected. The Mac bridge cannot pair; a paired phone reaches the Mac over Bluetooth only, and the bridge screen says why when that does not work either. A TV can be neither paired nor reached; edits to a paired one wait on the phone |
-| **Camera** | you tap *Scan the code* while adding a [TV](#tvs) | the TV's code is typed in instead, which pairs the same way |
-| **Internet** | never — granted at install, no dialog | used only to talk to Home Assistant, to your paired Mac and to your paired TVs. Without an address and a sign-in, Home Assistant actions and states do not work; events still do, since they do not use it |
-
-No permission is needed for the launcher itself, the static area, the app search, app widgets, the
-next alarm on the clock, or for the time, alarm, charging, headphones and ringer conditions, nor for
-creating scenarios in an AI chat or for the [vault](#vault), which reads only the one file you pick
-in Android's file picker. Three more are granted at install without a dialog: **biometric prompt**
-(to ask the system for a confirmation and get back only yes or no, and to let the vault's key out of
-Android's Keystore), **network state** (to know which network the phone is on) and **expand status
-bar** (for the swipe that opens the notifications). The Mac bridge adds three of the same kind,
-which let Android watch for the paired Mac and let the launcher work with it in the background while
-it is near; none of them does anything until a Mac is paired.
-
-Creating scenarios in an AI chat needs only two entries in the manifest: one that lets the launcher
-see which apps can be the default assistant, next to the Gemini app the drawer's *Ask AI* row
-already names, and a file provider that is not exported — it serves the one description file, and
-only to the app a send grants a one-off read of it.
-
----
-
-## Battery and background
-
-While you are not looking at it, Cue: React & Act does only what cannot wait. The scenario engine,
-the conditions, the widgets, the calendar and media readers and the Home Assistant connection run
-only while the home screen is on screen; whatever changed in the meantime — an app installed, a
-state that flipped — is caught up the moment you come back.
-
-What still reaches the launcher in the background are the events a trigger cannot learn about later:
-
-- a Bluetooth device disconnecting, and the next alarm changing — each switched off in the system
-  while no scenario starts or ends on it and no tile on the home screen waits for it to end;
-- an event from your Home Assistant;
-- Android reporting that the launcher's own *Do Not Disturb (Cue:)* mode was switched off;
-- notifications, while a scenario starts on one, a tile waits for one to end it, or the badges need
-  them — and only then is the notification listener connected at all.
-
-Each is handled in one short step that measures only the state the fired scenario reads, and the
-launcher goes back to sleep. That measurement stays subscribed for five seconds after the last
-event, so a notification that updates every second does not query everything again each time. A Home
-Assistant state the scenario depends on is read in that step too — only the entities it names,
-giving up after three seconds, without opening a connection that stays. Your location is never
-followed: a place is read once, at the tap, while you are looking.
-
-The [Mac bridge](#mac-bridge), once paired, is the one part that stays longer. While your Mac is in
-range, Android itself keeps the launcher's bridge running: it holds a quiet Bluetooth connection to
-the Mac, passes the phone's notifications to it, and takes closings, replies, copied text and
-whether the Mac's screen is locked from it. Android starts and ends that time as the Mac comes and
-goes. While the Mac is away nothing of the bridge runs, except that, if Android has not ended that
-time yet, the bridge still waits for the phone's Bluetooth to be switched off or on, which costs
-nothing until it happens.
-
-The [vault](#vault) adds no background work: its automatic lock keeps a timer only while the home
-screen or the launcher's settings are on screen, and otherwise is checked only when you come back to
-the home screen or an app reaches into the vault. While it is unlocked, Android wakes the launcher
-when the file manager or a file picker shows the vault or opens a file from it, and only then.
-Locked, or never set up, the vault is switched off, and Android does not even list it.
-
-[TVs](#tvs) add nothing in the background either: the phone talks to a TV only while you have the
-TVs screen open, and closes the connection as soon as you leave it; edits wait on the phone until
-you open it again.
-
-Android's battery screen can still list **background** time for Cue: React & Act in two cases,
-neither of which costs anything by itself: the time the screen is off counts as background use of
-whatever was on screen when it went dark, so locking the phone on the home screen adds to it for any
-launcher; and while the notification listener is connected, Android counts the whole time as a
-running service, though the process sleeps between notifications — just like the launcher that comes
-with the phone, which keeps one connected for its notification dots.
-`adb shell dumpsys batterystats app.cue.launcher` shows where the time actually goes.
-
----
-
-## Privacy and security
-
-- [PRIVACY.md](PRIVACY.md) is the privacy policy: what the app reads, what it stores on the phone,
-  and the only places it sends anything to — your own Home Assistant, your own paired Mac and your
-  own paired TVs.
-- [SECURITY.md](SECURITY.md) explains how to report a vulnerability privately and the threat model
-  the launcher is built against. Please do not report a vulnerability in a public issue.
-- [docs/security-audit.md](docs/security-audit.md) records what a security review covered and the
-  state of each area.
-- The Mac app of the [Mac bridge](#mac-bridge) has its own privacy policy and security documents in
-  its repository, [cue-bridge](https://github.com/jaroslav-sazma/cue-bridge), and so has the Mac app
-  of the [vault](#vault), Cue Vault, in [cue-vault](https://github.com/jaroslav-sazma/cue-vault).
-
----
-
-## On a TV
+# On a TV
 
 Cue: React & Act also comes as a launcher for Google TV and Android TV, for TVs with Android TV 14
 or newer, in English and Czech. It is a separate app from the same repository, with the same look:
@@ -1752,7 +1545,30 @@ TV's own home screen, with Google TV and its Assistant left as they are, see
 unfinished into Continue watching, see
 [YouTube in Continue watching](#youtube-in-continue-watching).
 
-### The home screen
+## Install on a TV
+
+On the TV, install **Cue: React & Act** from Google Play — it is the TV side of the same listing, so
+the [closed test](#download-and-install) covers it too. Or sideload the signed TV APK attached to
+every [release](https://github.com/jaroslav-sazma/cue-launcher/releases): turn on the developer
+options on the TV and in them **USB debugging**, connect from a computer on the same network with
+`adb connect <ip>:5555` — the IP address is in the TV's network settings; allow the connection when
+the TV asks — and run `adb install` with the APK. Either way **Cue:** then appears among the TV's
+apps, and opening it from there is enough to look around: the TV's own home screen stays as it was
+until you select **Turn on Cue: as the default home screen** in its settings, see
+[Making it the TV's home](#making-it-the-tvs-home).
+
+On some TVs, an APK installed from a file may find **Cue:** greyed out in the TV's Accessibility
+settings, as a *restricted setting*, which keeps the home switch from being turned on; a copy from
+Google Play is not affected. This has not been seen on a TV yet. Should it happen, the same `adb`
+connection ought to lift it:
+
+```
+adb shell cmd appops set app.cue.launcher ACCESS_RESTRICTED_SETTINGS allow
+```
+
+---
+
+## The home screen
 
 From the top, the home screen has the header, the detail of whatever has focus,
 **Continue watching**, the dock, **News** and, once you turn it on, **Inputs**.
@@ -1808,7 +1624,9 @@ opened from the launcher again, the way switching back to the last app works on 
 steps back towards the start: it closes a panel, then goes to the first card of a row, then to the
 start of the section, then to Home, and never leaves the launcher.
 
-### Discover and Apps
+---
+
+## Discover and Apps
 
 **Discover** is the News row widened into rows of their own: *Newly added · all*, then one row each
 for comedy, drama, crime, animation and documentary, as far as there are new titles in them. A title
@@ -1818,125 +1636,9 @@ works as in News; hold OK on it to **Hide this title**.
 dock* badge marks what is in the dock, and holding OK offers **Add to the dock** or
 **Remove from the dock**. **Search apps and games** under the grid opens the search of Google Play.
 
-### Filters and hiding
+---
 
-Continue watching and News each start with a slim filter card, left of the first card, which shows
-only while you are in that row: the row moves aside to make room for it as you enter and closes up
-again as you leave. ← from the first card gets there, and OK opens the filter. ↑ and ↓ change the
-row as you move, → or OK go back to the filtered row, and Back undoes the change. Continue watching
-filters by service, listing only those that are in the row, and by how much time you have: **Up to
-30 minutes**, **Series** or **Movies**. News filters by genre. Say it is late and you have half an
-hour: **Up to 30 minutes** leaves only the titles with 30 minutes or less to go.
-
-A card with a filter on is tinted with the accent and shows how many titles are left. Back on it
-clears the filter, and Home always clears the one on Continue watching; the genre of News stays,
-since it is your profile's choice. Holding OK on a card offers **Only Netflix (filter)**, or
-whichever service it is, as a shortcut.
-
-Holding OK on a card of Continue watching also offers **Hide from Continue watching**. That hides it
-in the launcher only, since the app keeps listing it, and the title comes back once you watch it
-again. A title hidden from News or Discover stays hidden.
-
-### The notification bell
-
-The bell at the right of the header lists the TV's notifications, with a badge counting the new
-ones. Only notifications you could also dismiss are listed: what reports a state that cannot be
-put away — playback, a download, the system's own permanent notices, of which a TV sheds a few —
-stays out, so **Clear all** really empties the panel. OK opens a notification, holding OK offers
-**Open** and **Dismiss notification**. The launcher reads notifications only while its home screen
-is on the screen, and keeps none of them.
-
-The bell needs notification access. Where the TV has a screen for it, the bell's **Allow access**
-opens it. Many Google TVs have none, though; the bell then says so and shows the command that
-grants access once, from a computer with `adb` connected to the TV, as
-[Install on a TV](#install-on-a-tv) connects one:
-
-```
-adb shell cmd notification allow_listener app.cue.launcher/app.cue.launcher.tv.notifications.TvNotificationListener
-```
-
-### Settings
-
-The gear in the header opens the launcher's settings: **System settings** (the TV's own, for
-network, display, apps and more), **News and Discover** for the key, **Default genre** for the News
-row and **Catalogue country** for whose catalogues it shows, both once a key is in, **Inputs row**,
-off to begin with, **Scenes**, **Manage from phone**, **Accent colour** with eight colours, warm
-white to begin with, the two switches **Turn on YouTube resume detection** and **Turn on Cue: as the
-default home screen**, both off to begin with and each with its state under it, **Open-source
-licenses** to read the license texts the launcher carries, and **Close**. Apart from the daily News
-refresh, the two switches are the only parts of the launcher that work while it is not on the
-screen, which is why each is turned on through a page that says what it does, with **Confirm** and
-**Cancel**; a home screen service turned on directly in the TV's Accessibility settings gets that
-page the next time the launcher opens. [YouTube in Continue watching](#youtube-in-continue-watching)
-and [Making it the TV's home](#making-it-the-tvs-home) describe them. A phone that manages the
-profile cannot change them.
-
-### Scenes
-
-A scene switches the launcher's look: which apps the dock shows, whether Continue watching, News and
-Inputs are on Home, the default genre of News and the accent colour. It switches on at its time —
-*Friday and Saturday 20:00–23:30* — or by hand, and with several on at once the one with the highest
-priority wins; with none on, the launcher wears the look you set. A movie evening, say, can bring a
-dock of the film services, a thriller row and a darker blue on Friday nights, while a scene switched
-on by hand for the children leaves YouTube alone in the dock and hides Continue watching. Scenes are
-made on the phone and carried to the TV by it — see [Manage from phone](#manage-from-phone) and, on
-the phone, [TVs](#tvs). The format of a scene is in
-[docs/scenario-format.md](docs/scenario-format.md#tv-scenes).
-
-**Settings → Scenes** lists the profile's scenes, each with when it switches on. The one in force is
-marked *In force*; another one that is on, but outranked, is marked *Active*. OK on a scene that can
-be switched on by hand asks for how long — **For 1 hour**, **For 3 hours**, **Until midnight** or
-**Until I switch it off** — and OK on it again switches it off. A scene switched on by hand stays on
-when the TV restarts, until its time is up. When the scene also has a time — *Friday 20:00–23:30 and
-switched on by hand* — it can be switched on only within that time and goes off when the time is
-over, whatever was chosen: switched on one Friday until you switch it off, it goes off at 23:30 and
-stays off the next Friday until you switch it on again. OK on a scene that switches on by its
-conditions alone, or on one that applies when no other does, just says so. Holding OK offers
-**Delete the scene**. Without any scene the page says *No scenes yet · you'll create them on your
-phone*.
-
-While a scene sets the dock, holding OK on an icon says whose dock it is and offers
-**Edit the base dock**: your own dock then takes its place, with its usual options, until you leave
-the dock — for a row, the header or a panel — and your changes show once the scene ends. When the
-scene's dock is empty, holding OK on **All apps** offers the same. A move you are making in your own
-dock is cancelled when a scene's dock takes its place. Adding and removing apps in the Apps section
-changes your own dock as well. While a scene sets the accent or the genre, the settings say so under
-**Accent colour** and **Default genre**, and what you choose there applies once the scene ends. The
-News row shows the scene's genre in the meantime: a genre you picked on the row before comes back
-when the scene ends, and one you pick on the row while the scene is on lasts only as long as the
-scene. A scene that hides Continue watching lets the dock and News move up into its place. A scene
-can hide Inputs too, but it cannot bring the row while it is off in the settings.
-
-### Manage from phone
-
-A phone can look after a TV profile: its scenes, the dock, the accent colour, the Inputs row and the
-News settings, the key included. The TV keeps all of it and stays in charge; the phone only edits it
-and carries it over, directly over your home network, with nothing in between — no account, no
-server, no cloud. [TVs](#tvs) describes the phone's side.
-
-**Settings → Manage from phone** shows a code for this profile. Scanning it with Cue: React & Act on
-the phone pairs the two; the code works once, and while the page stays open it shows a new one for
-the next phone. It is gone as soon as you leave the page. Below the code the page lists the phones
-paired with the profile, each under the name it gave and with the day it paired, and OK on one
-offers **Remove**, which ends its access at once. A profile takes up to eight phones. Each profile
-pairs on its own: a phone paired with *Main profile* cannot touch the children's.
-
-The phone reaches the TV only while the TV is on its home screen and on the same network, and only
-while a phone is paired with that profile or the code is on screen; the moment you open an app, the
-TV stops listening. A change made on the TV and one made on the phone never overwrite each other
-unseen: when the TV's settings changed since the phone last read them, the phone is told to read
-them again before it saves.
-
-In a child's profile — one where accounts cannot be added — the page first asks for a parent PIN of
-4 to 8 digits, chosen the first time and typed twice. Whoever opens the page first in that profile
-chooses it, so open it yourself when you set the profile up, before a child can. After five wrong
-tries it locks for half a minute, and for longer with every further wrong try; changing the TV's
-clock does not shorten a lock, and restarting the TV may start it over, even one that had run out,
-until the right PIN is typed. **Parent PIN for the code** on the page turns that off, for a
-household where a PIN gets in the way. A forgotten PIN is reset by clearing the launcher's storage
-in the TV's settings, which also removes that profile's paired phones and the rest of its settings.
-
-### News and Discover
+## News and Discover
 
 News and Discover come from the Streaming Availability API, which needs a key of your own: from
 Movie of the Night's developer platform or from RapidAPI. Enter it under **Settings →
@@ -1959,43 +1661,68 @@ the API covers with those services, asked for when you save a key and again ever
 TV's own country, where it is covered, heads it as *By the TV*. Choosing another country replaces
 what News held with that country's new titles, fetched right away.
 
-### Profiles
+---
 
-Every Google TV profile is a user of its own on the TV, and the launcher runs separately in each:
-its own dock, filters, genre, accent, scenes, key and paired phones, and Continue watching shows
-that profile's progress only. The profile button opens *Who's watching?*: **Switch profile…** opens
-Google TV's own chooser where the TV has it, and **Manage profiles…** the TV's settings for them;
-the launcher never switches profiles by itself. In a child's profile — one where accounts cannot be
-added, as in a restricted profile — the News row starts on *Family*, and the Apps section shows only
-the apps that profile is allowed. Whether Google TV's own kids profile lets another launcher run is
-not known yet.
+## Filters and hiding
 
-The two switches of the settings work per profile too, as
-[Making it the TV's home](#making-it-the-tvs-home) and
-[YouTube in Continue watching](#youtube-in-continue-watching) describe.
+Continue watching and News each start with a slim filter card, left of the first card, which shows
+only while you are in that row: the row moves aside to make room for it as you enter and closes up
+again as you leave. ← from the first card gets there, and OK opens the filter. ↑ and ↓ change the
+row as you move, → or OK go back to the filtered row, and Back undoes the change. Continue watching
+filters by service, listing only those that are in the row, and by how much time you have: **Up to
+30 minutes**, **Series** or **Movies**. News filters by genre. Say it is late and you have half an
+hour: **Up to 30 minutes** leaves only the titles with 30 minutes or less to go.
 
-### Install on a TV
+A card with a filter on is tinted with the accent and shows how many titles are left. Back on it
+clears the filter, and Home always clears the one on Continue watching; the genre of News stays,
+since it is your profile's choice. Holding OK on a card offers **Only Netflix (filter)**, or
+whichever service it is, as a shortcut.
 
-On the TV, install **Cue: React & Act** from Google Play — it is the TV side of the same listing, so
-the [closed test](#download-and-install) covers it too. Or sideload the signed TV APK attached to
-every [release](https://github.com/jaroslav-sazma/cue-launcher/releases): turn on the developer
-options on the TV and in them **USB debugging**, connect from a computer on the same network with
-`adb connect <ip>:5555` — the IP address is in the TV's network settings; allow the connection when
-the TV asks — and run `adb install` with the APK. Either way **Cue:** then appears among the TV's
-apps, and opening it from there is enough to look around: the TV's own home screen stays as it was
-until you select **Turn on Cue: as the default home screen** in its settings, see
-[Making it the TV's home](#making-it-the-tvs-home).
+Holding OK on a card of Continue watching also offers **Hide from Continue watching**. That hides it
+in the launcher only, since the app keeps listing it, and the title comes back once you watch it
+again. A title hidden from News or Discover stays hidden.
 
-On some TVs, an APK installed from a file may find **Cue:** greyed out in the TV's Accessibility
-settings, as a *restricted setting*, which keeps the home switch from being turned on; a copy from
-Google Play is not affected. This has not been seen on a TV yet. Should it happen, the same `adb`
-connection ought to lift it:
+---
+
+## The notification bell
+
+The bell at the right of the header lists the TV's notifications, with a badge counting the new
+ones. Only notifications you could also dismiss are listed: what reports a state that cannot be
+put away — playback, a download, the system's own permanent notices, of which a TV sheds a few —
+stays out, so **Clear all** really empties the panel. OK opens a notification, holding OK offers
+**Open** and **Dismiss notification**. The launcher reads notifications only while its home screen
+is on the screen, and keeps none of them.
+
+The bell needs notification access. Where the TV has a screen for it, the bell's **Allow access**
+opens it. Many Google TVs have none, though; the bell then says so and shows the command that
+grants access once, from a computer with `adb` connected to the TV, as
+[Install on a TV](#install-on-a-tv) connects one:
 
 ```
-adb shell cmd appops set app.cue.launcher ACCESS_RESTRICTED_SETTINGS allow
+adb shell cmd notification allow_listener app.cue.launcher/app.cue.launcher.tv.notifications.TvNotificationListener
 ```
 
-### Making it the TV's home
+---
+
+## Settings
+
+The gear in the header opens the launcher's settings: **System settings** (the TV's own, for
+network, display, apps and more), **News and Discover** for the key, **Default genre** for the News
+row and **Catalogue country** for whose catalogues it shows, both once a key is in, **Inputs row**,
+off to begin with, **Scenes**, **Manage from phone**, **Accent colour** with eight colours, warm
+white to begin with, the two switches **Turn on YouTube resume detection** and **Turn on Cue: as the
+default home screen**, both off to begin with and each with its state under it, **Open-source
+licenses** to read the license texts the launcher carries, and **Close**. Apart from the daily News
+refresh, the two switches are the only parts of the launcher that work while it is not on the
+screen, which is why each is turned on through a page that says what it does, with **Confirm** and
+**Cancel**; a home screen service turned on directly in the TV's Accessibility settings gets that
+page the next time the launcher opens. [YouTube in Continue watching](#youtube-in-continue-watching)
+and [Making it the TV's home](#making-it-the-tvs-home) describe them. A phone that manages the
+profile cannot change them.
+
+---
+
+## Making it the TV's home
 
 Google TV keeps its own home screen, and the Home button goes there however many home apps are
 installed. **Settings → Turn on Cue: as the default home screen** makes Cue: React & Act answer
@@ -2065,7 +1792,9 @@ the same on a Google TV without a vendor's changes, such as the Chromecast with 
 has not been tried. Should a future Google TV rename the parts of its home screen, Home keeps
 working, but Back on the Assistant's results may lead to Google TV's home screen again.
 
-### YouTube in Continue watching
+---
+
+## YouTube in Continue watching
 
 YouTube's app for TVs does not tell the TV what you watch, so its videos never show up in Continue
 watching by themselves. **Settings → Turn on YouTube resume detection** brings them in: a YouTube
@@ -2167,13 +1896,717 @@ a YouTube update may change what its app reports, which the switch then says.
 
 ---
 
+## Profiles
+
+Every Google TV profile is a user of its own on the TV, and the launcher runs separately in each:
+its own dock, filters, genre, accent, scenes, key and paired phones, and Continue watching shows
+that profile's progress only. The profile button opens *Who's watching?*: **Switch profile…** opens
+Google TV's own chooser where the TV has it, and **Manage profiles…** the TV's settings for them;
+the launcher never switches profiles by itself. In a child's profile — one where accounts cannot be
+added, as in a restricted profile — the News row starts on *Family*, and the Apps section shows only
+the apps that profile is allowed. Whether Google TV's own kids profile lets another launcher run is
+not known yet.
+
+The two switches of the settings work per profile too, as
+[Making it the TV's home](#making-it-the-tvs-home) and
+[YouTube in Continue watching](#youtube-in-continue-watching) describe.
+
+---
+
+## Scenes
+
+A scene switches the launcher's look: which apps the dock shows, whether Continue watching, News and
+Inputs are on Home, the default genre of News and the accent colour. It switches on at its time —
+*Friday and Saturday 20:00–23:30* — or by hand, and with several on at once the one with the highest
+priority wins; with none on, the launcher wears the look you set. A movie evening, say, can bring a
+dock of the film services, a thriller row and a darker blue on Friday nights, while a scene switched
+on by hand for the children leaves YouTube alone in the dock and hides Continue watching. Scenes are
+made on the phone and carried to the TV by it — see [Manage from phone](#manage-from-phone) and, on
+the phone, [TVs](#tvs). The format of a scene is in
+[docs/scenario-format.md](docs/scenario-format.md#tv-scenes).
+
+**Settings → Scenes** lists the profile's scenes, each with when it switches on. The one in force is
+marked *In force*; another one that is on, but outranked, is marked *Active*. OK on a scene that can
+be switched on by hand asks for how long — **For 1 hour**, **For 3 hours**, **Until midnight** or
+**Until I switch it off** — and OK on it again switches it off. A scene switched on by hand stays on
+when the TV restarts, until its time is up. When the scene also has a time — *Friday 20:00–23:30 and
+switched on by hand* — it can be switched on only within that time and goes off when the time is
+over, whatever was chosen: switched on one Friday until you switch it off, it goes off at 23:30 and
+stays off the next Friday until you switch it on again. OK on a scene that switches on by its
+conditions alone, or on one that applies when no other does, just says so. Holding OK offers
+**Delete the scene**. Without any scene the page says *No scenes yet · you'll create them on your
+phone*.
+
+While a scene sets the dock, holding OK on an icon says whose dock it is and offers
+**Edit the base dock**: your own dock then takes its place, with its usual options, until you leave
+the dock — for a row, the header or a panel — and your changes show once the scene ends. When the
+scene's dock is empty, holding OK on **All apps** offers the same. A move you are making in your own
+dock is cancelled when a scene's dock takes its place. Adding and removing apps in the Apps section
+changes your own dock as well. While a scene sets the accent or the genre, the settings say so under
+**Accent colour** and **Default genre**, and what you choose there applies once the scene ends. The
+News row shows the scene's genre in the meantime: a genre you picked on the row before comes back
+when the scene ends, and one you pick on the row while the scene is on lasts only as long as the
+scene. A scene that hides Continue watching lets the dock and News move up into its place. A scene
+can hide Inputs too, but it cannot bring the row while it is off in the settings.
+
+---
+
+## Manage from phone
+
+A phone can look after a TV profile: its scenes, the dock, the accent colour, the Inputs row and the
+News settings, the key included. The TV keeps all of it and stays in charge; the phone only edits it
+and carries it over, directly over your home network, with nothing in between — no account, no
+server, no cloud. [TVs](#tvs) describes the phone's side.
+
+**Settings → Manage from phone** shows a code for this profile. Scanning it with Cue: React & Act on
+the phone pairs the two; the code works once, and while the page stays open it shows a new one for
+the next phone. It is gone as soon as you leave the page. Below the code the page lists the phones
+paired with the profile, each under the name it gave and with the day it paired, and OK on one
+offers **Remove**, which ends its access at once. A profile takes up to eight phones. Each profile
+pairs on its own: a phone paired with *Main profile* cannot touch the children's.
+
+The phone reaches the TV only while the TV is on its home screen and on the same network, and only
+while a phone is paired with that profile or the code is on screen; the moment you open an app, the
+TV stops listening. A change made on the TV and one made on the phone never overwrite each other
+unseen: when the TV's settings changed since the phone last read them, the phone is told to read
+them again before it saves.
+
+In a child's profile — one where accounts cannot be added — the page first asks for a parent PIN of
+4 to 8 digits, chosen the first time and typed twice. Whoever opens the page first in that profile
+chooses it, so open it yourself when you set the profile up, before a child can. After five wrong
+tries it locks for half a minute, and for longer with every further wrong try; changing the TV's
+clock does not shorten a lock, and restarting the TV may start it over, even one that had run out,
+until the right PIN is typed. **Parent PIN for the code** on the page turns that off, for a
+household where a PIN gets in the way. A forgotten PIN is reset by clearing the launcher's storage
+in the TV's settings, which also removes that profile's paired phones and the rest of its settings.
+
+---
+
+## TVs
+
+Cue: React & Act on the phone can look after Cue: React & Act on a TV: the scenes of a TV profile,
+its dock, its accent colour, the Inputs row and the News settings. The TV keeps all of it and stays
+in charge; the phone edits a copy and carries it over, directly over your home network — no
+account, no server, no cloud. Open it under **Launcher settings → Scenarios → ⋮ → TVs**.
+
+### Adding a TV
+
+On the TV, open **Settings → Manage from phone**; it shows a code. On the phone, tap **Add a TV**,
+then **Scan the code** — the camera is asked for only now, runs only while that screen shows it, and
+keeps nothing it sees. If you allow it *Only this time*, Android takes the permission back a little
+after you leave Cue: React & Act and restarts the launcher to do it, so the home screen loads once
+more; *While using the app* avoids that. Without a camera, or if you would rather not allow it,
+**Enter the code manually**: the TV shows the code only as a QR code, so read it with another QR
+reader — another phone's camera, for example — and paste the text it finds, which starts with
+`cuetv:pair`. Below the field the phone says whose code it is, or that it is not one; **Pair** pairs
+the phone with that profile and reads its settings at once. When a pairing fails, the scanner comes
+back for the next code. A code works once and only while it is on the TV's screen. Each profile
+pairs on its own, so a TV with a children's profile appears twice when you pair both.
+
+The phone needs **local network access** to reach the TV, asked for on the same screen. Without it
+your edits still wait on the phone, and the screen says what is missing.
+
+### Editing a profile
+
+Tap a TV in the list to edit its profile:
+
+- **Scenes** — each with its conditions, **+ New scene**, and a tap to edit or delete one.
+- **Dock** — the TV's apps in order, from the apps the TV reported, with their names.
+- **Look** — the accent colour, from the TV's own palette, and **Inputs row**.
+- **News** — the genre, from the TV's list, and the catalogue country. **API key** shows what the
+  TV says of its key — set and working, turned down, unreadable, or none — and takes a new one. The
+  key goes to the TV only, which seals it on arrival; it never comes back to the phone, which keeps
+  it sealed only until the TV has it.
+
+A scene is made in the phone's own scenario builder, narrowed to what a TV measures: a **Time
+window** and **Switched on by hand**, or no conditions at all for a look that applies when no other
+scene holds. Below the conditions and the priority, **What the scene changes** sets each part of the
+look — the dock, the rows on Home, the News genre and the accent — or leaves it as set on the TV.
+For example: a scene *Afternoon* from 15:00 to 17:00 that puts two kids' apps in the dock and turns
+the accent pink takes over the TV in that window, and the TV's own look comes back at five.
+
+### Saving to the TV
+
+Every change is kept on the phone at once, and the TV gets it with **Save to TV**, or the next time
+you open **TVs** while the TV answers; nothing syncs in the background. A TV answers only while it
+is on, shows the Cue: React & Act home screen and is on the same network as the phone. The chip next
+to each TV says where it stands:
+
+- **Synced** — the TV has everything edited here.
+- **Waiting for the TV** — your edits are on the phone and go over at the next contact.
+- **Conflict – reloaded from the TV** — the settings changed on the TV, or from another phone, after
+  you started editing. The TV wins: your edits are dropped and what the TV holds now is loaded, so
+  you make them again if you still want them. Nothing is merged behind your back.
+- **This TV no longer knows this phone** — the phone was removed on the TV. Your edits stay; to
+  manage the profile again, pair once more from the TV.
+
+A TV that removed its last phone and has its code page closed no longer listens at all, so the phone
+then sees it only as not reachable. The same goes while the TV shows another of its profiles: that
+profile listens apart, on a port of its own, so the one you paired with is simply not reachable
+until it is back on the screen.
+
+Before it sends anything, the phone checks your edits against what the TV takes — at most 64
+scenes, a dock of at most 40 apps without one twice, an accent from the TV's palette. Edits that
+fail are not sent: they stay on the phone, and **Save to TV** says what to fix.
+
+### Switching a scene by hand
+
+A scene with **Switched on by hand** that is already on the TV offers **Switch on at** *the TV*:
+for an hour, for three hours, until midnight or until switched off. This goes to the TV at once and
+never waits in the queue — when the TV cannot be reached, nothing is switched and the phone says so.
+While it is on, **Switch off** ends it.
+
+### Unpairing
+
+**Unpair** at the bottom of a profile removes the phone from the TV and the TV from the phone;
+edits that did not reach the TV are lost. When the TV cannot be reached, the phone offers **Remove
+from this phone** instead, and the TV keeps listing the phone until you remove it there too, under
+**Settings → Manage from phone**.
+
+---
+
+# On a watch
+
+The watch app of Cue: React & Act puts your scenarios on the wrist. It works together with the phone
+launcher and does nothing on its own: the phone decides what holds, sends the watch what to show,
+and runs what you tap there. On the watch you get:
+
+- the **Cue:** widget beside the watch face, which shows the scenario that holds right now and opens
+  the watch app, and the watch app's list of every scenario that holds, where you act on them;
+- icons that run on the phone while it stays in your pocket — Do Not Disturb, a Home Assistant
+  action, *Lock the Mac* — or open an app or a link on the watch or on the phone's screen;
+- Home Assistant states kept current while the watch app is open;
+- *Remember the place* read by the watch itself, and the way back to it;
+- a watch face of its own, **Cue: Watch**.
+
+It needs a watch with Wear OS 7 or newer, paired with the phone in the watch's own companion app. It
+speaks English and Czech, following the watch's language, which the watch takes from the phone. To
+set it up:
+
+1. Install the watch app, see [Install on a watch](#install-on-a-watch).
+2. Open it on the watch once, so that the phone learns the watch is there.
+3. Add the **Cue:** widget to the watch, see [The Cue: widget](#the-cue-widget).
+4. Choose **Both** or **Watch only** for a scenario in the builder, see
+   [Scenarios on the watch](#scenarios-on-the-watch).
+5. If you like, pick the **Cue: Watch** face, see [The watch face](#the-watch-face).
+
+## Install on a watch
+
+On the phone, **Watch** in the Scenarios tab's **⋮** menu lists the watches connected to the phone
+and whether each has the watch app, and offers **Install on watch** where it has not. That opens
+Google Play on the watch, or on the phone, where you choose the watch to install it on. The watch
+app is the Wear OS side of the phone's listing on Google Play and comes from there once it is
+published; the [closed test](#download-and-install) then covers it too.
+
+Until then, or to test a build, sideload the signed watch APK attached to a
+[release](https://github.com/jaroslav-sazma/cue-launcher/releases): on the watch, turn on the
+developer options — tap the build number in its *About* settings seven times — and in them **ADB
+debugging** and **Wireless debugging**, pair from a computer on the same Wi-Fi with
+`adb pair <ip>:<port>` and the code the watch shows, connect with `adb connect <ip>:<port>` and run
+`adb install` with the APK. The watch app talks only to a phone launcher signed with the same key,
+which every copy from Google Play and from the releases here is.
+
+---
+
+## Scenarios on the watch
+
+Scenarios can show on the watch too. Once a watch with the watch app of Cue: React & Act has
+answered this phone — when you open the app on the watch, or when **Watch** in the Scenarios tab's
+**⋮** menu finds it — the builder's step *Priority and position* starts with **Where it shows**:
+**Phone**, **Both** or **Watch only**. Without such a watch the choice stays hidden, and a scenario
+simply shows on the phone. On the watch a scenario shows in the watch app's list, and in its Cue:
+widget while it comes first, in the same order as on the phone — scenarios with conditions first,
+then the higher priority — but in one queue for every size. *Watch only* leaves the scenario off the
+phone's home screen, so it takes no slot there and has no position. The scenario list marks a
+scenario on the watch with a small watch next to its priority.
+
+The phone decides everything and sends the watch what to show and until when, and the watch never
+shows what no longer holds. So only what the phone can keep current even while you are not using it
+goes to the watch; for anything else the watch choices are greyed out, with the reason under them:
+
+- **Tiles**: an icon with an action, text only, text with two icons and four icons. The clock,
+  calendar and media widgets, app widgets and large tiles stay on the phone.
+- **Conditions**: every event — a set time, the alarm, a notification or its end, a Bluetooth device
+  disconnecting, a Home Assistant event, a remembered place; time windows and calendar events, whose
+  times the watch is told ahead; and the states whose every change the phone hears of while the
+  watch is connected: a Bluetooth device connected, Do Not Disturb, the Mac nearby or locked.
+- **Charging, the vault unlocked, Wi-Fi, headphones or speaker, something playing, a Home Assistant
+  state** and the ringer modes other than Do Not Disturb can change without the phone hearing of
+  it. They can still decide whether an event shows — a notification *while on home Wi-Fi* — as long
+  as that event's tile leaves within 15 minutes: *How long it stays visible* at 15 minutes or less,
+  with an end event too. For "at home", a Home Assistant zone event works on the watch.
+- **Texts** may carry what the event brought — values from a notification, from a Home Assistant
+  event or a remembered place — and a Home Assistant state, which the watch app keeps current while
+  it is open, see [Home Assistant states on the watch](#home-assistant-states-on-the-watch). A
+  notification's title and text reach the watch whatever the phone's lock screen hides of them and
+  whether or not Wear OS passes that app's notifications to the watch, so show on the watch only the
+  notifications you would read on your wrist.
+- **Actions**: all but *Unlock the vault*, since the watch never unlocks the vault. On the watch
+  *Unlock / lock the vault* and *Lock the vault* both lock, and are never greyed out: the watch does
+  not know whether the vault is open, and locking a locked vault does nothing.
+
+The watch is told the next 48 hours ahead — time windows, calendar events and set times — so it
+switches tiles on and off on time by itself. A set time whose tile waits for an event to end it
+reaches the watch only once the phone has shown it. Should the phone send nothing for 48 hours, the
+watch drops what it was told ahead rather than show something stale. Everything else reaches the
+watch as it happens, usually within a second: an event, a state the watch shows changing, a tile you
+close on the phone, which then stays closed on the watch too. A notification that keeps changing,
+such as a download's progress, reaches the watch at once and then at most every 10 seconds, its
+latest state always last; a new notification, one that goes away and a change of Do Not Disturb are
+never held back by it. What wakes the phone for that is listed under
+[Battery and background](#battery-and-background).
+
+If you later change a watch scenario so that it no longer qualifies, the builder says why and does
+not save the change until you choose **Phone** or undo it; leaving the scenario before that asks
+whether to go back and fix it or discard the changes.
+
+> **Doorbell on the wrist.** A Home Assistant event `doorbell` for two minutes, *Someone is at the
+> door* with two icons, *Camera* and *Open gate*, the gate asking before it opens. On **Both**, the
+> ring shows on the phone and on the watch. Ready in
+> [`fixtures/scenarios/watch-doorbell.json`](fixtures/scenarios/watch-doorbell.json).
+
+---
+
+## The Cue: widget
+
+The watch shows your scenarios in one widget, **Cue:**, in the row of widgets beside the watch face.
+Watches do not let an app put a widget there itself, so add it once: on the watch face swipe left to
+the widgets, touch and hold one of them (or the empty page), tap **+**, scroll down to **Cue:** and
+tap it. The list offers **Cue:** only while it is not in the row yet, since the row holds one of
+each. That is how it goes on the Wear OS 7 emulator; a watch can word the steps a little
+differently. Where the widget sits in the row is up to you. Its size depends on the watch: the
+emulator adds it in one size only, and where a watch offers a small size, the icon and the name
+share one line there.
+
+The widget works like a launcher's icon for your scenarios. It shows the first scenario that holds
+right now, in the watch's queue: the icon of its first button — or the Cue: mark for a tile without
+buttons — in the scenario's colour, and the scenario's name. When more scenarios hold at the same
+time, a round **+2** (or however many more there are) shows at its right edge. The widget has no
+buttons of its own: a tap anywhere on it opens the watch app at the top of its list, where the
+scenario the widget showed comes first, and you act on it there, see
+[The watch app](#the-watch-app).
+
+Keep the names and labels of scenarios meant for the watch short: the widget has two lines for the
+name, one in the small size, and a longer name ends in *…*; the watch app has two lines for a cell's
+label and three for a wide button's.
+
+The widget switches scenarios on time by itself, even with the phone out of reach: a time window or
+a meeting shows up and goes away on its own, to the second. Only after the watch has moved to
+another time zone, or within minutes of a change to or from daylight saving time, can a switch come
+up to a few minutes early or late, until the phone next sends its scenarios. The widget plans the
+next eight timed scenarios ahead; any further one is still counted in the **+2** and shown in the
+list. With no scenario holding, the widget shows the Cue: mark and *Nothing on right now*. Without
+the phone in range it shows *Phone not in range* instead of any scenario, since nothing in the list
+would work without the phone; it fills again when the phone is back. The one exception is a
+remembered place: with Google Maps on the watch, the widget keeps the scenario that shows it, and in
+the watch app *Show the remembered place* walks you there without the phone, the other icons on its
+card greyed out. The watch cannot learn without the phone that you have driven off since, so the
+place stays until the watch hears from the phone again, at most for the 48 hours it was told ahead.
+The watch app shows *Phone not connected* under it and **Try again** to look for the phone. If the
+phone has no Cue: React & Act, or one too old or too new for the watch app, the widget says so, and
+tapping it opens the watch app, which offers the install or the update.
+
+---
+
+## The watch app
+
+The watch app is where you act on your scenarios. It opens on the list of every scenario that holds
+now, the one the widget shows at the top, each as a card with what its tile shows on the phone — its
+texts and its icons, without the scenario's name — and a scenario with the 1×1 *Icon with an action*
+as that one button alone. It opens at the top whether you start it from the widget or from the
+watch's list of apps, and a tap on the widget while it is open brings you back to the top. An icon
+you cannot use at the moment is greyed out — *Lock the Mac* while the Mac is not nearby. Scroll with
+a swipe or the crown, and swipe right to close it. The list follows the phone while it is open — a
+scenario that starts appears and one that ends goes — and asks the phone for the latest each time it
+opens.
+
+> **A widget for the morning.** *Home controls* with four icons, *Watch only* and no condition, sits
+> in the widget all day. A time window from 8:00 to 8:30 with *Stand-up in room 4* takes the widget
+> over at 8:00 and hands it back at 8:30, and meanwhile the widget shows **+1**; a tap on it opens
+> the list with the stand-up first and *Home controls* under it.
+
+---
+
+## Tapping on the watch
+
+An icon in the watch app does what the same icon does on the phone, and where it does it depends on
+the action. The watch only says which icon you tapped; the phone runs what its own scenario has
+there now, and only if that scenario still shows on the watch and the icon is still the one you
+tapped. A scenario that has just ended answers *No longer available*. If the icon changed on the
+phone since the watch drew it — you renamed it, gave it other actions or put the icons in another
+order, or the scenario came again with other values — nothing runs: the watch says *This changed on
+your phone. Try again.* and fetches the new card. A tap is never saved for later: with the phone out
+of reach it ends with *Phone not in range*, and nothing runs when the phone comes back. On a locked
+watch, a tap on the widget asks you to unlock the watch before the app opens.
+
+- **What the phone does by itself** — the ringer and Do Not Disturb, the flashlight, a Home
+  Assistant action, *Lock the Mac*, locking the vault — runs on the phone without touching its
+  screen. The watch app shows a progress indicator while the phone works on it and **Done** once it
+  is done. If it fails, the watch says why in a line: *Home Assistant didn't respond*, *The Mac
+  didn't respond*, or *Open Cue: on your phone to finish this* when the phone needs you for it — a
+  permission it has not been given yet, such as access to Do Not Disturb, or the vault's settings.
+- **Opening an app or a link** tries the watch first. An app installed on the watch opens there, and
+  a link opens there when an app on the watch takes it: with Google Maps on the watch, a `geo:` or
+  `google.navigation:` link and *Show the remembered place* start walking directions on the wrist.
+  Anything the watch cannot open goes to the phone's screen, as below.
+- **What needs the phone's screen** — the quick settings panels, the system settings, the TV remote,
+  an app's shortcut or screen, an app in the work profile — opens on the phone: the watch shows
+  *Check your phone*, the phone's screen turns on and the action runs there. On a locked phone the
+  unlock prompt comes up first and the action runs once you unlock; if you do not unlock within a
+  few seconds, nothing runs. The watch hands the phone a link for it that works once and only for a
+  minute, so a link left over from an earlier tap does nothing.
+- **An action that asks you to confirm** — a Home Assistant action with confirmation — asks on the
+  watch: *Open gate?* under the scenario's name. Pinch twice with your thumb and index finger to
+  confirm, or turn your wrist away and back to cancel; on a watch that does not detect these
+  gestures, or if you prefer, tap ✓ or ✕. The confirm button turns into a pinching hand to remind
+  you of the gesture, a few times at most. This takes the place of the fingerprint the phone would
+  ask for, so the watch asks only if it has a screen lock — a watch you take off locks itself — and
+  without one it refuses with *Set a screen lock on this watch to confirm actions on it*. *Unlock
+  the vault* is never offered on the watch.
+
+> **The gate from the wrist.** *Doorbell on the wrist* with its two icons, *Camera* and *Open gate*,
+> the gate asking to confirm. A tap on the widget opens the watch app with the doorbell on top. The
+> camera's link opens on the watch if its app is there, otherwise on the phone's screen. *Open gate*
+> asks *Open gate?*; a double pinch opens it, **Done** follows, and *Opening*, then *Open*, shows
+> under the icon, without the phone leaving your pocket.
+
+---
+
+## A screen lock on the watch
+
+The phone takes a tap on the watch for yours, as it takes a tap on its own screen. Whoever holds the
+watch unlocked — or at all, on a watch without a screen lock — can therefore run every icon that
+does not ask you to confirm, such as a Home Assistant action without confirmation, Do Not Disturb,
+the ringer, the flashlight or *Lock the Mac*, and sees the Home Assistant states the watch app
+shows. Distance does not stop them: a watch with Wi-Fi or a mobile connection of its own reaches the
+phone through Google's servers when it is far from it. An action that asks you to confirm is still
+refused on a watch without a screen lock.
+
+So set a screen lock on the watch: a watch you take off then locks itself and runs nothing until it
+is unlocked. If the watch is lost, **Remove watch**, below, takes every scenario off it, so a tap
+from it runs nothing; unpairing it in the watch's companion app on the phone cuts it off from the
+phone altogether.
+
+---
+
+## Home Assistant states on the watch
+
+While the watch app is open, the Home Assistant states its cards show stay current, as on the
+phone's tiles. A Home Assistant icon without an icon of its own follows its entity — the gate's icon
+opens with the gate — and the state stands under its label, *Open*, *Closed*, *On* or *Off*, in the
+accent colour while it is active. A text with `{ha:sensor.outside_temperature}` shows the value as
+it is now. The watch asks the phone every 3 seconds, and every second for 10 seconds after you tap
+such a card, so the gate's *Opening* and *Open* follow your tap. The phone reads the states from
+Home Assistant the way it does for its own tiles — the same addresses at home and away, the same
+sign-in — once for each question, and keeps no connection open for it; the watch never talks to Home
+Assistant itself. A card whose Home Assistant buttons only run scripts or scenes, with no state in
+its texts, asks for nothing, and neither does a value the event itself brought. Common states are
+named in the watch's language — on, off, open, closed, opening, closing, locked, unlocked,
+unavailable, unknown, home, away, playing, paused, idle, heat and cool — any other as Home Assistant
+names it.
+
+When the phone does not answer — it is out of reach, or Home Assistant cannot be reached from it —
+the icon goes back to its usual one, the state under the label goes, and a value in a text shows as
+*–*. A state the phone read more than 10 seconds ago is never shown. Once you leave the watch app,
+the watch stops asking. The widget shows no states, only the scenario's name.
+
+---
+
+## Parking from the wrist
+
+*Remember the place* on the watch reads where the watch is, on the watch, so the phone can stay in
+your pocket; [Where did I park](#7-where-did-i-park) is a ready pair of scenarios for it. A tap
+shows *Asking your phone…* while the phone checks that a scenario waits for a place — if none does,
+the watch says *No scenario is waiting for a place right now* — then *Finding where you are…*, which
+takes up to 20 seconds and keeps the screen on meanwhile, and *Place saved* once the phone has it.
+The first time, the watch says why it needs its location before Android asks for it: **Continue**
+leads to Android's question, and swiping back leaves it unasked. Keep **Use precise location** on:
+the approximate location can be kilometres off, too far to find a car by, so with only that allowed
+the watch says *Precise location needed* and offers its settings, as it does once the location has
+been refused for good. A position still rougher than 150 metres, or one that does not say how
+precise it is, is not saved either: the watch says it knows only roughly where you are, and you try
+again in the open.
+
+Wear OS may take the position from the phone while the watch is connected to it, otherwise from the
+watch's own GPS. Leaving the screen while it searches gives the search up. The phone then saves the
+place as if you had tapped the tile there, and runs any other actions of the icon after it. An icon
+that also opens something on the phone's screen, or asks you to confirm, still answers *Open Cue: on
+your phone to finish this*, and you tap it there. As soon as the phone has saved the place, the
+widget and the list switch to the scenario that waits for it, such as *Where I parked*.
+
+With Google Maps on the watch, *Show the remembered place* starts walking directions on the wrist,
+even with the phone out of reach, as [the widget](#the-cue-widget) describes; without Maps on the
+watch it opens on the phone.
+
+---
+
+## The watch face
+
+The watch app brings its own watch face, **Cue: Watch**, in English and Czech; its language follows
+the watch, which takes it from the phone. Installing the watch app adds it to the watch, and
+updating the app updates the face. To use it, touch and hold the current watch face, swipe to **Add
+new** and pick **Cue: Watch**.
+
+The face looks like a watch with layers under its glass: a ring of clear glass around the edge, a
+dial with a sunburst finish, and on it a plate of milk glass that carries the time in large digits,
+the hours above the minutes. The hours always have two digits (08:15), the time is in 24 hours, and
+the hands sit on top. Left of the plate are the readouts: the weather icon and the temperature, the
+steps, the heart rate and the battery. The temperature is in the unit the watch takes from the phone
+— **Temperature** under the phone's *Regional preferences*, or its region's default: *29°* in
+Celsius, *84°F* in Fahrenheit. Without weather data the temperature reads `--°` under a crossed-out
+cloud, and without a heart-rate reading the heart rate reads `--`. Right of the plate are the day of
+the week and the date, the date in the accent's colour.
+
+Touch and hold the face and tap the pencil to change its settings:
+
+| Setting | What it does |
+|---|---|
+| **Accent** | the colour of the minute and second hands, the hub, the heart and the date: *Mint* (the default), *Turquoise*, *Blue*, *Green*, *Orange*, *Gold*, *Pink* or *Violet*. With *Orange* the date is a lighter orange, so it stays easy to read. |
+| **Depth on tilt** | *Off*, *Subtle*, *Medium* (the default) or *Strong*: how far the layers move apart as you tilt the watch. Tip the edge at 3 o'clock towards you and the dial slides right under the ring, the ring narrows on that side and widens on the other, where its inner wall shows; the shadows shift with the light, and a soft reflection of a lamp glides across the cover glass the other way. Held as you normally read it, the face rests in the middle, and it keeps still through the first couple of degrees; the layers reach their furthest at about 27° from there. Every level but *Off* reads the watch's motion sensor while the screen is on; *Off* leaves the face completely still, without the reflection, and reads no sensor at all. When the watch dims, nothing moves whatever the setting. |
+| **Dial rotation** | *Tilted right 10°* (the default), *Straight* or *Tilted left 10°*: the plate, the digits, the readouts and the date turn by that much, which reads straighter on a wrist that is rarely turned exactly towards the eyes; *Tilted left* suits the watch on the right hand. The ring and the hands stay as they are. |
+
+When the watch dims, the face turns black and keeps only outlines: the digits, the edge of the
+plate, the hour and minute hands, the readouts and the date in muted colours, and no second hand.
+
+---
+
+## Battery on the watch
+
+On the watch, Cue: React & Act does nothing while you are not looking at it. The widget is drawn
+when the watch shows it, from what the phone last sent, and switches scenarios on time from the plan
+it was given, without waking anything; a tap on it only opens the watch app. The watch app looks for
+the phone only while it is open, and asks the phone for Home Assistant states only while it is open
+and shows one. Something new from the phone wakes the watch app for a moment to store it, a tap
+lasts only until the phone has answered, and *Remember the place* reads one location per tap, only
+while its screen is open. The watch face reads the motion sensor only for *Depth on tilt*, only
+while the screen is on, and not at all with *Off*. On the phone, a connected watch adds a few short
+wake-ups, described under [Battery and background](#battery-and-background).
+
+---
+
+## Removing the watch
+
+If you stop using the watch, **Remove watch** at the bottom of **Watch** in the Scenarios tab's
+**⋮** menu makes this phone forget it. The button is there only once a watch with the watch app has
+answered the phone. Before anything happens it lists what will change:
+
+- Scenarios set to **Watch only** are deleted; the list names them, or says there are none.
+- Scenarios set to **Both** stay on the phone alone.
+
+The builder then no longer shows **Where it shows**, the phone stops the wake-ups and the sending it
+did for the watch, and a watch still connected shows nothing in its Cue: widget. The phone is left
+as if it never had a watch until a watch with the watch app is heard from again: when you open the
+app on the watch, when the watch connects to the phone again, or when **Watch** finds it. Then
+**Where it shows** comes back; the deleted scenarios do not.
+
+---
+
+# Reference
+
+## Backups and sharing
+
+### The Backups tab
+
+*Launcher settings → Backups* exports **the whole configuration** — scenarios, the home screen, both
+docks, the widget page and every setting, for moving to a new phone — or **only the scenarios**, in
+a form another phone can read. **Restore** takes either kind of file and shows what it holds before
+anything changes. A single scenario is exported from its menu in the scenario list, and *⋮ → Import*
+on the *Scenarios* tab adds scenarios from a file.
+
+Restoring a whole configuration **replaces** the home screen, the docks, the widget page, the
+appearance, the gestures, the hidden apps and the media widget's player; scenarios are only ever
+**added** alongside the ones you have, never overwritten. The preview names everything that will
+change.
+
+### Placeholders and portability
+
+Anything tied to one phone — a widget, a Bluetooth device, a Wi-Fi name — is exported as
+`{{PLACEHOLDER:<key>}}`, and a short wizard asks for it after the import. A scenario with an
+unfilled placeholder is imported **switched off**, with a `!` badge, rather than rejected.
+
+**The Home Assistant addresses, the sign-in or token and the pairing secret are never part of a
+file, and neither is anything of the Mac bridge or of the vault:** the bridge's pairing stays on the
+phone it was made on and a restore leaves it as it is, so on a new phone or after a reinstall you
+pair with the Mac again and set the vault up again with its file and master password. A *Mac nearby*
+or *Vault unlocked* condition travels with its scenario. Everything else is exported as it is, and
+is worth a look before you share a file: scenario names, the apps a notification condition listens
+to and the text it looks for, Home Assistant entity ids and service data, links (a `tel:` link
+carries the number), app shortcut ids (a messaging app's shortcut often names a contact), and — in a
+whole configuration — the home screen layout, folder names and the list of hidden apps.
+
+A file can come from anywhere, so the launcher takes it only when an app hands it over with access
+granted, never as a `file:` path or from a web page. A file that overdoes it — a value longer than
+its field allows, JSON nested absurdly deep — is refused with the field named. The preview lists
+what every tile will **do**: each action with its real target — an app screen with its package and
+class, a shortcut with its id, a Home Assistant call with its service, its target and every `*_id`
+in its data, and a link with the app and the address it opens — with a link the launcher would
+refuse marked as such. A Home Assistant call that will run without a confirmation prompt is marked
+in red, because the file decides that, and so is a *TV remote* on a phone without the Google TV
+app.
+
+### The scenario file
+
+Every file is plain JSON in one format, `schemaVersion 1` — the same for a backup, a shared scenario
+and the examples in [`fixtures/scenarios/`](fixtures/scenarios/), so a file can also be written or
+edited by hand. The format, with every condition, content and action, and the checks an import runs,
+is described in [docs/scenario-format.md](docs/scenario-format.md). The same format describes the
+[scenes](#scenes) of the TV launcher; a phone leaves the scenes in a file out of its import and says
+how many it left.
+
+---
+
+## Permissions
+
+Setup asks for nothing. Every permission is requested **just in time** — when you set up the thing
+that needs it — and never before the launcher has said what it reads and what for: next to the
+button that asks, or in a short dialog with **Allow** (or a button to the settings screen it needs)
+and **Not now**. *Not now* leaves that feature off and does not ask again until you reach for it
+again. Nothing leaves the phone except the calls to your own Home Assistant, what the Mac bridge
+sends to your own paired Mac, what the TV screen sends to your own paired TVs
+([PRIVACY.md](PRIVACY.md) lists what each carries) and what you hand to another app yourself — a
+shared scenario, an exported file, the description for an AI chat.
+
+Some access has no dialog at all — notification access, Do Not Disturb access, location services —
+only a screen in the system settings. Wherever Cue: React & Act finds such access missing, it offers
+that screen, so you never have to hunt for it. On a phone without such a screen (Android Go leaves
+some out), a message says so and only the feature that needs it stays off.
+
+**Saying no never blocks the launcher.** A denial switches off exactly the feature that depends on
+it; everything else keeps working. You can change your mind in the system settings later, and the
+launcher picks it up the next time you return to the home screen.
+
+| Permission | Asked when | Without it |
+|---|---|---|
+| **Bluetooth** | you set up a *Bluetooth connected* or *Bluetooth disconnected* condition, or a tile that ends when a Bluetooth device disconnects | those conditions cannot be read, so their scenarios never show, and such an end never comes |
+| **Nearby devices** (the same permission as *Bluetooth*) | you find your Mac for the [Mac bridge](#pairing) — usually granted right in the dialog that finds it, otherwise by a button on the same screen | a notification closed or answered on the Mac, and text copied there, reach the phone only while you are in the launcher. Notifications still appear on the Mac, and the rest of the bridge works, but only where the phone and the Mac share a Wi-Fi |
+| **Location** | you pick a specific Wi-Fi network in a condition, fill in *Home Wi-Fi* for Home Assistant, or first tap a tile that remembers a place (approximate is enough for that one) | Android will not reveal the network name, so conditions for a named Wi-Fi never hold; *any Wi-Fi* keeps working. For Home Assistant the launcher falls back to asking whether the paired instance answers on this network; without a paired instance it cannot tell you are home, so an `http://` home address is never used. A tile that remembers a place remembers nothing until it is granted |
+| **Location on the watch** | you first tap *Remember the place* on the watch, which explains why before Android asks; it needs the precise location | the watch says *Without location, Cue: can't remember the place* and remembers nothing; once refused for good, or with only the approximate location allowed, it offers the watch's settings instead. A place can still be remembered on the phone, and everything else on the watch works. With the watch's location switched off it says *Location is off on this watch* |
+| **Location services** (a system switch, not a permission) | same as above | the network name cannot be read and a place cannot be remembered; such a tile opens the location settings |
+| **Calendar** | you add a *Calendar event* condition or the calendar widget, tap a calendar widget without access, or choose its calendars | the condition cannot be evaluated, and the calendar widget shows *Tap to allow*: a tap asks for the access instead of running its action |
+| **Contacts** | you switch on contact search in the drawer (off by default) | the drawer searches apps only |
+| **Notification access** | you add a *Notification from an app*, *Notification ended* or *Something is playing* condition or a tile that ends when a notification arrives, put the media widget in a tile, tap a media widget without access, switch on notification count badges, or pair a Mac (the Mac bridge screen offers it) | those conditions never fire, a tile waiting for a notification stays until its limit or until you close it, icons carry no badges, and the media widget says it has no access, with its buttons greyed out. A sample notification for pulling a value can still be typed by hand. The Mac shows none of the phone's notifications. Home Assistant events are not affected |
+| **Do Not Disturb access** | you pick *Turn Do Not Disturb on* or *off* in the builder, or tap a tile whose sound action was refused for it | that action explains what is missing and offers the settings screen; the other actions on the same tile still run |
+| **Default home app** (a role, not a permission) | never — you choose it at the first start or in the system settings | Android lets only the current home app read app shortcuts, so those sections of the action sheet stay empty with a note, and long-pressing an icon offers no shortcuts. Everything else works |
+| **Local network** | your Home Assistant address is a local one and you did not pick the instance in *Find my Home Assistant*, you pair a Mac, or you open [TVs](#tvs) | since Android 17 a local address cannot be reached without it: everything goes to the away address, and the launcher says why. Picking the instance in the system picker needs no permission. A Nabu Casa or other public address is unaffected. The Mac bridge cannot pair; a paired phone reaches the Mac over Bluetooth only, and the bridge screen says why when that does not work either. A TV can be neither paired nor reached; edits to a paired one wait on the phone |
+| **Camera** | you tap *Scan the code* while adding a [TV](#tvs) | the TV's code is typed in instead, which pairs the same way |
+| **Internet** | never — granted at install, no dialog | used only to talk to Home Assistant, to your paired Mac and to your paired TVs. Without an address and a sign-in, Home Assistant actions and states do not work; events still do, since they do not use it |
+
+No permission is needed for the launcher itself, the static area, the app search, app widgets, the
+next alarm on the clock, or for the time, alarm, charging, headphones and ringer conditions, nor for
+creating scenarios in an AI chat or for the [vault](#vault), which reads only the one file you pick
+in Android's file picker. Three more are granted at install without a dialog: **biometric prompt**
+(to ask the system for a confirmation and get back only yes or no, and to let the vault's key out of
+Android's Keystore), **network state** (to know which network the phone is on) and **expand status
+bar** (for the swipe that opens the notifications). The Mac bridge adds three of the same kind,
+which let Android watch for the paired Mac and let the launcher work with it in the background while
+it is near; none of them does anything until a Mac is paired.
+
+Creating scenarios in an AI chat needs only two entries in the manifest: one that lets the launcher
+see which apps can be the default assistant, next to the Gemini app the drawer's *Ask AI* row
+already names, and a file provider that is not exported — it serves the one description file, and
+only to the app a send grants a one-off read of it.
+
+---
+
+## Battery and background
+
+While you are not looking at it, Cue: React & Act does only what cannot wait. The scenario engine,
+the conditions, the widgets, the calendar and media readers and the Home Assistant connection run
+only while the home screen is on screen; whatever changed in the meantime — an app installed, a
+state that flipped — is caught up the moment you come back.
+
+What still reaches the launcher in the background are the events a trigger cannot learn about later:
+
+- a Bluetooth device disconnecting, and the next alarm changing — each switched off in the system
+  while no scenario starts or ends on it and no tile on the home screen waits for it to end;
+- an event from your Home Assistant;
+- Android reporting that the launcher's own *Do Not Disturb (Cue:)* mode was switched off;
+- notifications, while a scenario starts on one, a tile waits for one to end it, or the badges need
+  them — and only then is the notification listener connected at all.
+
+Each is handled in one short step that measures only the state the fired scenario reads, and the
+launcher goes back to sleep. That measurement stays subscribed for five seconds after the last
+event, so a notification that updates every second does not query everything again each time. A Home
+Assistant state the scenario depends on is read in that step too — only the entities it names,
+giving up after three seconds, without opening a connection that stays. Your location is never
+followed: a place is read once, at the tap, while you are looking.
+
+The [Mac bridge](#mac-bridge), once paired, is the one part that stays longer. While your Mac is in
+range, Android itself keeps the launcher's bridge running: it holds a quiet Bluetooth connection to
+the Mac, passes the phone's notifications to it, and takes closings, replies, copied text and
+whether the Mac's screen is locked from it. Android starts and ends that time as the Mac comes and
+goes. While the Mac is away nothing of the bridge runs, except that, if Android has not ended that
+time yet, the bridge still waits for the phone's Bluetooth to be switched off or on, which costs
+nothing until it happens.
+
+The [vault](#vault) adds no background work: its automatic lock keeps a timer only while the home
+screen or the launcher's settings are on screen, and otherwise is checked only when you come back to
+the home screen or an app reaches into the vault. While it is unlocked, Android wakes the launcher
+when the file manager or a file picker shows the vault or opens a file from it, and only then.
+Locked, or never set up, the vault is switched off, and Android does not even list it.
+
+[TVs](#tvs) add nothing in the background either: the phone talks to a TV only while you have the
+TVs screen open, and closes the connection as soon as you leave it; edits wait on the phone until
+you open it again.
+
+A **watch** with the watch app of Cue: React & Act adds a little, and only while it is connected to
+the phone. Whatever changes what the watch shows — one of the events above, a tile you close on the
+phone, your Mac coming or going — is sent to the watch as the last part of that same short step, and
+the home screen sends it again each time you come back to it, which also keeps the watch's 48 hours
+ahead current. Three states the watch shows reach no other part of the launcher in the background,
+so for them the phone wakes only while the watch is connected and a scenario on the watch reads
+them:
+
+- a Bluetooth device connecting or disconnecting, for **Bluetooth connected** — only the devices
+  those scenarios name, or any device while one of them names none;
+- Do Not Disturb turning on or off, for which the notification listener stays connected;
+- a change in your calendar, for **Calendar event**.
+
+Each needs the permission its condition needs, and each is switched off in the system as soon as the
+phone finds the watch gone or its app removed, the permission taken away, or no scenario on the
+watch reads it any more — or you [remove the watch](#removing-the-watch). The home screen looks for
+the watch only while a scenario on the watch needs one of them, and at most every 15 minutes, and
+switches them on again when it finds the watch back; so does opening the app on the watch. When the
+watch app checks on its phone, asks for what to show, sends a tap or, while it is open, asks for the
+Home Assistant states it shows, the phone answers in one short step and goes back to sleep. A phone
+without such a watch never wakes for any of it. What the watch app does on the watch itself is under
+[Battery on the watch](#battery-on-the-watch).
+
+Android's battery screen can still list **background** time for Cue: React & Act in two cases,
+neither of which costs anything by itself: the time the screen is off counts as background use of
+whatever was on screen when it went dark, so locking the phone on the home screen adds to it for any
+launcher; and while the notification listener is connected, Android counts the whole time as a
+running service, though the process sleeps between notifications — just like the launcher that comes
+with the phone, which keeps one connected for its notification dots.
+`adb shell dumpsys batterystats app.cue.launcher` shows where the time actually goes.
+
+---
+
+## Privacy and security
+
+- [PRIVACY.md](PRIVACY.md) is the privacy policy: what the app reads, what it stores on the phone,
+  and the only places it sends anything to — your own Home Assistant, your own paired Mac, your own
+  paired TVs and your own paired watch.
+- [SECURITY.md](SECURITY.md) explains how to report a vulnerability privately and the threat model
+  the launcher is built against. Please do not report a vulnerability in a public issue.
+- [docs/security-audit.md](docs/security-audit.md) records what a security review covered and the
+  state of each area.
+- The Mac app of the [Mac bridge](#mac-bridge) has its own privacy policy and security documents in
+  its repository, [cue-bridge](https://github.com/jaroslav-sazma/cue-bridge), and so has the Mac app
+  of the [vault](#vault), Cue Vault, in [cue-vault](https://github.com/jaroslav-sazma/cue-vault).
+
+---
+
+# The project
+
 ## Download and install
 
 **Requirements.** A phone with **Android 17 or newer**. Older versions cannot install
 Cue: React & Act — there is no build for them and none is planned. It is made for phones: the home
 screen is locked to portrait and the app requires telephony hardware, so tablets, TVs and
 Chromebooks are excluded. For a TV, Cue: React & Act comes as a separate launcher under the same
-listing; see [On a TV](#on-a-tv).
+listing; see [On a TV](#on-a-tv). For a watch with **Wear OS 7 or newer**, a watch app joins the
+phone launcher under the same listing; see [Install on a watch](#install-on-a-watch).
 
 **Google Play.** Cue: React & Act is in a closed test that anyone can join: first the
 [testers group](https://groups.google.com/g/cue-launcher-testers), then the
@@ -2183,10 +2616,10 @@ stayed in its test for 14 days, so joining helps it get there. The Play copy is 
 key as the APKs here, so either updates the other.
 
 **GitHub Releases.** Every [release](https://github.com/jaroslav-sazma/cue-launcher/releases) has
-the signed APKs attached — the phone's and the TV's — each with its SHA-256 checksum. Download
-the phone APK on the phone, open it and allow the installation when Android asks. Then make
-Cue: React & Act the default home app when it offers to, or later in
-*Settings → Apps → Default apps → Home app*.
+the signed APKs attached — the phone's, the TV's and, from the release that brings the watch app,
+the watch's — each with its SHA-256 checksum. Download the phone APK on the phone, open it and allow
+the installation when Android asks. Then make Cue: React & Act the default home app when it offers
+to, or later in *Settings → Apps → Default apps → Home app*.
 
 **Updates.** A newer APK installs over the old one and keeps all its data. Cue: React & Act does not
 check for updates itself — it connects to nothing but your own Home Assistant and Mac — so install
@@ -2244,8 +2677,12 @@ down so it does not have to be worked out again.
   app in its own repository, [cue-vault](https://github.com/jaroslav-sazma/cue-vault).
 - The TV launcher, described under [On a TV](#on-a-tv), with its [scenes](#scenes) and their
   editor on the phone under [TVs](#tvs).
+- The watch app: the Cue: widget and the list of scenarios on a Wear OS watch, taps run on the
+  phone, Home Assistant states kept current in the app, the place remembered from the wrist and the
+  Cue: Watch face — see [On a watch](#on-a-watch).
 
 ### v2
+
 - **Overlay tiles and collapse-to-chip.** The fourth size renders over the whole home screen
   (blurred backdrop, one-gesture dismiss, optional timeout) and collapses into a maximum-priority
   1×1 chip that reopens it. The size already exists in the format and is rejected on import with a
@@ -2302,10 +2739,13 @@ License, or (at your option) any later version (SPDX: `GPL-3.0-or-later`). The f
 [`NOTICE`](NOTICE) adds two terms that section 7 of the GPL allows: a modified version has to be
 marked as different from the original, for example with its own name and application ID, and **the
 GPL grants no trademark rights to the names "Cue:" and "Cue: React & Act" or to the Cue: icon and
-logo**. `NOTICE` also lists the third-party material the app bundles, such as the Material Design
-Icons font by Pictogrammers; their license texts are in [`LICENSES/`](LICENSES/), and both launchers
-show all of them too (on the phone *Launcher settings → Scenarios → ⋮ → About → Open-source
-licenses*, on the TV *Settings → Open-source licenses*).
+logo**. It also gives one additional permission: the phone and watch apps may be combined with
+Google Play services' libraries for the connection between the two, which are not under the GPL.
+`NOTICE` also lists the third-party material the app bundles, such as the Material Design Icons font
+by Pictogrammers; their license texts are in [`LICENSES/`](LICENSES/), and the phone and TV
+launchers show all of them too (on the phone *Launcher settings → Scenarios → ⋮ → About →
+Open-source licenses*, on the TV *Settings → Open-source licenses*); the watch app carries the texts
+in its APK.
 
 Some parts are not under the GPL: the Mac bridge's protocol,
 [`docs/bridge-protocol.md`](docs/bridge-protocol.md), and its test vectors in

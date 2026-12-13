@@ -150,6 +150,7 @@ internal val CHECKS = """
     - the size fits the layout or the launcher widget, the layout has exactly its number of items, and
       every item has an action;
     - `extract` rules as described under "Values from a notification";
+    - with "watch" in `surfaces`, only what its note allows on the watch;
     - every app package, in an action or in a notification, notification_ended or media_playing
       condition, belongs to an `app` line;
     - a `mac` is a device paired with this phone and an `entity` or `stateEntity` one Home Assistant

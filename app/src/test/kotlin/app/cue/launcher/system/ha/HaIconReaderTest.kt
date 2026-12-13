@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import app.cue.launcher.data.ha.HaIconSet
 import app.cue.launcher.data.ha.HaIconTable
 import app.cue.launcher.engine.WallClock
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -24,6 +25,8 @@ class HaIconReaderTest {
 
     private var reachable = true
 
+    private var slowness = 0L
+
     private val asked = mutableListOf<Set<String>>()
 
     private val saved = mutableListOf<HaIconTable>()
@@ -35,6 +38,7 @@ class HaIconReaderTest {
         handshakes = handshakes,
         fetch = { domains ->
             asked += domains
+            delay(slowness)
             if (reachable) table(version, domains) else null
         },
         load = { stored },
@@ -191,6 +195,44 @@ class HaIconReaderTest {
         assertEquals(2, asked.size)
     }
 
+    @Test
+    fun `the watch's request reads a missing table at once, and only once`() = runTest {
+        val reader = reader()
+
+        assertEquals(table("2026.10.1", setOf("cover")), reader.tableWithin(setOf("cover"), budget = 1_000L))
+        assertEquals(table("2026.10.1", setOf("cover")), reader.tableWithin(setOf("cover"), budget = 1_000L))
+
+        assertEquals(listOf(setOf("cover")), asked)
+        assertEquals(listOf(table("2026.10.1", setOf("cover"))), saved)
+    }
+
+    // The watch asks every second or three: a read its budget cut off is not started again by each.
+    @Test
+    fun `a read the watch's budget cuts off waits before it is tried again`() = runTest {
+        slowness = 5_000L
+        val reader = reader()
+
+        assertNull(reader.tableWithin(setOf("cover"), budget = 1_000L))
+        now += 3_000L
+        assertNull(reader.tableWithin(setOf("cover"), budget = 1_000L))
+        assertEquals(1, asked.size)
+
+        now += CUT_OFF_RETRY_MILLIS
+        slowness = 0L
+        assertEquals(table("2026.10.1", setOf("cover")), reader.tableWithin(setOf("cover"), budget = 1_000L))
+        assertEquals(2, asked.size)
+    }
+
+    @Test
+    fun `the watch's request gets nothing without Home Assistant or a domain`() = runTest {
+        val reader = reader()
+
+        assertNull(reader.tableWithin(emptySet(), budget = 1_000L))
+        instance.value = null
+        assertNull(reader.tableWithin(setOf("cover"), budget = 1_000L))
+        assertEquals(emptyList<Set<String>>(), asked)
+    }
+
     private fun table(version: String, domains: Set<String>, instance: String = HOME) = HaIconTable(
         instance = instance,
         version = version,
@@ -203,5 +245,7 @@ class HaIconReaderTest {
         const val HOME = "home"
 
         const val RETRY_MILLIS = 15 * 60_000L
+
+        const val CUT_OFF_RETRY_MILLIS = 60_000L
     }
 }

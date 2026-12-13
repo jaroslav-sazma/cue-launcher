@@ -7,6 +7,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+@Suppress("TooManyFunctions")
 @SingleIn(AppScope::class)
 @Inject
 class ScenarioRepository(private val dao: ScenarioDao) : ScenarioSource {
@@ -22,9 +23,12 @@ class ScenarioRepository(private val dao: ScenarioDao) : ScenarioSource {
 
     // A pinned position is shared, never owned: saving one never touches anybody else's pin. Which
     // of the scenarios on a position is drawn is decided when the bento is laid out.
-    suspend fun save(scenario: Scenario) = dao.upsert(scenario.toEntity())
+    suspend fun save(scenario: Scenario) = dao.save(listOf(scenario))
 
-    suspend fun saveAll(scenarios: List<Scenario>) = dao.upsertAll(scenarios.map(Scenario::toEntity))
+    suspend fun saveAll(scenarios: List<Scenario>) = dao.save(scenarios)
+
+    // Rewrites scenarios that are stored, keeping whatever tile of theirs is showing.
+    suspend fun update(scenarios: List<Scenario>): Int = dao.updateAll(scenarios.map(Scenario::toEntity))
 
     suspend fun delete(id: String): Boolean = dao.deleteById(id) > 0
 

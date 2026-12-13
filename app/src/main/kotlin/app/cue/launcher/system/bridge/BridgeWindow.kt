@@ -15,6 +15,8 @@ import app.cue.launcher.data.bridge.OpenedPairing
 import app.cue.launcher.system.bluetoothConnectGranted
 import app.cue.launcher.system.notifications.NotificationListenerLink
 import app.cue.launcher.system.notifications.NotificationReplySender
+import app.cue.launcher.system.watch.WatchMirror
+import app.cue.launcher.system.watch.WatchTrigger
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -34,6 +36,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
@@ -85,6 +89,7 @@ class BridgeWindow(
     private val rules: MirrorRules,
     private val macLock: BridgeMacLock,
     private val lockMac: BridgeLockMac,
+    private val watchMirror: WatchMirror,
 ) {
 
     private var scope: CoroutineScope? = null
@@ -110,7 +115,20 @@ class BridgeWindow(
         clipboard.open(opened)
         opened.launch { WindowRun(opened, channel).follow() }
         opened.launch { radioStates().collect { channel.trySend(WindowInput.Radio(it)) } }
+        opened.launch { followForWatch() }
         BridgeLog.info("companion window opened")
+    }
+
+    // mac_nearby and mac_locked on the watch are what this window reports, so each change it makes
+    // is put there; a phone that never saw a watch stops at its settings.
+    private suspend fun followForWatch() {
+        combine(nearby.state, macLock.locked) { presence, locked -> (presence != MacPresence.ABSENT) to locked }
+            .distinctUntilChanged()
+            .drop(1)
+            .collectLatest {
+                delay(WATCH_SETTLE_MS)
+                watchMirror.publish(WatchTrigger.STEP)
+            }
     }
 
     // Bluetooth broadcasts may come from the Bluetooth module's own uid, which RECEIVER_NOT_EXPORTED
@@ -129,11 +147,16 @@ class BridgeWindow(
     }.distinctUntilChanged()
 
     fun close() {
-        synchronized(publishing) {
+        val wasPresent = synchronized(publishing) {
+            val present = nearby.state.value != MacPresence.ABSENT
             scope?.cancel()
             nearby.publish(MacPresence.ABSENT)
             macLock.forget()
+            present
         }
+        // The window's own follower is gone with it, so the Mac's going is put in one last step, done
+        // before the service is.
+        if (wasPresent) watchMirror.publishBeforeClose()
         clipboard.close()
         inputs?.close()
         scope = null
@@ -483,6 +506,7 @@ class BridgeWindow(
 
     private companion object {
         const val VIA_GATT = "gatt"
+        const val WATCH_SETTLE_MS = 300L
         val RADIO_CHANGES = IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)
     }
 }

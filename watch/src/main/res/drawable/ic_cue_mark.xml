@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Cue: mark of ic_launcher_monochrome without the icon's safe zone, for the widget's and the
+     app's quiet states; tinted by whoever draws it, the segments keep their alpha rhythm. Filled
+     outlines of cubic curves only: Remote Compose captures neither an arc nor a stroke. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp" android:height="32dp"
+    android:viewportWidth="44" android:viewportHeight="44">
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.36"
+        android:pathData="M8.556,34.526 C2.061,27.313 2.157,16.332 8.777,9.233 L14.675,14.733 C10.907,18.774 10.852,25.024 14.549,29.130 Z"/>
+    <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.62"
+        android:pathData="M33.993,36.751 C26.246,42.805 15.135,41.833 8.556,34.526 L14.549,29.130 C18.294,33.289 24.618,33.843 29.029,30.397 Z"/>
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M8.777,9.233 C15.397,2.134 26.345,1.273 33.993,7.249 L29.029,13.603 C24.675,10.201 18.443,10.692 14.675,14.733 Z"/>
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M34.096,17.536 C34.096,15.846 35.466,14.476 37.156,14.476 C38.846,14.476 40.216,15.846 40.216,17.536 C40.216,19.226 38.846,20.596 37.156,20.596 C35.466,20.596 34.096,19.226 34.096,17.536 Z"/>
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M34.096,26.464 C34.096,24.774 35.466,23.404 37.156,23.404 C38.846,23.404 40.216,24.774 40.216,26.464 C40.216,28.154 38.846,29.524 37.156,29.524 C35.466,29.524 34.096,28.154 34.096,26.464 Z"/>
+</vector>

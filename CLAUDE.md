@@ -2,7 +2,8 @@
 
 Trigger-driven Android launcher "Cue: React & Act" (its Play name; the label under its icon is
 "Cue:"). Kotlin + Compose, applicationId `app.cue.launcher` (phone `:app`, minSdk 37; TV `:tv`,
-minSdk 34). GPL-3.0-or-later.
+minSdk 34; watch `:watch`, minSdk 37 for Wear OS 7, with its pushed default face in `:watchface` and
+the phone↔watch protocol in `:wearcontract`). GPL-3.0-or-later.
 
 ## Hard rules
 - Visuals go through `designsystem` tokens only — no literal colors or dimensions in feature code.
@@ -19,9 +20,13 @@ minSdk 34). GPL-3.0-or-later.
   shared `:designsystem` have minSdk 34 and use no API newer than that (lint guards it). The shared
   `:engine` is plain Kotlin on the JVM without the Android SDK, so it has no Android API to call;
   its own `:engine:lint` runs with lint's default severities, and an app's lint sees it only as a
-  jar. Runtime version checks have no reason to exist anywhere. On the TV's launcher surface the
-  glass design is built from `tv-material` primitives (`Surface`, focus handling); its tokens are
-  held to the design's `tokens.json`, kept as a test resource of `:tv`.
+  jar. The watch launcher's floor is Wear OS 7: `:watch` has minSdk and targetSdk 37 and compiles
+  against API 37.2, which Wear Compose asks for. `:watchface` is a Watch Face Format face with no
+  code at all — the validator rejects any dex — and `:wearcontract`, the protocol both sides of the
+  Data Layer speak, is plain Kotlin on the JVM like `:engine`. Runtime version checks have no reason
+  to exist anywhere. On the TV's launcher surface the glass design is built from `tv-material`
+  primitives (`Surface`, focus handling); its tokens are held to the design's `tokens.json`, kept as
+  a test resource of `:tv`.
 - Comments are kept to a minimum: only workarounds, traps and non-obvious contracts. No descriptive
   KDoc.
 - The scenario JSON (`schemaVersion 1`) is a frozen public contract, described in
@@ -53,27 +58,68 @@ minSdk 34). GPL-3.0-or-later.
   read, until the last one is closed — and its automatic lock keeps one one-shot timer, and only
   inside `ForegroundSession.run()` while a session is open — it fires at the session's limit and is
   armed anew when the session changes; outside `run()` the expiry is checked lazily, when `run()`
-  starts, on every call of the provider and before every read of a descriptor it opened. The one
-  user-started exception is the Home Assistant sign-in, whose loopback server waits behind the
-  browser until its own timeout. The TV launcher, beside its daily News job while a usable key is
-  stored, has three more, and none while both switches are off: the home switch's accessibility
-  service, `CueHomeService`, bound by the system whenever it is enabled in the TV's accessibility
-  settings — past the launcher's confirmation page or there directly — which holds one receiver, of
-  the screen going off and the screensaver starting and stopping, while bound, and acts only once
-  the user has confirmed that page, and then only on Home, on Back on the Assistant's results and on
-  Google TV's home coming to the front; for YouTube resume detection, only while the user has
-  switched it on past its confirmation page, the helper — a separate process under the shell's uid,
-  started over the TV's own adb, one per device and package and owned by the main profile, which
-  ends when its binder is told to stop or by itself once nothing needs it — with its
-  `HelperProvider`, each call one short step admitted for the shell's uid alone, and
-  `HelperBootReceiver`, enabled only while the switch is on in the main profile; and short loopback
-  connections to the TV's adbd, only from the user's Confirm, Try again or Allow it with USB
-  debugging, from a start of the main profile's home screen that brings the helper back or keeps the
-  authorization from lapsing, from its settings page showing while YouTube is on and neither the
-  link nor the helper is known, from a previous build's helper saying hello after an update, which
-  starts this build's own, and from the boot worker that receiver enqueues.
-  `scripts/background-audit.sh` checks this on an emulator, and with `--tv` the TV launcher on a TV
-  emulator, with both switches off, or with `--switches-on` reporting their exceptions.
+  starts, on every call of the provider and before every read of a descriptor it opened. The fifth
+  is the watch link, of which a phone that never saw a watch with Cue: (`watchSeen`) runs nothing
+  but what a watch's own request starts: `WatchLinkService`, bound by Google Play services only for
+  a paired watch's request on a path the phone's manifest lists — the hello, which marks the watch
+  seen and arms the wakes, the content request, answered with a freshly measured content, a tap,
+  which runs the item it names from the phone's own scenario and answers with the result, a place
+  the watch read for an item that remembers it, saved as the phone's own reading would be, and a
+  request for a link to the phone's screen, answered with a single-use token kept in memory for a
+  minute, and a request for the Home Assistant states the watch app shows, whose entities the phone
+  takes from its own scenarios that show on the watch now and reads once through the tiles' own
+  gateway, three requests a second at most — or for a change of the `cue_watch` capability, each one
+  short step that reads only what it answers, done before the callback returns or its answer's task
+  completes, and unbound about 1.5 s later; `WatchOpenActivity`, which the phone's Wear OS app opens
+  for that link at the user's tap on the watch, spends the token at once, asks a locked phone for an
+  unlock and runs the item only once resumed, its work finishing in the process scope; and the
+  watch's wakes, which `WatchWakes` arms only while a watch with Cue: is reachable — it answered the
+  home screen's hello, which the session sends only while a watch scenario needs a wake and at most
+  once in 15 minutes for the same wakes, sent its own, or its capability came — and a watch scenario
+  reads the state, and disarms on the first wake that finds no reachable watch with Cue:, the Data
+  Layer's answer kept for a minute and giving way to the watch's own word that comes while it is
+  asked, when the last scenario that needs one goes, when its permission is gone and when the
+  capability goes, while an answer that does not come leaves them as they are:
+  `WatchBluetoothReceiver`, declared disabled, for `bt_connected`, which returns before building
+  anything for a device no such condition names; the notification listener held for the watch, for
+  Do Not Disturb through `onInterruptionFilterChanged`; and `WatchCalendarJob`, a JobScheduler
+  content-URI trigger on the calendar that schedules itself again as each run ends, before it
+  finishes. Each wake is one short step that puts the watch's content; every other step that can
+  change what the watch shows — the listener's events, the receivers, the bridge's window — puts it
+  as its last part, the window's last one before its service's `onDestroy` returns; the listener's
+  updates of a notification a watch scenario already shows put at most one urgent content in ten
+  seconds, while a new one, a removal, Do Not Disturb and the replay go at once, the wait for the
+  next update ending with the listener's binding; and `ForegroundSession.run()` follows the
+  content's inputs while the home screen is started. On the watch the same holds for the watch app's
+  own entry points, each one short step: the Cue: widget's render, which reads the stored content,
+  what was learnt about the phone's app and, in one query, whether a phone is in range; the Data
+  Layer listener, `WatchListenerService`, bound for the phone's hello at `/cue/hello`, a content it
+  puts at `/cue/content` and a change of its `cue_phone` capability. The widget's tap only starts
+  the app at its first card, and everything else the app does lives behind `LifecycleStartEffect`:
+  it looks for the phone, and asks it every few seconds for the Home Assistant states of the cards
+  it shows, only while it is started, and `PlaceActivity`, which only the app starts, reads one
+  location fix only while it is in front and gives it up when it stops. The one user-started
+  exception is the Home Assistant sign-in, whose loopback server waits behind the browser until its
+  own timeout. The TV launcher, beside its daily News job while a usable key is stored, has three
+  more, and none while both switches are off: the home switch's accessibility service,
+  `CueHomeService`, bound by the system whenever it is enabled in the TV's accessibility settings —
+  past the launcher's confirmation page or there directly — which holds one receiver, of the screen
+  going off and the screensaver starting and stopping, while bound, and acts only once the user has
+  confirmed that page, and then only on Home, on Back on the Assistant's results and on Google TV's
+  home coming to the front; for YouTube resume detection, only while the user has switched it on
+  past its confirmation page, the helper — a separate process under the shell's uid, started over
+  the TV's own adb, one per device and package and owned by the main profile, which ends when its
+  binder is told to stop or by itself once nothing needs it — with its `HelperProvider`, each call
+  one short step admitted for the shell's uid alone, and `HelperBootReceiver`, enabled only while
+  the switch is on in the main profile; and short loopback connections to the TV's adbd, only from
+  the user's Confirm, Try again or Allow it with USB debugging, from a start of the main profile's
+  home screen that brings the helper back or keeps the authorization from lapsing, from its settings
+  page showing while YouTube is on and neither the link nor the helper is known, from a previous
+  build's helper saying hello after an update, which starts this build's own, and from the boot
+  worker that receiver enqueues. `scripts/background-audit.sh` checks this on an emulator, with no
+  watch wake armed, or with `--watch` exactly the armed ones, with `--watch-app` the watch app on a
+  watch emulator, and with `--tv` the TV launcher on a TV emulator, with both switches off, or with
+  `--switches-on` reporting their exceptions.
 
 ## Language
 - Everything written by hand is in English: code, identifiers, comments, commit messages, README,
@@ -86,16 +132,19 @@ minSdk 34). GPL-3.0-or-later.
 
 ## Documentation
 Two prose documents, split by reader, and one reference beside them. `README.md` is the user
-documentation, ordered from the general to the specific: what Cue: React & Act is and how it works,
-the layout, each screen, the settings, scenarios with the catalogs of conditions, content and
-actions, the Home Assistant setup and the examples; then the reference parts (backups, permissions,
-battery) and last download, roadmap and contributing. It is written for someone using the phone:
-plain words, the labels the app shows, and a short example wherever a description alone would not
-make the point; how the code achieves it stays out. `CONTRIBUTING.md` is the contributor
-documentation: building, the rules above in human terms, tests and CI, the build-change table,
-release and baseline profile, the repository layout. `docs/scenario-format.md` is the reference of
-the scenario JSON — every field, the notification value rules, the envelopes and the import checks;
-the README links to it rather than repeating it.
+documentation, ordered from the general to the specific: what Cue: React & Act is and how it works;
+then the phone — its screens, the settings, scenarios with the catalogs of conditions, content and
+actions, the Home Assistant setup, the Mac bridge, the vault, the examples and the AI chat; then the
+TV and the watch; then the reference parts (backups, permissions, battery, privacy) and last
+download, roadmap and contributing. It is written for someone using the phone: plain words, the
+labels the app shows, and a short example wherever a description alone would not make the point; how
+the code achieves it stays out. `CONTRIBUTING.md` is the contributor documentation: getting started,
+the rules above in human terms, the project's structure with an index of where everything is, the
+debug-only hooks and the helper tools under `build/`, working on each part — the watch, its face,
+the TV, the Mac bridge and the vault, with their emulators' traps — tests and CI, translations, the
+build-change table, release and baseline profile. `docs/scenario-format.md` is the reference of the
+scenario JSON — every field, the notification value rules, the envelopes and the import checks; the
+README links to it rather than repeating it.
 
 Prose names the products in full, so they never blur: the launcher is "Cue: React & Act", the Mac
 app of the bridge "Cue: Relay & Reply", the Mac app of the vault
@@ -125,9 +174,12 @@ model), `docs/security-audit.md` (what a security review covered and the state o
 `PRIVACY.md` (the store-facing privacy policy — no telemetry, on-device processing only). A change
 that alters a control or a data flow any of them names has to update it. Licensing lives in
 `LICENSE` (GPL text, unchanged), `NOTICE` (GPL-3.0-or-later notice, the section 7 terms on marking
-and on trademark rights to the name and icon, third-party material) and `LICENSES/`; a new bundled
-asset or library license goes into `NOTICE`, `LICENSES/` and both launchers' `LicenseNotice`
-lists, which the two `LicenseNoticesTest`s check.
+and on trademark rights to the name and icon, the additional permission to link Google Play
+services' client libraries, third-party material) and `LICENSES/`; a new bundled asset or library
+license goes into `NOTICE`, `LICENSES/` and the phone and TV launchers' `LicenseNotice` lists, which
+their two `LicenseNoticesTest`s check. The watch launcher packages the same texts
+(`cue.license-assets`) so they travel with its APK, but has no screen that lists them yet, and so no
+list to update.
 
 ## Build
 ```bash
@@ -150,11 +202,16 @@ is specific to this project.
   profile) always prompt, because they reach the user's daily phone too. Install on the emulator
   with `adb -e install -r app/build/outputs/apk/debug/app-debug.apk`: `adb -e` runs without a
   prompt, anything aimed at the phone asks, and so do `adb pull`, `push`, `forward` and `reverse`.
+  With two emulators side by side — a phone and a watch, or a phone and a TV — `adb -e` finds more
+  than one and fails; name each with `adb -s emulator-NNNN` instead, which the project's settings
+  let through without a prompt as well, with the serial from `adb devices`.
 - Sandboxed commands cannot write what Gradle executes — `app/src`, `baselineprofile/`,
-  `designsystem/src`, `engine/src`, `tv/src`, `build-logic/`, the `*.gradle.kts` files, `gradle/`,
-  `gradle.properties`, `local.properties`, `.gradle/`, `config/` — so nothing can plant code that
-  the unsandboxed Gradle then runs. Change these files with Edit/Write; a git command that rewrites
-  them (`checkout`, `stash`, `rebase`) needs an unsandboxed retry.
+  `designsystem/src`, `engine/src`, `tv/src`, `watch/src`, `watchface/src`, `watchface/design`,
+  `wearcontract/src`, `build-logic/`, the `*.gradle.kts` files (`watch/`, `watchface/` and
+  `wearcontract/` have theirs), `gradle/`, `gradle.properties`, `local.properties`, `.gradle/`,
+  `config/` — so nothing can plant code that the unsandboxed Gradle then runs. Change these files
+  with Edit/Write; a git command that rewrites them (`checkout`, `stash`, `rebase`) needs an
+  unsandboxed retry.
 - Inside the sandbox `keystore.properties` and the user's key directories are unreadable, and `ps`,
   `kill` and localhost connections are blocked.
 

@@ -1,0 +1,49 @@
+package app.cue.launcher.watch.stack
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.wear.compose.material3.MaterialTheme
+import androidx.wear.compose.material3.Text
+import app.cue.launcher.watch.R
+
+// Home Assistant's state in the watch's language where it is a common one, as Home Assistant
+// itself names it otherwise; an accented state in the primary colour, as the phone's tile accents it.
+@Composable
+internal fun StateText(state: String, active: Boolean, modifier: Modifier = Modifier) {
+    Text(
+        text = haStateText(state),
+        modifier = modifier,
+        style = MaterialTheme.typography.labelSmall,
+        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+internal fun haStateText(state: String): String =
+    HA_STATE_NAMES[state.trim().lowercase()]?.let { stringResource(it) } ?: state
+
+private val HA_STATE_NAMES = mapOf(
+    "on" to R.string.ha_state_on,
+    "off" to R.string.ha_state_off,
+    "open" to R.string.ha_state_open,
+    "closed" to R.string.ha_state_closed,
+    "opening" to R.string.ha_state_opening,
+    "closing" to R.string.ha_state_closing,
+    "locked" to R.string.ha_state_locked,
+    "unlocked" to R.string.ha_state_unlocked,
+    "unavailable" to R.string.ha_state_unavailable,
+    "unknown" to R.string.ha_state_unknown,
+    "home" to R.string.ha_state_home,
+    "not_home" to R.string.ha_state_not_home,
+    "playing" to R.string.ha_state_playing,
+    "paused" to R.string.ha_state_paused,
+    "idle" to R.string.ha_state_idle,
+    "heat" to R.string.ha_state_heat,
+    "cool" to R.string.ha_state_cool,
+)

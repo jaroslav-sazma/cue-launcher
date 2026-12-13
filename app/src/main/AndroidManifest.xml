@@ -147,6 +147,12 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="vnd.android.document/root" />
         </intent>
+        <!-- Install on watch asks the watch's companion app to open the Play Store there; whether
+             that app takes the request at all can only be seen with this. Must stay in sync with
+             WatchPeers.openStoreOnWatch(). -->
+        <intent>
+            <action android:name="com.google.android.wearable.intent.action.REMOTE_INTENT" />
+        </intent>
     </queries>
 
     <!-- Cleartext, certificate transparency and what holds the boundary instead of a domain list are
@@ -359,6 +365,110 @@
                 <action android:name="android.companion.CompanionDeviceService" />
             </intent-filter>
         </service>
+
+        <!-- Bound by Google Play services when a paired watch sends a request on one of the paths
+             below, or when the watch app's capability (cue_watch) comes or goes on a node, and for
+             nothing else: without a watch running Cue: it never runs. Exported without a permission
+             because Play services binds it so; the library's binder admits Play services alone. -->
+        <service
+            android:name=".system.watch.WatchLinkService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:path="/cue/hello"
+                    android:scheme="wear" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:path="/cue/content/request"
+                    android:scheme="wear" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:path="/cue/tap"
+                    android:scheme="wear" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:path="/cue/open-token"
+                    android:scheme="wear" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:path="/cue/place"
+                    android:scheme="wear" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:path="/cue/ha/states"
+                    android:scheme="wear" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.CAPABILITY_CHANGED" />
+                <data
+                    android:host="*"
+                    android:path="/cue_watch"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+
+        <!-- The watch's "open on phone", started by the phone's Wear OS app as a link. Exported and
+             BROWSABLE for that, so any app or page can open the link; only a single-use token the
+             watch got over the Data Layer runs anything (WatchOpenActivity, SECURITY.md). The host
+             keeps a debug build's link out of the release build beside it. -->
+        <activity
+            android:name=".system.watch.WatchOpenActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Cue.Invisible">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="${applicationId}"
+                    android:path="/watch/open"
+                    android:scheme="cue" />
+            </intent-filter>
+        </activity>
+
+        <!-- The watch's Bluetooth wake. Disabled here and switched on only while a watch with Cue:
+             is connected and shows a bt_connected scenario (WatchWakes). Exported for the reason
+             BluetoothDisconnectReceiver is: the Bluetooth module sends these under its own uid, and
+             all four are protected broadcasts no app can send. -->
+        <receiver
+            android:name=".system.watch.WatchBluetoothReceiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+                <action android:name="android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED" />
+                <action android:name="android.bluetooth.headset.profile.action.CONNECTION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- The watch's calendar wake: a job with a trigger on the calendar's content, scheduled
+             only while a watch with Cue: is connected and shows a calendar_event scenario. Only the
+             system, which holds BIND_JOB_SERVICE, binds it. -->
+        <service
+            android:name=".system.watch.WatchCalendarJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 
 </manifest>

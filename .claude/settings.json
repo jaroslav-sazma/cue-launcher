@@ -2,6 +2,7 @@
   "permissions": {
     "allow": [
       "Bash(adb -e *)",
+      "Bash(adb -s emulator-*)",
       "Bash(adb devices *)",
       "Bash(emulator *)",
       "Edit(build/shots/**)",
@@ -35,6 +36,13 @@
         "engine/build.gradle.kts",
         "tv/src",
         "tv/build.gradle.kts",
+        "watch/src",
+        "watch/build.gradle.kts",
+        "watchface/src",
+        "watchface/build.gradle.kts",
+        "watchface/design",
+        "wearcontract/src",
+        "wearcontract/build.gradle.kts",
         "build-logic",
         "build.gradle.kts",
         "settings.gradle.kts",
