@@ -2358,17 +2358,18 @@ new** and pick **Cue: Watch**.
 
 The face looks like a watch with layers under its glass: a ring of dark glass around the edge that
 fades into the watch's black bezel, a dial with a sunburst finish, and on it a plate of smoky milk
-glass that carries the time in large digits, the hours above the minutes. The digits run on under
-the ring to the very edge, where its glass magnifies them a little. The hours always have two digits
-(08:15), the time is in 24 hours, and the hands sit on top. Left of the plate are the readouts: the
-weather icon and the temperature, the steps, the heart rate and the battery. The temperature is in
-the unit the watch takes from the phone — **Temperature** under the phone's *Regional preferences*,
-or its region's default: *29°* in Celsius, *84°F* in Fahrenheit. The weather is the one Wear OS
-keeps for the watch's location, which the watch learns from the phone or the network rather than its
-own GPS. Without weather data the temperature reads `--°` under a crossed-out cloud: check that
-location is on for the watch and the phone, and that the watch's own weather (its Weather tile or
-app) shows the current conditions. Without a heart-rate reading the heart rate reads `--`. Right of
-the plate are the day of the week and the date, the date in the accent's colour.
+glass that carries the time in large digits, the hours above the minutes. Past a darker band where
+the plate meets the ring, the digits show again in the ring, whose glass magnifies them a little.
+The hours always have two digits (08:15), the time is in 24 hours, and the hands sit on top. Left of
+the plate are the readouts: the weather icon and the temperature, the steps, the heart rate and the
+battery. The temperature is in the unit the watch takes from the phone — **Temperature** under the
+phone's *Regional preferences*, or its region's default: *29°* in Celsius, *84°F* in Fahrenheit. The
+weather is the one Wear OS keeps for the watch's location, which the watch learns from the phone or
+the network rather than its own GPS. Without weather data the temperature reads `--°` under a
+crossed-out cloud: check that location is on for the watch and the phone, and that the watch's own
+weather (its Weather tile or app) shows the current conditions. Without a heart-rate reading the
+heart rate reads `--`. Right of the plate are the day of the week and the date, the date in the
+accent's colour.
 
 Touch and hold the face and tap the pencil to change its settings:
 

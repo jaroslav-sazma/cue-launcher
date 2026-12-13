@@ -130,19 +130,6 @@
   },
   {
    "type": "group",
-   "name": "wall_digits",
-   "comment": "The digits run on over the ring's inner wall, between the dial (r 209) and the ring (r 214), which hide them everywhere else, so they reach the edge unbroken.",
-   "children": [
-    {
-     "type": "dynamic",
-     "name": "digits",
-     "variant": "fill",
-     "rotate_deg": "ROT"
-    }
-   ]
-  },
-  {
-   "type": "group",
    "name": "dial",
    "comment": "The dial with the plate, 16 px below the cover glass.",
    "masked_by": "mask_dial",
@@ -658,19 +645,20 @@
      "name": "edge_shade",
      "color": "#000000",
      "stops": [
-      [210, 0],
-      [212, 0.5],
-      [214, 0.92],
-      [217, 1],
+      [207, 0],
+      [211, 0.2],
+      [214, 0.45],
+      [218, 0.85],
+      [222, 1],
       [228, 1]
      ],
-     "comment": "Darkens the ring's glass to black from r 217, so the face melts into the black bezel. It lies above wall_digits and darkens them by 25–90 % over r 211–214; only ring_digits, drawn above it, stay clear of it. Stops are [radius px, alpha], linear between them; it starts at r 210, outside the dial (r 209) and the readouts' and the date's boxes (r 201)."
+     "comment": "Darkens the plate's rim and the ring's inner wall gently and the ring's glass to black from r 222, so the face melts into the black bezel; only ring_digits, drawn above it, stay clear of it. Stops are [radius px, alpha], linear between them; it starts at r 207, outside the readouts' and the date's boxes (r 201)."
     },
     {
      "type": "group",
      "name": "ring_digits",
      "masked_by": "mask_ring",
-     "alpha": 0.6,
+     "alpha": 0.5,
      "comment": "The digits seen through the ring's glass, magnified by its refraction.",
      "children": [
       {

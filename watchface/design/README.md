@@ -86,47 +86,48 @@ draws one frame a second; a `Tick` of 0.15 s drew about 4.8 frames a second and 
 
 The face stands still: nothing in it reads the motion sensor. On the watch it sits in a black bezel,
 and the ring's glass and the plate are kept dark so that the face melts into it rather than ending
-in a light edge, while the digits of the time run on under the ring to the very edge. All of it is
-set in `scene.json`, which the generator turns into alpha, a gradient and the order of the layers;
-the design's PNGs are as they were drawn.
+in a light edge, while the digits of the time show again in the ring, magnified by its glass, past a
+darker band where the plate meets the ring. All of it is set in `scene.json`, which the generator
+turns into alpha, a gradient and the order of the layers; the design's PNGs are as they were drawn.
 
 - `edge_shade`, a `radial_shade` in the ring's group above its body, milk, sheen and edge, is black
   with an alpha that its `stops` give as [radius in px, alpha] pairs, linear between them: 0 up to r
-  210, 0.5 at 212, 0.92 at 214 and 1 from 217 out. The ring's glass reads black, with only a trace
-  of its inner rim. It starts outside the dial (r 209), and so outside the boxes of the readouts and
-  the date, whose farthest corner lies at r 201, which `WatchFaceXmlTest` holds it to. Trap: the
-  runtime ignores a `RadialGradient`'s `positions` and spreads its colours evenly from the centre
-  (measured on the emulator), so the generator samples the stops every 2 px into 115 colours and
-  writes the even positions the runtime uses anyway.
-- The digits are drawn three times: on the plate; as `wall_digits`, the same digits drawn over the
-  ring's inner wall and under the dial, so that only the wall between the dial (r 209) and the ring
-  (r 214) shows them; and as `ring_digits`, the ring's copy magnified by 1.018, which stands above
-  `edge_shade` at alpha 0.6, as light as the digits on the plate while the glass around it is black.
-  Where the copy meets the digit on the wall, the refraction's step shows as a thin seam, the one
-  hint of the glass left.
+  207, 0.2 at 211, 0.45 at 214, 0.85 at 218 and 1 from 222 out. It dims the plate's rim and the
+  ring's inner wall only gently, and the ring's glass reads black towards the bezel. It starts
+  outside the boxes of the readouts and the date, whose farthest corner lies at r 201, which
+  `WatchFaceXmlTest` holds it to. Trap: the runtime ignores a `RadialGradient`'s `positions` and
+  spreads its colours evenly from the centre (measured on the emulator), so the generator samples
+  the stops every 2 px into 115 colours and writes the even positions the runtime uses anyway.
+- The digits are drawn twice: on the plate, and as `ring_digits`, the ring's copy magnified by
+  1.018, which stands above `edge_shade` at alpha 0.5. Between them the ring's inner wall shows
+  without digits, the darker band that tells the ring's glass from the plate.
 - `alpha` on images: the plate (`plate_*`) and its refracted copy in the ring (`ring_milk_*`) 0.4,
   so more of the dark dial shows through the milk glass; the ring's sheen 0.2 and its inner edge
   0.35.
 
 Measured on the 45 mm emulator with the verify face: the plate reads about 34 of 255 behind the date
-(the well 15), and at 10:10 the ring (r 214–228) reads 0–1 where no digit runs and about 120 where
-one does, as on the wall. Against the plate's background behind the date, the contrast is about 7:1
-for the digits, 13.5:1 for the text, 7.4–9.2:1 for the date in the accents, and 5.5:1 for the orange
-date's lighter orange, the lowest. Outside the plate and the ring the face is drawn as the renders
-have it, and ambient mode keeps none of this.
+(the well 15), and at 10:10 the band between the plate and the ring (r 209–214) reads about 22, the
+ring (r 214–218) about 14 where no digit runs and up to 113 where one does. Against the plate's
+background behind the date, the contrast is about 7:1 for the digits, 13.5:1 for the text,
+7.4–9.2:1 for the date in the accents, and 5.5:1 for the orange date's lighter orange, the lowest.
+Outside the plate and the ring the face is drawn as the renders have it, and ambient mode keeps none
+of this.
 
 A Pixel Watch 4 showed that the first dark face, whose shade also covered the digits in the ring,
-lost them at the top and the bottom, so four ways of bringing them back were compared on the
-emulator at 10:10, 14:49 and 21:47, each a change of `scene.json` alone; the last is the face. The
-ring's figures are the median of r 214–218 and the light end of the digits in it:
+lost them at the top and the bottom, so ways of bringing them back were compared on the emulator at
+10:10, 14:49 and 21:47, each a change of `scene.json` alone; the last is the face. The ring's
+figures are the median of r 214–218 and the light end of the digits in it, the band's the median of
+r 209–214:
 
-| Candidate | `edge_shade` stops | The digits under the ring | Ring glass / digits |
-|---|---|---|---|
-| Before | 202: 0, 207: 0.35, 212: 0.7, 217: 0.92, 221: 1 | under the shade, gone from about r 212 | 5 / 32 |
-| Glass gap | as before | the ring's copy above the shade at 0.5, the wall dark between it and the plate | 5 / 105 |
-| Bright glass | as before | the ring's copy above the shade at 0.85, as white as the renders draw it | 5 / 175 |
-| Soft edge | 211: 0, 214: 0.55, 217: 0.85, 220: 0.97, 222: 1 | on the wall and the ring's copy at 0.6; the ring's inner rim shows as a light line | 11 / 123 |
-| Unbroken (the face) | 210: 0, 212: 0.5, 214: 0.92, 217: 1 | on the wall and the ring's copy at 0.6 | 1 / 123 |
+| Candidate | `edge_shade` stops | The digits under the ring | Ring glass / digits | Band |
+|---|---|---|---|---|
+| Before | 202: 0, 207: 0.35, 212: 0.7, 217: 0.92, 221: 1 | under the shade, gone from about r 212 | 5 / 32 | 9 |
+| Glass gap | as before | the ring's copy above the shade at 0.5, the wall dark between it and the plate | 5 / 105 | 10 |
+| Bright glass | as before | the ring's copy above the shade at 0.85, as white as the renders draw it | 5 / 175 | 10 |
+| Soft edge | 211: 0, 214: 0.55, 217: 0.85, 220: 0.97, 222: 1 | also drawn over the wall, the ring's copy at 0.6; the ring's inner rim shows as a light line | 11 / 123 | 29 |
+| Unbroken | 210: 0, 212: 0.5, 214: 0.92, 217: 1 | also drawn over the wall, the ring's copy at 0.6; a thin seam where they meet reads as a second glass | 1 / 123 | 18 |
+| Lighter gap, mild | 205: 0, 209: 0.25, 213: 0.55, 217: 0.88, 221: 1 | as in the glass gap | 9 / 108 | 16 |
+| Lighter gap (the face) | 207: 0, 211: 0.2, 214: 0.45, 218: 0.85, 222: 1 | as in the glass gap | 14 / 113 | 22 |
 
 The levels of the plate and the ring's other layers were chosen earlier from three, each a change of
 `scene.json` alone, with the shade of the first row above:
