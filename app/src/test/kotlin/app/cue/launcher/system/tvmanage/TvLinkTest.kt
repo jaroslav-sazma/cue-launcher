@@ -45,7 +45,8 @@ class TvLinkTest {
             assertEquals("0123456789abcdef", paired.pairId)
             assertArrayEquals(tv.opened!!.pairKey, paired.pairKey)
             assertEquals("Living room", paired.hello.tvName)
-            assertEquals(listOf("hello", "pair-request"), tv.received.take(2).map { it.type })
+            // The phone's bye may land while this reads: take() would copy a list that grew under it.
+            assertEquals(listOf("hello", "pair-request"), tv.received.toList().take(2).map { it.type })
             assertEquals("Pixel", tv.received[1]["name"]?.jsonPrimitive?.content)
         }
     }
