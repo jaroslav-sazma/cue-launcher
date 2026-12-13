@@ -2747,6 +2747,11 @@ launchers show all of them too (on the phone *Launcher settings → Scenarios �
 Open-source licenses*, on the TV *Settings → Open-source licenses*); the watch app carries the texts
 in its APK.
 
+This is an independent project, not affiliated with, endorsed by, or sponsored by Home Assistant,
+Nabu Casa, Google or Apple. Google, Android, Google TV, Wear OS and Google Play are trademarks of
+Google LLC; Apple and Mac are trademarks of Apple Inc.; Home Assistant and Nabu Casa are trademarks
+of their respective owners.
+
 Some parts are not under the GPL: the Mac bridge's protocol,
 [`docs/bridge-protocol.md`](docs/bridge-protocol.md), and its test vectors in
 [`fixtures/bridge/`](fixtures/bridge/), and the vault's file format,
