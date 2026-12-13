@@ -87,7 +87,7 @@ scenarios inside is not part of the contract.
 { "type": "audio_output",   "negate": false }
 { "type": "media_playing",  "packages": ["com.google.android.apps.youtube.music"], "negate": false }
 { "type": "ringer_mode",    "mode": "silent|vibrate|normal|dnd", "negate": false }
-{ "type": "calendar_event", "negate": false }
+{ "type": "calendar_event", "startEarlyMinutes": 15, "endEarlyMinutes": 5, "negate": false }
 { "type": "ha_state",       "entity": "media_player.living_room_tv", "states": ["playing", "paused"], "negate": false }
 { "type": "mac_nearby",     "negate": false }
 { "type": "mac_locked",     "negate": false }
@@ -159,6 +159,17 @@ unknown field. Only the TV offers the switch, for its scenes (see [TV scenes](#t
 phone's builder does not offer the condition, and on a tile it never fires. An older version of
 Cue: React & Act does not know `manual` and turns down the scenario that carries it, as it does with
 any unknown condition type.
+
+`calendar_event` holds while an event with a start and an end time is in progress; an all-day event
+does not count. `startEarlyMinutes` and `endEarlyMinutes` are optional whole numbers of minutes from
+0 to 1440, both 0 by default and left out of the file when they are 0: the condition holds from
+`startEarlyMinutes` before an event starts until `endEarlyMinutes` before it ends. A meeting from
+14:00 to 15:00 with `"startEarlyMinutes": 15` counts from 13:45 to 15:00, so a scenario that turns
+on Do Not Disturb has it on before the meeting begins; with `"endEarlyMinutes": 5` as well, it stops
+at 14:55. An event the minutes leave nothing of — an `endEarlyMinutes` that reaches back to its
+start moved by `startEarlyMinutes` — never holds, and negated the condition holds outside the moved
+windows. On the watch the moved times are the ones sent ahead. An older version of Cue: React & Act
+ignores both fields like any unknown field and keeps to the event's own times.
 
 `mac_nearby` has no fields of its own. It holds only while the Mac bridge is turned on, a Mac is
 paired and that Mac is present: found close by over Bluetooth, and still counted for about a minute
@@ -482,7 +493,9 @@ file carries, and what it never does, is listed in the README under
 8. `from` / `to` / `at` must be `HH:mm` and `days` within 1–7, inside `until` too, where `days` must
    not be empty either; `wifi` with `mode: "ssid"` needs a non-empty `ssid`, `ha_state` needs an
    entity id (or a placeholder) and at least one state, an `until` of type `notification` a
-   non-empty `package` and one of type `ha_event` a non-empty `code`; `id` must be non-empty.
+   non-empty `package` and one of type `ha_event` a non-empty `code`; the `startEarlyMinutes` and
+   `endEarlyMinutes` of `calendar_event` are within 0–1440, and a value that is not a whole number
+   leaves the scenario unreadable; `id` must be non-empty.
 9. `extract` holds at most four rules; a `name` is `[a-z0-9_]`, at most 32 characters, unique and
    not `title` or `text`; a rule's `after` and `until` are at most 64 characters, and `until` is
    required for the `until` kind and dropped from any other.

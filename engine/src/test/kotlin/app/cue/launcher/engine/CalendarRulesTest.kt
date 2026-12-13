@@ -132,6 +132,101 @@ class CalendarOngoingTest {
         assertNull(calendarEdgeWaitMillis(emptyList(), now))
     }
 
+    @Test
+    fun `minutes before the start make a meeting hold that much sooner`() {
+        val meeting = listOf(event(start = now, end = now + HOUR))
+        val early = CalendarLead(startEarlyMinutes = 15)
+
+        assertFalse(calendarEventOngoing(meeting, now - 16 * MINUTE, early))
+        assertFalse(calendarEventOngoing(meeting, now - 15 * MINUTE - 1, early))
+        assertTrue(calendarEventOngoing(meeting, now - 15 * MINUTE, early))
+        assertTrue(calendarEventOngoing(meeting, now + HOUR - 1, early))
+        assertFalse(calendarEventOngoing(meeting, now + HOUR, early))
+    }
+
+    @Test
+    fun `minutes before the end make a meeting stop holding that much sooner`() {
+        val meeting = listOf(event(start = now, end = now + HOUR))
+        val early = CalendarLead(endEarlyMinutes = 10)
+
+        assertFalse(calendarEventOngoing(meeting, now - 1, early))
+        assertTrue(calendarEventOngoing(meeting, now, early))
+        assertTrue(calendarEventOngoing(meeting, now + 50 * MINUTE - 1, early))
+        assertFalse(calendarEventOngoing(meeting, now + 50 * MINUTE, early))
+    }
+
+    @Test
+    fun `a window the minutes shift to nothing never holds and has no edge`() {
+        val short = listOf(event(start = now, end = now + 30 * MINUTE))
+        val gone = CalendarLead(startEarlyMinutes = 10, endEarlyMinutes = 40)
+        val closed = CalendarLead(endEarlyMinutes = 30)
+
+        listOf(gone, closed).forEach { lead ->
+            listOf(now - 20 * MINUTE, now - 10 * MINUTE, now, now + 10 * MINUTE).forEach { at ->
+                assertFalse(calendarEventOngoing(short, at, lead)) { "$lead at $at" }
+            }
+            assertEquals(emptyList<Long>(), calendarEdges(short, lead))
+            assertNull(calendarEdgeWaitMillis(short, now - HOUR, setOf(lead)))
+        }
+    }
+
+    @Test
+    fun `the wait reaches the nearest edge of every lead in use`() {
+        val meeting = listOf(event(start = now, end = now + HOUR))
+        val leads = setOf(CalendarLead(), CalendarLead(startEarlyMinutes = 15, endEarlyMinutes = 10))
+
+        assertEquals(45 * MINUTE, calendarEdgeWaitMillis(meeting, now - HOUR, leads))
+        assertEquals(15 * MINUTE, calendarEdgeWaitMillis(meeting, now - 15 * MINUTE, leads))
+        assertEquals(50 * MINUTE, calendarEdgeWaitMillis(meeting, now, leads))
+        assertEquals(10 * MINUTE, calendarEdgeWaitMillis(meeting, now + 50 * MINUTE, leads))
+        assertNull(calendarEdgeWaitMillis(meeting, now + HOUR, leads))
+    }
+
+    @Test
+    fun `the leads in use are every calendar condition's own and the plain one`() {
+        val ahead = Condition.CalendarEvent(startEarlyMinutes = 15)
+        val scenarios = listOf(
+            scenario(ahead),
+            scenario(Condition.CalendarEvent(endEarlyMinutes = 5, negate = true)),
+            scenario(Condition.Charging()),
+        )
+
+        assertEquals(
+            setOf(CalendarLead(), CalendarLead(startEarlyMinutes = 15), CalendarLead(endEarlyMinutes = 5)),
+            calendarLeadsOf(scenarios),
+        )
+        assertEquals(setOf(CalendarLead()), calendarLeadsOf(emptyList()))
+    }
+
+    @Test
+    fun `a calendar condition is judged by its own minutes at the moment read`() {
+        val meeting = listOf(event(start = now, end = now + HOUR))
+        val ahead = Condition.CalendarEvent(startEarlyMinutes = 15)
+        val ending = Condition.CalendarEvent(endEarlyMinutes = 10)
+
+        fun at(moment: Long, condition: Condition.CalendarEvent) =
+            stateConditionOutcome(condition, SystemState(calendar = CalendarState(meeting, moment)))
+
+        assertEquals(ConditionOutcome.FAILS, at(now - 16 * MINUTE, ahead))
+        assertEquals(ConditionOutcome.HOLDS, at(now - 15 * MINUTE, ahead))
+        assertEquals(ConditionOutcome.FAILS, at(now - 15 * MINUTE, Condition.CalendarEvent()))
+        assertEquals(ConditionOutcome.FAILS, at(now - 15 * MINUTE, ahead.copy(negate = true)))
+        assertEquals(ConditionOutcome.HOLDS, at(now + 49 * MINUTE, ending))
+        assertEquals(ConditionOutcome.FAILS, at(now + 50 * MINUTE, ending))
+        assertEquals(ConditionOutcome.UNKNOWN, stateConditionOutcome(ahead, SystemState()))
+    }
+
+    private fun scenario(condition: Condition): Scenario = Scenario(
+        id = "test",
+        name = "Test",
+        size = TileSize.GRID_1X1,
+        conditions = listOf(condition),
+        content = TileContent.Template(
+            layout = TemplateLayout.ICON_TEXT,
+            items = listOf(TemplateItem(actions = listOf(TapAction.App(packageName = "com.example")))),
+        ),
+    )
+
     private fun event(start: Long, end: Long, allDay: Boolean = false): CalendarEvent = CalendarEvent(
         eventId = 1,
         title = "Schůzka",

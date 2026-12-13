@@ -20,7 +20,11 @@ data class ConditionPhrase(
     val states: List<String> = emptyList(),
 
     val until: EndPhrase? = null,
+
+    val early: EarlyPhrase? = null,
 )
+
+data class EarlyPhrase(val startMinutes: Int, val endMinutes: Int)
 
 data class EndPhrase(
     val key: EndPhraseKey,
@@ -149,8 +153,7 @@ private fun triggerPhrase(condition: Condition): ConditionPhrase = when (conditi
 
     is Condition.MediaPlaying -> mediaPhrase(condition)
 
-    is Condition.CalendarEvent ->
-        ConditionPhrase(pick(condition.negate, PhraseKey.CALENDAR_EVENT, PhraseKey.CALENDAR_EVENT_NEGATED))
+    is Condition.CalendarEvent -> condition.calendarPhrase
 
     is Condition.HaState -> ConditionPhrase(
         key = when {
@@ -205,6 +208,12 @@ private fun pick(negate: Boolean, plain: PhraseKey, negated: PhraseKey): PhraseK
 
 private fun Condition.StateCondition.phrase(plain: PhraseKey, negated: PhraseKey): ConditionPhrase =
     ConditionPhrase(pick(negate, plain, negated))
+
+private val Condition.CalendarEvent.calendarPhrase: ConditionPhrase
+    get() = ConditionPhrase(
+        key = pick(negate, PhraseKey.CALENDAR_EVENT, PhraseKey.CALENDAR_EVENT_NEGATED),
+        early = EarlyPhrase(startEarlyMinutes, endEarlyMinutes).takeIf { it.startMinutes > 0 || it.endMinutes > 0 },
+    )
 
 private fun mediaPhrase(condition: Condition.MediaPlaying): ConditionPhrase = when {
     condition.packages.isEmpty() ->

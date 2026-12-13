@@ -7,6 +7,7 @@ import app.cue.launcher.engine.ConditionOutcome
 import app.cue.launcher.engine.MacBridgeState
 import app.cue.launcher.engine.MacLockState
 import app.cue.launcher.engine.SystemState
+import app.cue.launcher.engine.lead
 import app.cue.launcher.engine.stateConditionOutcome
 
 data class LiveReading(val verdict: LiveVerdict, val now: NowKey, val argument: String? = null)
@@ -46,6 +47,8 @@ enum class NowKey {
     DND_UNKNOWN,
     CALENDAR_BUSY,
     CALENDAR_FREE,
+    CALENDAR_SOON,
+    CALENDAR_ENDING,
     CALENDAR_UNKNOWN,
     HA_STATE,
     HA_UNKNOWN,
@@ -93,8 +96,17 @@ private fun measuredNow(condition: Condition.StateCondition, state: SystemState)
 
         is Condition.MediaPlaying -> mediaNow(condition, state)
 
-        is Condition.CalendarEvent ->
-            pick(state.calendarEvent, NowKey.CALENDAR_BUSY, NowKey.CALENDAR_FREE, NowKey.CALENDAR_UNKNOWN)
+        // The minutes set move the window off the event's own times, where "in progress" would mislead.
+        is Condition.CalendarEvent -> {
+            val inProgress = state.calendar?.ongoing()
+            val counted = state.calendar?.ongoing(condition.lead)
+            when {
+                counted == null -> NowKey.CALENDAR_UNKNOWN
+                counted == inProgress -> if (counted) NowKey.CALENDAR_BUSY else NowKey.CALENDAR_FREE
+                counted -> NowKey.CALENDAR_SOON
+                else -> NowKey.CALENDAR_ENDING
+            }
+        }
 
         is Condition.RingerMode -> ringerNow(condition, state)
         is Condition.HaState ->

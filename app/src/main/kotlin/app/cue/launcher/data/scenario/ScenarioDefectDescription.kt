@@ -59,6 +59,9 @@ fun ScenarioDefect.description(): String = when (this) {
 
     is ScenarioDefect.InvalidDays -> "\"days\" must contain only 1-7 (1 = Monday), got $days."
 
+    is ScenarioDefect.InvalidEarlyMinutes ->
+        "\"$field\" must be whole minutes from 0 to $CALENDAR_EARLY_MAX_MINUTES, got $minutes."
+
     is ScenarioDefect.TooManyExtractRules -> "\"extract\" allows at most $max rules, got $count."
 
     is ScenarioDefect.InvalidExtractRule -> extractDescription()

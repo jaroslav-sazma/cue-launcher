@@ -1,5 +1,6 @@
 package app.cue.launcher.engine
 
+import app.cue.launcher.data.calendar.CalendarEvent
 import app.cue.launcher.data.scenario.Condition
 import app.cue.launcher.data.scenario.ConditionMatch
 import app.cue.launcher.data.scenario.RingerModeState
@@ -177,7 +178,7 @@ class ConditionEvaluationTest {
             charging = true,
             audioOutput = true,
             media = MediaActivity(setOf("com.spotify.music")),
-            calendarEvent = true,
+            calendar = CalendarState(listOf(MEETING), atMillis = HOUR_MILLIS),
             doNotDisturb = true,
             ringerMode = RingerModeState.SILENT,
             bluetooth = BluetoothState(setOf("AA:BB:CC:DD:EE:FF")),
@@ -400,6 +401,17 @@ class ConditionEvaluationTest {
     }
 
     private companion object {
+
+        const val HOUR_MILLIS = 3_600_000L
+
+        val MEETING = CalendarEvent(
+            eventId = 1,
+            title = null,
+            location = null,
+            startMillis = 0,
+            endMillis = 2 * HOUR_MILLIS,
+            allDay = false,
+        )
 
         val STATE_CONDITIONS = listOf(
             Condition.TimeWindow(from = "18:00", to = "23:00"),

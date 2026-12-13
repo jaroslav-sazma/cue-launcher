@@ -425,6 +425,9 @@
     <string name="phrase_ringer_dnd_negated">nerušit je vypnuto</string>
     <string name="phrase_calendar_event">událost v kalendáři</string>
     <string name="phrase_calendar_event_negated">bez události v kalendáři</string>
+    <string name="phrase_calendar_early_start">%1$s, počítáno od %2$d min před začátkem</string>
+    <string name="phrase_calendar_early_end">%1$s, počítáno do %2$d min před koncem</string>
+    <string name="phrase_calendar_early_both">%1$s, počítáno od %2$d min před začátkem do %3$d min před koncem</string>
     <string name="phrase_ha_state">%1$s ve stavu %2$s</string>
     <string name="phrase_ha_state_negated">%1$s není ve stavu %2$s</string>
     <string name="phrase_ha_state_none">%1$s není ve stavu %2$s</string>
@@ -766,6 +769,10 @@
     <string name="builder_notification_ended_lasted_any">Jakkoli dlouho</string>
     <string name="builder_notification_ended_lasted_minutes">%1$s min</string>
     <string name="builder_notification_ended_lasted_note">Notifikace, která zmizí dřív, se nepočítá — Google Mapy jednu na okamžik bliknou, když se navigace spouští.</string>
+    <string name="builder_calendar_start_early">Začít dřív o</string>
+    <string name="builder_calendar_end_early">Skončit dřív o</string>
+    <string name="builder_calendar_minutes">min</string>
+    <string name="builder_calendar_early_note">Prázdné pole nechá časy události, jak jsou. S 15 minutami před začátkem se schůzka ve 14:00 počítá už od 13:45 — hodí se třeba k zapnutí režimu Nerušit předem.</string>
     <string name="builder_place_saved_note">Spustí se klepnutím na dlaždici s akcí Zapamatovat místo. Místo žije stejně dlouho jako tahle dlaždice: když čas vyprší nebo ji zavřeš, zapomene se.</string>
     <string name="builder_notification_contains">Text obsahuje (nepovinné)</string>
     <string name="builder_notification_extract_section">Vytáhnout hodnotu z textu (nepovinné)</string>
@@ -903,6 +910,8 @@
     <string name="now_dnd_unknown">Režim Nerušit se zatím nečte.</string>
     <string name="now_calendar_busy">Teď probíhá událost v kalendáři.</string>
     <string name="now_calendar_free">Teď neprobíhá žádná událost.</string>
+    <string name="now_calendar_soon">Do nastaveného počtu minut začíná událost, takže už se počítá.</string>
+    <string name="now_calendar_ending">Probíhá událost, ale do nastaveného počtu minut skončí, takže se už nepočítá.</string>
     <string name="now_calendar_unknown">Kalendář pozná Cue: až s přístupem ke kalendáři.</string>
     <string name="now_ha_state">Home Assistant teď hlásí „%1$s“.</string>
     <string name="now_ha_unknown">Stav teď není známý: Home Assistant není připojený nebo dostupný, nebo entita není k dispozici.</string>
@@ -1217,6 +1226,7 @@
     <string name="defect_widget_size">Widget %1$s nepatří k velikosti %2$s.</string>
     <string name="defect_invalid_time">Čas %1$s musí být HH:mm (je „%2$s“).</string>
     <string name="defect_invalid_days">Dny musí být 1–7 (jsou %1$s).</string>
+    <string name="defect_invalid_early_minutes">%1$s musí být celý počet minut od 0 do %3$d (je %2$d).</string>
     <string name="defect_extract_too_many">Podmínka na notifikaci smí vytáhnout nejvýš čtyři hodnoty, tahle jich vytahuje víc.</string>
     <string name="defect_extract_name">Název hodnoty „%1$s“ smí obsahovat jen a–z, 0–9 a _, nejvýš %2$d znaků.</string>
     <string name="defect_extract_reserved">Název hodnoty „%1$s“ je vyhrazený pro samotnou notifikaci.</string>

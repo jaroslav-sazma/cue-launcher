@@ -406,12 +406,20 @@ Adding a second event to a lone event switches the scenario to *any of them* by 
 | **Headphones or speaker** | an external audio output is connected | headphones → your music app | — |
 | **Something is playing** | any app plays, or one of the apps you tick. A pause shorter than a minute does not count as stopping | YouTube Music plays → the media widget | notification access |
 | **Ringer mode / do not disturb** | the phone is silent, on vibrate, ringing, or in Do Not Disturb | silent → "Turn the sound on" | — |
-| **Calendar event** | any calendar event is in progress | a meeting → "Silence" | calendar |
+| **Calendar event** | any calendar event is in progress — or, with minutes set, from a while before it starts until a while before it ends | a meeting → "Silence" | calendar |
 | **Home Assistant — state** | an entity is in one of the states you pick | the TV is `playing` or `paused` → its remote | Home Assistant connected to Cue: React & Act |
 | **Mac nearby** | the Mac you paired is close to the phone | the Mac on your desk → "Silence" | the Mac bridge turned on and paired with your Mac |
 | **Mac locked** | the Mac you paired is close to the phone and its screen is locked. While the Mac is away it is neither locked nor unlocked | you locked the Mac at your desk → your messages app | the Mac bridge turned on and paired with your Mac; offered only once it is |
 | **Vault unlocked** | the [vault](#vault) is unlocked on the phone. With no vault set up it counts as locked | the vault is open → a button that locks it again | a vault set up on the phone |
 
+- **Calendar event** counts an event with a start and an end time; an all-day event does not count.
+  Under the choice, **Start earlier by** and **End earlier by** move it by up to a day's worth of
+  minutes. With 15 minutes before the start, a meeting from 14:00 to 15:00 counts from 13:45, so a
+  scenario that turns on Do Not Disturb has it on before the meeting begins; with 5 minutes before
+  the end as well, it stops counting at 14:55. Left empty, the event's own times apply. Minutes that
+  leave nothing of an event — 60 before the end of an hour-long meeting — mean it never counts. The
+  scenario's summary names the minutes when there are any, such as *calendar event, counted from 15
+  min before it starts*.
 - **Home Assistant — state** is followed while the home screen is shown, and read once more when an
   event fires a scenario that also depends on it. While Home Assistant cannot be reached, does not
   answer in time or reports the entity `unavailable` or `unknown`, the condition is unknown and the
@@ -1427,7 +1435,8 @@ conditions, different content.
 *Do Not Disturb* → a small tile *Sound on* that runs *Turn the sound on*, which ends any
 Do Not Disturb, the one you switched on yourself too — *Turn Do Not Disturb off* would end only the
 launcher's own. Both are fixed to the first small slot, so they become
-[one toggle that never moves](#priority-and-position). Ready in
+[one toggle that never moves](#priority-and-position). Set **Start earlier by** to 15 minutes and
+*Silence* is there a quarter of an hour before the meeting begins. Ready in
 [`fixtures/scenarios/dnd-pair.json`](fixtures/scenarios/dnd-pair.json).
 
 ### 5. Parcel pickup code

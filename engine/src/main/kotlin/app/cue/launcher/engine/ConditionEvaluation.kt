@@ -13,7 +13,7 @@ fun stateConditionOutcome(condition: Condition.StateCondition, state: SystemStat
         is Condition.Charging -> outcomeOf(state.charging)
         is Condition.AudioOutput -> outcomeOf(state.audioOutput)
         is Condition.MediaPlaying -> outcomeOf(state.media?.isPlaying(condition.packages))
-        is Condition.CalendarEvent -> outcomeOf(state.calendarEvent)
+        is Condition.CalendarEvent -> outcomeOf(state.calendar?.ongoing(condition.lead))
         is Condition.BtConnected -> outcomeOf(state.bluetooth?.isConnected(condition.mac))
         is Condition.Wifi -> wifiOutcome(condition, state.wifi)
         is Condition.RingerMode -> ringerOutcome(condition, state)

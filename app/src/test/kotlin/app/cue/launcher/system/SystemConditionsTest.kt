@@ -3,6 +3,7 @@ package app.cue.launcher.system
 import app.cue.launcher.data.scenario.Condition
 import app.cue.launcher.data.scenario.RingerModeState
 import app.cue.launcher.engine.BluetoothState
+import app.cue.launcher.engine.CalendarState
 import app.cue.launcher.engine.HaStates
 import app.cue.launcher.engine.StateAspect
 import app.cue.launcher.engine.StateNeeds
@@ -26,7 +27,7 @@ class SystemConditionsTest {
 
     private val providers = setOf(
         provider(StateAspect.POWER, SystemState(charging = true)),
-        provider(StateAspect.CALENDAR, SystemState(calendarEvent = true)),
+        provider(StateAspect.CALENDAR, SystemState(calendar = CalendarState(emptyList(), atMillis = 0))),
         provider(StateAspect.WIFI, SystemState()),
     )
 
@@ -36,7 +37,7 @@ class SystemConditionsTest {
 
         assertEquals(listOf(StateAspect.POWER), started)
         assertEquals(true, state.charging)
-        assertEquals(null, state.calendarEvent)
+        assertEquals(null, state.calendar)
     }
 
     @Test

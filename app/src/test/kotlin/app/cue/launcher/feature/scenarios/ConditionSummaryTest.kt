@@ -15,6 +15,18 @@ import org.junit.jupiter.api.Test
 class ConditionSummaryTest {
 
     @Test
+    fun `a calendar condition names its minutes only when it has some`() {
+        val ahead = conditionPhrase(Condition.CalendarEvent(startEarlyMinutes = 15))
+        val both = conditionPhrase(Condition.CalendarEvent(startEarlyMinutes = 15, endEarlyMinutes = 5, negate = true))
+
+        assertNull(conditionPhrase(Condition.CalendarEvent()).early)
+        assertEquals(PhraseKey.CALENDAR_EVENT, ahead.key)
+        assertEquals(EarlyPhrase(startMinutes = 15, endMinutes = 0), ahead.early)
+        assertEquals(PhraseKey.CALENDAR_EVENT_NEGATED, both.key)
+        assertEquals(EarlyPhrase(startMinutes = 15, endMinutes = 5), both.early)
+    }
+
+    @Test
     fun `a time window carries a range and days`() {
         val phrase = conditionPhrase(Condition.TimeWindow(from = "18:00", to = "23:00"))
 

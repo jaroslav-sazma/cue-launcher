@@ -178,7 +178,7 @@ private class Replay(
         val local = Instant.ofEpochMilli(moment).atZone(clock.zone)
         val state = clock.measured.copy(
             clock = ClockState(local.dayOfWeek.value, local.hour * MINUTES_PER_HOUR + local.minute),
-            calendarEvent = clock.calendar?.let { calendarEventOngoing(it, moment) },
+            calendar = clock.calendar?.let { CalendarState(it, moment) },
         )
         val outcomes = scenario.stateConditions.map { condition ->
             if (watchSignal(condition) == WatchSignal.UNSIGNALLED) {
@@ -193,9 +193,7 @@ private class Replay(
     private fun stateEdges(start: Long, end: Long): List<Long> = scenario.stateConditions.flatMap { condition ->
         when (condition) {
             is Condition.TimeWindow -> timeWindowEdges(condition, start, end, clock.zone)
-            is Condition.CalendarEvent -> clock.calendar.orEmpty()
-                .filter { !it.allDay && it.endMillis > it.startMillis }
-                .flatMap { listOf(it.startMillis, it.endMillis) }
+            is Condition.CalendarEvent -> calendarEdges(clock.calendar.orEmpty(), condition.lead)
 
             else -> emptyList()
         }

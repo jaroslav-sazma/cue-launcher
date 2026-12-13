@@ -16,6 +16,17 @@ import org.junit.jupiter.api.Test
 class ConditionFormTest {
 
     @Test
+    fun `typed calendar minutes become whole minutes within a day`() {
+        assertEquals(0, earlyMinutesOf(""))
+        assertEquals(15, earlyMinutesOf("15"))
+        assertEquals(15, earlyMinutesOf(" 1,5 "))
+        assertEquals(0, earlyMinutesOf("-"))
+        assertEquals(1440, earlyMinutesOf("1440"))
+        assertEquals(1440, earlyMinutesOf("9999"))
+        assertEquals(1234, earlyMinutesOf("123456"))
+    }
+
+    @Test
     fun `time is padded to canonical form`() {
         assertEquals("08:05", parseTimeOfDay("8:5"))
         assertEquals("18:00", parseTimeOfDay("18:00"))

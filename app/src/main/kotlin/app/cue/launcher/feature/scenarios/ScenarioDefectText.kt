@@ -3,6 +3,7 @@ package app.cue.launcher.feature.scenarios
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import app.cue.launcher.R
+import app.cue.launcher.data.scenario.CALENDAR_EARLY_MAX_MINUTES
 import app.cue.launcher.data.scenario.EXTRACT_MARKER_MAX_LENGTH
 import app.cue.launcher.data.scenario.EXTRACT_NAME_MAX_LENGTH
 import app.cue.launcher.data.scenario.ExtractProblem
@@ -70,6 +71,9 @@ fun defectText(defect: ScenarioDefect): String = when (defect) {
 
     is ScenarioDefect.InvalidDays ->
         stringResource(R.string.defect_invalid_days, defect.days.joinToString())
+
+    is ScenarioDefect.InvalidEarlyMinutes ->
+        stringResource(R.string.defect_invalid_early_minutes, defect.field, defect.minutes, CALENDAR_EARLY_MAX_MINUTES)
 
     is ScenarioDefect.TooManyExtractRules -> stringResource(R.string.defect_extract_too_many)
 

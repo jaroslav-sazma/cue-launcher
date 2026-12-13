@@ -420,6 +420,9 @@
     <string name="phrase_ringer_dnd_negated">do not disturb is off</string>
     <string name="phrase_calendar_event">calendar event</string>
     <string name="phrase_calendar_event_negated">no calendar event</string>
+    <string name="phrase_calendar_early_start">%1$s, counted from %2$d min before it starts</string>
+    <string name="phrase_calendar_early_end">%1$s, counted until %2$d min before it ends</string>
+    <string name="phrase_calendar_early_both">%1$s, counted from %2$d min before it starts until %3$d min before it ends</string>
     <string name="phrase_ha_state">%1$s is %2$s</string>
     <string name="phrase_ha_state_negated">%1$s is not %2$s</string>
     <string name="phrase_ha_state_none">%1$s is %2$s</string>
@@ -761,6 +764,10 @@
     <string name="builder_notification_ended_lasted_any">Any time</string>
     <string name="builder_notification_ended_lasted_minutes">%1$s min</string>
     <string name="builder_notification_ended_lasted_note">A notification that goes away sooner does not count — Google Maps flashes one for a moment as navigation starts.</string>
+    <string name="builder_calendar_start_early">Start earlier by</string>
+    <string name="builder_calendar_end_early">End earlier by</string>
+    <string name="builder_calendar_minutes">min</string>
+    <string name="builder_calendar_early_note">Empty keeps the event\'s own times. With 15 minutes before the start, a meeting at 14:00 counts from 13:45 — handy for turning on Do Not Disturb ahead of it.</string>
     <string name="builder_place_saved_note">Fires when a tile with the Remember the place action is tapped. The place lives as long as this tile: when the time runs out or you close the tile, it is forgotten.</string>
     <string name="builder_notification_contains">Text contains (optional)</string>
     <string name="builder_notification_extract_section">Pull a value from the text (optional)</string>
@@ -896,6 +903,8 @@
     <string name="now_dnd_unknown">The Do Not Disturb mode is not being read yet.</string>
     <string name="now_calendar_busy">A calendar event is in progress right now.</string>
     <string name="now_calendar_free">No event is in progress right now.</string>
+    <string name="now_calendar_soon">An event starts within the minutes set, so it counts already.</string>
+    <string name="now_calendar_ending">An event is in progress but ends within the minutes set, so it no longer counts.</string>
     <string name="now_calendar_unknown">Cue: can read the calendar only with calendar access.</string>
     <string name="now_ha_state">Home Assistant reports “%1$s” right now.</string>
     <string name="now_ha_unknown">The state is not known right now: Home Assistant is not connected or cannot be reached, or the entity is unavailable.</string>
@@ -1190,6 +1199,7 @@
     <string name="defect_widget_size">Widget %1$s does not belong to size %2$s.</string>
     <string name="defect_invalid_time">The time %1$s must be HH:mm (it is “%2$s”).</string>
     <string name="defect_invalid_days">The days must be 1–7 (they are %1$s).</string>
+    <string name="defect_invalid_early_minutes">%1$s must be a whole number of minutes from 0 to %3$d (it is %2$d).</string>
     <string name="defect_extract_too_many">A notification condition may extract at most four values; this one extracts more.</string>
     <string name="defect_extract_name">The value name “%1$s” may use only a–z, 0–9 and _, up to %2$d characters.</string>
     <string name="defect_extract_reserved">The value name “%1$s” is reserved for the notification itself.</string>

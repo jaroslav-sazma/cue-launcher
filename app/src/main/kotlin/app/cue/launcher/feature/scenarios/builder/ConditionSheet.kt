@@ -22,6 +22,7 @@ import app.cue.launcher.engine.SystemState
 import app.cue.launcher.feature.scenarios.LiveVerdict
 import app.cue.launcher.feature.scenarios.RequirementRequest
 import app.cue.launcher.feature.scenarios.liveReading
+import app.cue.launcher.feature.scenarios.rememberDraftCalendar
 import app.cue.launcher.designsystem.SheetFrame
 import app.cue.launcher.designsystem.SheetHeader
 import app.cue.launcher.designsystem.SheetConfirmButton
@@ -46,7 +47,8 @@ internal fun ConditionSheetContent(
 ) {
     var condition by remember(initial) { mutableStateOf(initial) }
     val haRead = rememberHaEntityRead(ha, condition)
-    val shown = remember(state, haRead) { state.withHaRead(haRead) }
+    val timed = rememberDraftCalendar(state, listOf(condition))
+    val shown = remember(timed, haRead) { timed.withHaRead(haRead) }
     val separator = DecimalFormatSymbols.getInstance(LocalConfiguration.current.locales[0]).decimalSeparator
     var ending by remember(initial) { mutableStateOf(editableEndingOf(initial, separator)) }
     // The app picker reopens the sheet from what it is handed, so it gets the ending as edited too.

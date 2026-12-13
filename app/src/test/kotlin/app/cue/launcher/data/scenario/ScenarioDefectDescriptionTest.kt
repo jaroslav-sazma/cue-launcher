@@ -33,6 +33,7 @@ class ScenarioDefectDescriptionTest {
         ScenarioDefect.WidgetSizeMismatch(LauncherWidgetType.SEARCHBAR, TileSize.GRID_2X2),
         ScenarioDefect.InvalidTime(field = "time_window.from", value = "25:00"),
         ScenarioDefect.InvalidDays(listOf(0, 8)),
+        ScenarioDefect.InvalidEarlyMinutes(field = "calendar_event.startEarlyMinutes", minutes = 1441),
         ScenarioDefect.TooManyExtractRules(count = 5),
         ScenarioDefect.InvalidHaEntity("the TV"),
         ScenarioDefect.TooLong(field = "name", max = SCENARIO_NAME_MAX_LENGTH),

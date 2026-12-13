@@ -73,6 +73,7 @@ internal fun ConditionFormBody(
             is Condition.BtDisconnected ->
                 BluetoothForm(condition.mac, permissionTick) { onChange(condition.copy(mac = it)) }
             is Condition.RingerMode -> RingerForm(condition, onChange)
+            is Condition.CalendarEvent -> CalendarForm(condition, onChange)
             is Condition.HaEvent -> HaEventForm(condition, onChange)
             is Condition.NotificationFrom -> NotificationForm(
                 condition = condition,
@@ -134,7 +135,8 @@ private fun HoldsForm(
     }
 }
 
-// The days belong to the form below the buttons, so the label drops them and keeps only the phrase.
+// The days and the calendar's minutes belong to the form below the buttons, so the label drops them
+// and keeps only the phrase.
 // Several apps would not fit a button, and the list below names them anyway.
 @Composable
 private fun conditionSegmentLabel(condition: Condition): String = when {
@@ -146,7 +148,7 @@ private fun conditionSegmentLabel(condition: Condition): String = when {
         if (condition.negate) R.string.builder_ha_state_out else R.string.builder_ha_state_in,
     )
 
-    else -> conditionPhraseText(conditionPhrase(condition).copy(days = DaysPhrase.EveryDay))
+    else -> conditionPhraseText(conditionPhrase(condition).copy(days = DaysPhrase.EveryDay, early = null))
 }
 
 @Composable

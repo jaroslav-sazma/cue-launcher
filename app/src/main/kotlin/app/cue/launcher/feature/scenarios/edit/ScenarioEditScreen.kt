@@ -37,6 +37,7 @@ import app.cue.launcher.engine.SystemStateSource
 import app.cue.launcher.engine.WatchBlock
 import app.cue.launcher.engine.haStateRefs
 import app.cue.launcher.feature.scenarios.ScenarioNotice
+import app.cue.launcher.feature.scenarios.rememberDraftCalendar
 import app.cue.launcher.feature.scenarios.builder.BuilderSheet
 import app.cue.launcher.feature.scenarios.builder.BuilderSheetHost
 import app.cue.launcher.feature.scenarios.builder.BuilderState
@@ -137,8 +138,9 @@ private fun ScenarioEditor(
     val permissions = rememberRequirementResolver { screen.denied = it.denied }
     val flash = rememberFlashState()
     LaunchedEffect(flash) { notice?.let { flash.show(Flash(it)) } }
-    val state by remember(systemState, permissions.tick) { systemState.observeState() }
+    val observed by remember(systemState, permissions.tick) { systemState.observeState() }
         .collectAsStateWithLifecycle(initialValue = SystemState())
+    val state = rememberDraftCalendar(observed, screen.draft.conditions)
     val all by remember(scenarios) { scenarios.observeScenarios() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val running by remember(activations) { activations.observeActivations() }

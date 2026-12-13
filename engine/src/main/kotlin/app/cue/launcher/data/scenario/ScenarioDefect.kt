@@ -54,6 +54,8 @@ sealed interface ScenarioDefect {
 
     data class InvalidDays(val days: List<Int>) : ScenarioDefect
 
+    data class InvalidEarlyMinutes(val field: String, val minutes: Int) : ScenarioDefect
+
     data class TooManyExtractRules(val count: Int, val max: Int = EXTRACT_MAX_RULES) : ScenarioDefect
 
     data class InvalidExtractRule(val name: String, val problem: ExtractProblem) : ScenarioDefect
@@ -129,6 +131,12 @@ private fun validateCondition(condition: Condition): List<ScenarioDefect> = when
         }
 
     is Condition.HaState -> haStateDefects(condition)
+
+    is Condition.CalendarEvent -> listOf(
+        "calendar_event.startEarlyMinutes" to condition.startEarlyMinutes,
+        "calendar_event.endEarlyMinutes" to condition.endEarlyMinutes,
+    ).filter { (_, minutes) -> minutes !in 0..CALENDAR_EARLY_MAX_MINUTES }
+        .map { (field, minutes) -> ScenarioDefect.InvalidEarlyMinutes(field, minutes) }
 
     else -> emptyList()
 }

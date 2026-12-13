@@ -94,6 +94,8 @@ enum class ConditionMatch {
 
 const val SCENARIO_SCHEMA_VERSION = 1
 
+const val CALENDAR_EARLY_MAX_MINUTES = 1440
+
 private const val WEEK_FIRST_DAY = 1
 private const val WEEK_LAST_DAY = 7
 
@@ -189,7 +191,13 @@ sealed interface Condition {
 
     @Serializable
     @SerialName("calendar_event")
-    data class CalendarEvent(override val negate: Boolean = false) : StateCondition
+    data class CalendarEvent(
+        override val negate: Boolean = false,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val startEarlyMinutes: Int = 0,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val endEarlyMinutes: Int = 0,
+    ) : StateCondition
 
     @Serializable
     @SerialName("ha_state")

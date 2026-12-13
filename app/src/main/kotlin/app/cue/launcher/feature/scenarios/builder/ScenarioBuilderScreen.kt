@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,7 @@ import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.designsystem.rememberFlashState
 import app.cue.launcher.engine.SystemState
 import app.cue.launcher.engine.SystemStateSource
+import app.cue.launcher.feature.scenarios.rememberDraftCalendar
 import app.cue.launcher.feature.widgets.WidgetHosting
 import app.cue.launcher.feature.widgets.rememberBentoSlotPx
 import app.cue.launcher.system.AppActionsRepository
@@ -84,8 +86,9 @@ fun ScenarioBuilderScreen(
     val permissions = rememberRequirementResolver { screen.denied = it.denied }
     val flash = rememberFlashState()
 
-    val state by remember(systemState, permissions.tick) { systemState.observeState() }
+    val observed by remember(systemState, permissions.tick) { systemState.observeState() }
         .collectAsStateWithLifecycle(initialValue = SystemState())
+    val state = rememberDraftCalendar(observed, screen.draft.conditions)
     val suggestion = nameSuggestion(screen.draft)
     val name = draftName(screen.draft, suggestion)
     val onIncomplete = rememberStepFlash(step = screen.step, flash = flash)
@@ -216,9 +219,11 @@ private fun StepBody(
     watchSeen: Boolean = false,
 ) {
     val name = draftName(screen.draft, suggestion)
+    // One scroll per step: a shared one would open the next step as far down as the last was scrolled.
+    val scroll = key(screen.step) { rememberScrollState() }
     Column(
         modifier = modifier
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
 
             .padding(bottom = Tokens.Builder.contentBottomPadding),
         verticalArrangement = Arrangement.spacedBy(Tokens.Settings.rowGap),

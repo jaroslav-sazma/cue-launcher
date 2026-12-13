@@ -1,5 +1,6 @@
 package app.cue.launcher.engine
 
+import app.cue.launcher.data.calendar.CalendarEvent
 import app.cue.launcher.data.ha.haEntityIdOrNull
 import app.cue.launcher.data.scenario.Condition
 import app.cue.launcher.data.scenario.RingerModeState
@@ -25,7 +26,7 @@ data class SystemState(
 
     val media: MediaActivity? = null,
 
-    val calendarEvent: Boolean? = null,
+    val calendar: CalendarState? = null,
 
     val ha: HaStates? = null,
 
@@ -45,12 +46,19 @@ data class SystemState(
         ringerMode = patch.ringerMode ?: ringerMode,
         doNotDisturb = patch.doNotDisturb ?: doNotDisturb,
         media = patch.media ?: media,
-        calendarEvent = patch.calendarEvent ?: calendarEvent,
+        calendar = patch.calendar ?: calendar,
         ha = patch.ha ?: ha,
         macBridge = patch.macBridge ?: macBridge,
         macLock = patch.macLock ?: macLock,
         vaultUnlocked = patch.vaultUnlocked ?: vaultUnlocked,
     )
+}
+
+// The calendar as read, judged at atMillis: each calendar_event shifts the events by its own lead,
+// so the reading is taken again at every edge of every lead the scenarios use.
+data class CalendarState(val events: List<CalendarEvent>, val atMillis: Long) {
+
+    fun ongoing(lead: CalendarLead = CalendarLead()): Boolean = calendarEventOngoing(events, atMillis, lead)
 }
 
 // OFF is the bridge switched off or no Mac paired, where the Mac never counts as nearby.

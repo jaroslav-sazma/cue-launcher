@@ -53,7 +53,14 @@ fun conditionPhraseText(phrase: ConditionPhrase): String {
         else -> stringResource(phraseResource(phrase.key), argument.orEmpty(), listText(phrase.states, joiner))
     }
     val days = daysText(phrase.days)
-    val trigger = if (days.isEmpty()) base else "$days $base"
+    val dated = if (days.isEmpty()) base else "$days $base"
+    val early = phrase.early
+    val trigger = when {
+        early == null -> dated
+        early.endMinutes <= 0 -> stringResource(R.string.phrase_calendar_early_start, dated, early.startMinutes)
+        early.startMinutes <= 0 -> stringResource(R.string.phrase_calendar_early_end, dated, early.endMinutes)
+        else -> stringResource(R.string.phrase_calendar_early_both, dated, early.startMinutes, early.endMinutes)
+    }
     return phrase.until?.let { stringResource(R.string.phrase_with_until, trigger, endPhraseText(it)) } ?: trigger
 }
 

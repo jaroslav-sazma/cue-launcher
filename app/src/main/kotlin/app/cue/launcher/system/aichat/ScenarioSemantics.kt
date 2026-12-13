@@ -1,5 +1,6 @@
 package app.cue.launcher.system.aichat
 
+import app.cue.launcher.data.scenario.CALENDAR_EARLY_MAX_MINUTES
 import app.cue.launcher.data.scenario.ConditionType
 import app.cue.launcher.data.scenario.EXTRACT_MARKER_MAX_LENGTH
 import app.cue.launcher.data.scenario.EXTRACT_MAX_RULES
@@ -37,7 +38,8 @@ internal fun ConditionType.meaning(): String = when (this) {
     ConditionType.RINGER_MODE ->
         "Holds while the ringer is in `mode`: silent, vibrate, normal (ringing) or dnd (Do Not Disturb)."
     ConditionType.CALENDAR_EVENT ->
-        "Holds while any calendar event is in progress. Needs the calendar permission."
+        "Holds while any calendar event is in progress, or from `startEarlyMinutes` before an event starts " +
+            "until `endEarlyMinutes` before it ends. Needs the calendar permission."
     ConditionType.HA_STATE ->
         "Holds while the Home Assistant entity `entity` is in one of `states`, such as a TV's media_player " +
             "playing or paused. Cue: reads the state while its home screen is shown, and when an event of " +
@@ -265,6 +267,12 @@ private val FIELD_NOTES: Map<String, String> = mapOf(
         "the pairing code: a word without commas or colons, not digits only, at most $HA_CODE_MAX_LENGTH characters",
     "ongoing" to "default false; true counts only an ongoing notification (navigation, a running timer)",
     "minLastedSec" to "a notification shown for fewer seconds does not count; 120 skips the flash as navigation starts",
+    "startEarlyMinutes" to
+        "whole minutes 0-$CALENDAR_EARLY_MAX_MINUTES, default 0: the condition holds that long before an event " +
+        "starts; 15 turns Do Not Disturb on ahead of a meeting",
+    "endEarlyMinutes" to
+        "whole minutes 0-$CALENDAR_EARLY_MAX_MINUTES, default 0: the condition stops holding that long before an " +
+        "event ends",
     "layout" to "see Layouts",
     "text" to "the first line; may hold `{namespace:key}` values",
     "text2" to "a second line; may hold `{namespace:key}` values",

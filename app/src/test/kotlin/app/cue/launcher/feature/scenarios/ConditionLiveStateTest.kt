@@ -1,9 +1,11 @@
 package app.cue.launcher.feature.scenarios
 
+import app.cue.launcher.data.calendar.CalendarEvent
 import app.cue.launcher.data.scenario.Condition
 import app.cue.launcher.data.scenario.RingerModeState
 import app.cue.launcher.data.scenario.WifiMode
 import app.cue.launcher.engine.BluetoothState
+import app.cue.launcher.engine.CalendarState
 import app.cue.launcher.engine.ClockState
 import app.cue.launcher.engine.HaStates
 import app.cue.launcher.engine.MacBridgeState
@@ -142,6 +144,26 @@ class ConditionLiveStateTest {
         assertEquals(LiveReading(LiveVerdict.FAILS, NowKey.MAC_AWAY), reading(MacBridgeState.AWAY))
         assertEquals(LiveReading(LiveVerdict.FAILS, NowKey.MAC_BRIDGE_OFF), reading(MacBridgeState.OFF))
         assertEquals(LiveReading(LiveVerdict.UNKNOWN, NowKey.MAC_UNKNOWN), reading(null))
+    }
+
+    @Test
+    fun `the calendar reading tells the minutes before an event and its end from the event itself`() {
+        val hour = 3_600_000L
+        val minute = 60_000L
+        val meeting = listOf(
+            CalendarEvent(1, title = null, location = null, startMillis = hour, endMillis = 2 * hour, allDay = false),
+        )
+        val condition = Condition.CalendarEvent(startEarlyMinutes = 15, endEarlyMinutes = 10)
+        val reading = { at: Long -> liveReading(condition, SystemState(calendar = CalendarState(meeting, at))) }
+
+        assertEquals(LiveReading(LiveVerdict.FAILS, NowKey.CALENDAR_FREE), reading(hour - 16 * minute))
+        assertEquals(LiveReading(LiveVerdict.HOLDS, NowKey.CALENDAR_SOON), reading(hour - 15 * minute))
+        assertEquals(LiveReading(LiveVerdict.HOLDS, NowKey.CALENDAR_BUSY), reading(hour))
+        assertEquals(LiveReading(LiveVerdict.FAILS, NowKey.CALENDAR_ENDING), reading(2 * hour - 10 * minute))
+        assertEquals(
+            LiveReading(LiveVerdict.UNKNOWN, NowKey.CALENDAR_UNKNOWN),
+            liveReading(condition, SystemState()),
+        )
     }
 
     @Test

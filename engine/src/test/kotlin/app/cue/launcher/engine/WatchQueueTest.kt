@@ -507,6 +507,27 @@ class WatchQueueTest {
     }
 
     @Test
+    fun `the watch switches at the times the minutes before the start and the end move to`() {
+        val ahead = Condition.CalendarEvent(startEarlyMinutes = 15, endEarlyMinutes = 10)
+        val meeting = onWatch(scenario("meeting", conditions = listOf(ahead)))
+        val events = listOf(event(1, at(19, 14, 0), at(19, 15, 0)))
+
+        val queue = queue(listOf(meeting), calendar = events)
+
+        assertEquals(listOf(at(19, 13, 45) to at(19, 14, 50)), spans(queue))
+    }
+
+    @Test
+    fun `a calendar window the minutes shift to nothing never shows on the watch`() {
+        val gone = Condition.CalendarEvent(endEarlyMinutes = 60)
+        val meeting = onWatch(scenario("meeting", conditions = listOf(gone)))
+
+        val queue = queue(listOf(meeting), calendar = listOf(event(1, at(19, 14, 0), at(19, 15, 0))))
+
+        assertEquals(emptyList<WatchEntry>(), queue)
+    }
+
+    @Test
     fun `without the calendar a calendar condition is unknown, as on the phone, and shows nothing`() {
         val meeting = onWatch(scenario("meeting", conditions = listOf(Condition.CalendarEvent())))
 

@@ -179,6 +179,8 @@ private fun nowResource(key: NowKey): Int = when (key) {
     NowKey.DND_UNKNOWN -> R.string.now_dnd_unknown
     NowKey.CALENDAR_BUSY -> R.string.now_calendar_busy
     NowKey.CALENDAR_FREE -> R.string.now_calendar_free
+    NowKey.CALENDAR_SOON -> R.string.now_calendar_soon
+    NowKey.CALENDAR_ENDING -> R.string.now_calendar_ending
     NowKey.CALENDAR_UNKNOWN -> R.string.now_calendar_unknown
     NowKey.HA_STATE -> R.string.now_ha_state
     NowKey.HA_UNKNOWN -> R.string.now_ha_unknown
