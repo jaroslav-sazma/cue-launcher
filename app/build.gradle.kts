@@ -27,8 +27,8 @@ android {
         applicationId = "app.cue.launcher"
         minSdk = 37
         targetSdk = 37
-        versionCode = 14
-        versionName = "1.4.0"
+        versionCode = 15
+        versionName = "1.4.1"
     }
 
     buildFeatures {

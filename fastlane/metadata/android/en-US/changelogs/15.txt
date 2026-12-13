@@ -1,0 +1,1 @@
+A calendar condition can now start and end early: give a meeting at 14:00 fifteen minutes and its scenario turns on at 13:45, say to switch on Do Not Disturb ahead of it. The phone and the watch both switch at the shifted times. The scenario builder's last step opens at its top again, with the watch choice and the priority in view.
