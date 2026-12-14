@@ -31,7 +31,6 @@ import app.cue.launcher.system.BLUETOOTH_CONNECT_PERMISSION
 import app.cue.launcher.system.LOCATION_PERMISSIONS
 import app.cue.launcher.system.READ_CALENDAR_PERMISSION
 import app.cue.launcher.system.READ_CONTACTS_PERMISSION
-import app.cue.launcher.system.approximateLocationGranted
 import app.cue.launcher.system.bluetoothConnectGranted
 import app.cue.launcher.system.calendarGranted
 import app.cue.launcher.system.fineLocationGranted
@@ -58,10 +57,11 @@ internal enum class JitPermission(
         denied = R.string.permission_location_denied,
         label = R.string.permission_location_label,
     ),
-    // The same permission as LOCATION, asked for a different reason: the place a tap remembers.
-    // Approximate is enough to go on, so it is the one whose refusal counts as a denial.
+    // The same permission as LOCATION, asked for a different reason: the place a tap remembers. The
+    // approximate location is kilometres off, which finds no car, so the precise one is decisive;
+    // asked with the approximate one already granted, the system offers the switch to precise.
     PLACE(
-        requested = LOCATION_PERMISSIONS.reversed(),
+        requested = LOCATION_PERMISSIONS,
         rationale = R.string.permission_place_rationale,
         denied = R.string.permission_place_denied,
         label = R.string.permission_location_label,
@@ -146,7 +146,6 @@ internal fun JitRequirement.settingsIntent(context: Context): Intent? = when (th
 internal data class SystemAccess(
     val bluetoothGranted: Boolean = false,
     val locationGranted: Boolean = false,
-    val approximateLocationGranted: Boolean = false,
     val locationEnabled: Boolean = false,
     val dndAccessGranted: Boolean = false,
     val calendarGranted: Boolean = false,
@@ -160,7 +159,7 @@ internal fun jitRequirements(scenarios: List<Scenario>, access: SystemAccess): L
     if (usesWifiSsid(scenarios)) {
         if (!access.locationGranted) add(JitRequirement.Grant(JitPermission.LOCATION))
         if (!access.locationEnabled) add(JitRequirement.LocationServices)
-    } else if (usesPlace(scenarios) && !access.approximateLocationGranted) {
+    } else if (usesPlace(scenarios) && !access.locationGranted) {
         add(JitRequirement.Grant(JitPermission.PLACE))
     }
     if (usesCalendar(scenarios) && !access.calendarGranted) {
@@ -180,7 +179,6 @@ internal fun missingRequirements(context: Context, scenarios: List<Scenario>): L
         access = SystemAccess(
             bluetoothGranted = bluetoothConnectGranted(context),
             locationGranted = fineLocationGranted(context),
-            approximateLocationGranted = approximateLocationGranted(context),
             locationEnabled = locationServicesEnabled(context),
             dndAccessGranted = notificationPolicyAccessGranted(context),
             calendarGranted = calendarGranted(context),

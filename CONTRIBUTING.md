@@ -153,8 +153,9 @@ runs all day on someone's phone.
   — the Bluetooth receiver, the listener's watch hold, the calendar job — each wake the phone for
   one short step that puts the watch's content and, for the job, schedules it again. A phone without
   a watch running Cue: never wakes for any of it. On the watch the widget's only code is its render,
-  its tap only starts the app, and the app asks the phone for anything, and the widget for a render
-  once the last is half a day old, only while it is started. The README section
+  its tap only starts the app, and the app asks the phone for anything only while it is started, and
+  holds back every render of the widget asked for meanwhile — its own once the last is half a day
+  old among them — until it stops. The README section
   [Battery and background](README.md#battery-and-background) describes the result as a user sees it,
   and `scripts/background-audit.sh` checks it on the phone, the watch and the TV, as
   [Tests and checks](#tests-and-checks) describes. The TV launcher has one background path of its
@@ -273,7 +274,7 @@ project's `test` runs along with every module's.
 | `tv/` | the TV launcher (see [Modules](#modules)); it follows `:app`'s Metro conventions — the singletons live in `di/TvGraph`, which `TvApplication` holds as `CueApplication` holds `AppGraph`, the home screen gets its sources as one unscoped `TvHomeServices`, and WorkManager builds the News worker through `TvWorkerFactory`, so the worker's class name is the job's stored key; `TvTokens` holds only the TV layer of the design system, `AccentRoles` derives the accent family from the accent each profile picks, and `TvTokensContractTest` keeps both to the design's `tokens.json` — the derived family by feeding the design's accent through the derivation, and the few values the owner overrode by its list of overrides; `continuewatching/` reads Watch Next behind `ContinueWatchingSource` for the Continue row, adds the YouTube videos the helper reports (`YoutubeProgress`, `YoutubeContinue`) and keeps those and the titles hidden from the row in a Room database of its own (schema in `tv/schemas/`), `adb/` is the minimal adb client the background switches reach the TV's own adbd with, its key in the Keystore, `helper/` the helper of YouTube resume detection that runs under the shell's uid, with the provider it reports to, its boot path and the binder link to it, `homeservice/` the home switch's accessibility service and its decisions (`HomeGuard`), `apps/` lists the TV apps and holds the dock's order rules and the Apps grid's column rules, `settings/` is the per-profile store with the Streaming Availability key sealed under a Keystore key and the TV's `LicenseNotice` list, `news/` is the News data — the Streaming Availability client, the Room cache with the titles hidden from it (schema in `tv/schemas/`), the daily WorkManager refresh and the rules, applied at read, for which titles the row shows and in which genre, `system/` the system screens the header opens (search, Google TV's profile chooser, settings) in their order of fallbacks and the minute ticks, `scenes/` the scenes — `SceneStore` keeps the documents as files read through the shared format, `SceneRules` picks the scene in force with the engine's rules over the clock and the switch by hand stored in the settings, `TvScenes` works it out while the screen collects it, and `HomeRows` with its siblings turns the winner's look into the dock, the rows, the genre and the accent — `manage/` the management from a phone — `ManageServer` and `ManageConnection` the listener and one connection of `docs/tv-config-protocol.md` over the wire shared in `:engine`, `TvConfig` the configuration a phone reads and writes, `PinGate` the parent PIN of a child's profile and `TvManage` what ties them to the screen — `notifications/` the notification listener behind the header's bell (`ShadeLink` binds it only while the screen is started) with the access screens it tries in order, and `home/` is the screen: header, hero, Continue row, dock, News row with its detail, Apps grid, the Discover page, the rows' filter cards with the filter panel (`HomeFilters`, the News row's genres derived in `NewsFeed`) and the options, profile, settings and notification panels, with `TvHomeState` moving focus between them and keeping the anchor focus returns to from the header; the glass blurs live through Haze on the header, the dock's tray and the side panels only (`home/Glass.kt`, the backdrop and the scrolling content as its two sources), and `TvAppearance` turns it opaque and every move into a jump when the animator duration scale is zero, Android TV having no reduce-transparency switch; its baseline profile is generated into `tv/src/release/generated/baselineProfiles/` by `:baselineprofile:tv` |
 | `watch/` | the watch launcher (see [Modules](#modules)): `datalayer/` holds the Data Layer listener, `PhoneLink`, which finds the phone and its app, and `PhoneTaps`, which sends it the taps, and `PhoneHaStates`, which asks it for the Home Assistant states, `tap/` where a tap goes and its dialogs (`TapSession`, `TapHost`), `place/` remembering the place on the watch (`PlaceActivity`, `PlaceSession`, `WatchLocator`), `home/` the app's screen and its following of the live states (`LiveFollow`), `stack/` the entries as both draw them and the app's list of them, `widget/` the Cue: widget, a Glance Wear document whose card the host switches by its clock and whose tap opens the app, `glyph/` the MDI glyphs as vectors; `src/debug` holds the widget's preview exporter and the in-range hook, `src/releaseHooks` the release build's twin of that hook and `src/benchmark` the benchmark builds' one with the seed of the baseline profile's journeys; the singletons live in `di/WatchGraph`; its baseline profile is generated into `watch/src/release/generated/baselineProfiles/` by `:baselineprofile:watch` |
 | `watchface/` | the watch face `:watch` pushes as its default, Cue: Watch (see [The watch face](#the-watch-face)); `design/` is its design as data (the scene, the PNGs, the Cue Sans fonts, the reference renders and the scripts that rebuild the icons and compare screenshots); its keys are under [Release build](#release-build) |
-| `wearcontract/` | the protocol between the phone and the watch over the Data Layer — paths, version, messages and their codec — plain Kotlin on the JVM |
+| `wearcontract/` | the protocol between the phone and the watch over the Data Layer — paths, version, messages and their codec — plain Kotlin on the JVM; beside it the search for a place's fix both sides run (`PlaceFix.kt`), as the phone holds the watch's fix to its cut-off |
 | `README.md` | the user documentation |
 | `CONTRIBUTING.md` | this file: the contributor documentation |
 | `docs/scenario-format.md` | the reference of the scenario JSON, `schemaVersion 1` |
@@ -339,6 +340,7 @@ each module's `src/test/`. The log tag is what `adb logcat -s <tag>` follows.
 | Vault | `:engine`'s `engine/safe/`, `system/safe/`, `data/safe/`, `feature/settings/safe/` | `SafeVault`, `SafeDocumentsProvider`, `VaultReader` | `VaultVectorsTest`, `SafeVaultTest` | `CueSafe` |
 | Watch, phone side | `system/watch/`, `feature/settings/watch/`; the rules in `:engine` (`WatchSupport.kt`, `WatchQueue.kt`) | `WatchPublisher`, `WatchMirror`, `WatchLinkService`, `WatchWakes` | `WatchQueueTest`, `WatchSupportTest`, `WatchPublisherTest`, `WatchHaStatesTest` | `CueWatch`, `CueWatchPeers` |
 | Phone↔watch protocol | `:wearcontract` | `WearProtocol`, `WearPaths`, `WatchContent` | `WatchContentTest` | — |
+| Remembering the place | `:wearcontract`'s `PlaceFix.kt`, `system/PlaceReader.kt`, `feature/home/PlaceSearchBanner.kt`, the watch's `place/` | `FixSearch`, `searchFix`, `PlaceReader`, `WatchLocator`, `PlaceSession` | `PlaceFixTest`, `PlaceSessionTest` | `CueWatchPlace` |
 | Watch app | `:watch` — `datalayer/`, `widget/`, `stack/`, `tap/`, `place/`, `home/` | `WatchListenerService`, `CueWidget`, `TapSession`, `PlaceActivity`, `LiveFollow` | `HostScheduleTest`, `StackModelTest`, `LiveFollowTest` | `CueWatchLink`, `CueWatchTap`, `CueWatchHa`, `CueWatchPlace`, `CueWidget` |
 | Watch face | `watchface/design/`, `build-logic/src/main/kotlin/app/cue/conventions/watchface/` | `:watchface:generateWatchFace` | the tests of `build-logic/` | — |
 | TV home screen | `home/`, `apps/`, `notifications/`, `settings/` | `HomeActivity`, `TvHome`, `TvHomeState` | `DerivationMemoTest`, `TvTokensContractTest` | `CueTvHome`, `CueTvApps`, `CueTvNotifications`, `StrictMode` |
@@ -382,6 +384,7 @@ section says it has to do. Those that bind a port run outside the sandbox.
 | `build/tv-seed/ytstub.sh` with `ytstub/` | a stand-in for YouTube that logs and plays as YouTube does | [TV background switches](#tv-background-switches) |
 | `build/tv-seed/stress.sh`, `suite.sh`, `cpu.sh`, `cold.sh` | the TV's stress set and its measurements | [TV performance](#tv-performance) |
 | `build/watch-perf/app.sh`, `widget.sh` with `framestats.py` | the watch app's cold starts and scrolling, and what the Cue: widget costs the carousel | [Watch performance](#watch-performance) |
+| `build/watch-perf/launch.sh`, `back-redraw.sh` | the launch animation from the widget and the way back to the face, each with a widget render around it | [Watch performance](#watch-performance) |
 | `build/tv-manage/client.py` | a development client of the TV configuration protocol, run in `build/cuevault-venv` | [TV management from a phone](#tv-management-from-a-phone) |
 | `build/cuevault-venv` | the venv of the vault format's reference script | [The vault format and its recovery script](#the-vault-format-and-its-recovery-script) |
 
@@ -550,28 +553,29 @@ the day would hide it while it is still valid in the day that is exact. No entry
 watch for the wrap, so the widget can repeat or drop timed cards until the phone sends something or
 the app is opened: the app's start (`RedrawStaleWidget` in `widget/WidgetRenders.kt`, a
 `LifecycleStartEffect` of `MainActivity`'s content) asks for a render once the last one, which every
-render stamps, is 12 hours old. As both sides count by the clock on the wall, a time zone change
-after the render moves every boundary by the hours the clock moved until the next render, and a
-change to daylight saving time moves none. When the clock goes back, the host's count drops back by
-the repeated hour with it, so while that hour repeats any card can show early, hide early or show
-once more — not only one whose boundary lies in that hour, and also when the render falls in that
-hour itself; once the hour is over every window is exact again. A render in the hour's first pass
-can put a start or an end in the second pass before its own minute: such a start takes the minute
-after the render, and an end the clock puts before the start, which would drop a card that is valid,
-moves to where the repeated hour ends. `HostScheduleTest` holds the switch to the whole minute,
-across midnight, a change of daylight saving time, a render inside the repeated hour and the wrap of
-the day. The widget and the app's list share `StackCard`, the model of an entry, and the MDI glyphs
-traced into vectors (`GlyphVectors`), since a widget cannot use a font; the composables are their
-own, Remote Compose in the widget and Wear Material 3 in the app. The app's cards keep their tile's
-fixed template (`StackCardContent.kt`): every cell is `Tokens.Watch.cellHeight` tall whatever it
-holds, the texts above a row of two are as tall as the row, centred while they fit and from the top
-when they do not, so a large font size cuts their last line rather than the title, and a cell's
-label and Home Assistant state take a line each, so a change of type or size there is checked on a
-41 mm emulator at Wear's largest font size, 1.24, from a content written by hand as below, and a
-glyph keeps the size `cellGlyphSize` traces it at ahead. The widget draws no texts and no buttons,
-so nothing in it can go stale between the phone's pushes but the card the host's clock picks.
+render stamps, is 12 hours old, and the render goes as the app stops (a trap below). As both sides
+count by the clock on the wall, a time zone change after the render moves every boundary by the
+hours the clock moved until the next render, and a change to daylight saving time moves none. When
+the clock goes back, the host's count drops back by the repeated hour with it, so while that hour
+repeats any card can show early, hide early or show once more — not only one whose boundary lies in
+that hour, and also when the render falls in that hour itself; once the hour is over every window is
+exact again. A render in the hour's first pass can put a start or an end in the second pass before
+its own minute: such a start takes the minute after the render, and an end the clock puts before the
+start, which would drop a card that is valid, moves to where the repeated hour ends.
+`HostScheduleTest` holds the switch to the whole minute, across midnight, a change of daylight
+saving time, a render inside the repeated hour and the wrap of the day. The widget and the app's
+list share `StackCard`, the model of an entry, and the MDI glyphs traced into vectors
+(`GlyphVectors`), since a widget cannot use a font; the composables are their own, Remote Compose in
+the widget and Wear Material 3 in the app. The app's cards keep their tile's fixed template
+(`StackCardContent.kt`): every cell is `Tokens.Watch.cellHeight` tall whatever it holds, the texts
+above a row of two are as tall as the row, centred while they fit and from the top when they do not,
+so a large font size cuts their last line rather than the title, and a cell's label and Home
+Assistant state take a line each, so a change of type or size there is checked on a 41 mm emulator
+at Wear's largest font size, 1.24, from a content written by hand as below, and a glyph keeps the
+size `cellGlyphSize` traces it at ahead. The widget draws no texts and no buttons, so nothing in it
+can go stale between the phone's pushes but the card the host's clock picks.
 
-Six traps of the widget. Developer options or an emulator put glance-wear on the pull path, where
+Seven traps of the widget. Developer options or an emulator put glance-wear on the pull path, where
 the host renders a widget at most once in 20 seconds, so a second push within that time shows only
 at its end. The carousel's own containers are smaller than the screen — on a 45 mm watch 187 × 112
 dp for the large one, 187 × 72 dp for the small one and 165 × 114 dp for the one the tile picker
@@ -587,14 +591,26 @@ app's own player draws them fine — a `RemoteCircularProgressIndicator` does �
 on the carousel, not only in the previews. The same host (renderer 1.6.1) draws nothing of a vector
 with a single path, which every traced glyph is, while it draws the Cue: mark's five paths; the
 widget's glyphs therefore carry their path three more times, transparent (`GlyphVectors`,
-`forHost`), which makes it draw them, where a tiny or an empty path in their place does not. And a
-crash while the document is captured takes the widget's process down at every render, so check the
-log after changing it. Two debug-only hooks help: a file `files/debug_phone_in_range` makes the
-widget and the app take a phone as present, for an emulator paired with none, and
-`WidgetPreviewReceiver` renders the real widget from the stored content at the picker's preview
-sizes, the source of the three `cue_widget_preview_*` images in `res/drawable-nodpi`; write a
-content with three or so scenarios holding, so the previews show a name and a count, render them and
-copy them over.
+`forHost`), which makes it draw them, where a tiny or an empty path in their place does not. A crash
+while the document is captured takes the widget's process down at every render, so check the log
+after changing it. And a render asked for while the system's launch animation runs from the widget
+into the app cancels the animation's scale where it stands, so the app's window stays shrunk, at
+times to little more than half its size, until it closes — the system UI logs
+`CompScaleSpringAnimator canceled: true` under `OriginRemoteTransition`. The app's start asks for
+one, with the phone's fresh content or the half-day render, and a content the phone puts may come
+meanwhile, so `WidgetRedraws` holds every render asked for from `MainActivity`'s `onStart` until the
+animation is over — its `onEnterAnimationComplete`, which on Wear OS 7.1 comes some 40 ms after the
+system UI's `onLaunchAnimationFinished` — or `HOLD_MAX_MILLIS` (1.5 s) after the start, should that
+call never come, or the `onStop` if it comes first. A render that waited goes at the release, and
+one put off is also written down (`redraw_pending` in the `watch_widget` preferences), so one that a
+process took with it when it died goes at the next start's release. A render right after the
+animation, or on Back to the face, leaves nothing stuck; `build/watch-perf/launch.sh` and
+`back-redraw.sh` check it (see [Watch performance](#watch-performance)). Two debug-only hooks help:
+a file `files/debug_phone_in_range` makes the widget and the app take a phone as present, for an
+emulator paired with none, and `WidgetPreviewReceiver` renders the real widget from the stored
+content at the picker's preview sizes, the source of the three `cue_widget_preview_*` images in
+`res/drawable-nodpi`; write a content with three or so scenarios holding, so the previews show a
+name and a count, render them and copy them over.
 
 ```bash
 adb -s <watch serial> shell run-as app.cue.launcher.debug touch files/debug_phone_in_range
@@ -632,24 +648,25 @@ place now (`placePlan`, and a scenario waiting for one, else `place_not_awaited`
 explains and asks for the location permission — the precise one, as an approximate fix can be
 kilometres off; `locationAccessOf` tells a permission refused for good by a remembered refusal
 (`watch_place` preferences) without a rationale, and offers `ACTION_APPLICATION_DETAILS_SETTINGS`
-instead of the explanation then, as for the approximate one alone — reads one fix through
-`LocationManager` and the fused provider, or GPS, as the phone's `PlaceReader` does (neither
-provider: no fix; 20 s, cancelled when the screen stops, the screen kept on meanwhile), refuses one
-rougher than 150 m or older than two minutes by its elapsed-realtime age (`WatchFixLimits`), stamps
-it with the watch's wall clock less that age, and sends it with the same request; the phone checks
-the item again, the fix with `isPlausibleAt` — coordinates, accuracy and a window of a quarter of an
-hour either way that only absorbs the two clocks' drift — and saves it through
-`ActionExecutor.perform(placeFromWatch = …)`, which runs the item's other actions after it. Such an
-item on the phone's screen path is still refused. A `show_place` item carries the place as a `geo:`
-link and a `google.navigation:…&mode=w` `walkUri`, tried first, each with `CATEGORY_BROWSABLE` and
-then without it, since the phone built both from coordinates alone; a scenario's own link stays
-BROWSABLE. With no phone in range the widget and the list keep only such items whose link Maps on
-the watch takes (`offlineContent`, the `<queries>` for the two schemes, resolved with
-`MATCH_DEFAULT_ONLY`), the place winning over a stale notice about the phone (`faceOf`), and the
-list keeps **Try again** under them. Nothing is queued in either direction, and the logs name a
-tap's result, never its actions. The app's list runs every tap through `TapSession` in place, with
-Wear's progress indicator while the phone answers and its own dialogs after; the widget runs none,
-as its tap only opens the app.
+instead of the explanation then, as for the approximate one alone — runs the same search as the
+phone's `PlaceReader` (`WatchLocator` over `searchFix`, described below; the screen kept on
+meanwhile, the search given up when it stops, **Save now** and **Cancel** on it), sends nothing
+rougher than `PlaceFixLimits.USABLE_METERS`, stamps the fix with the watch's wall clock less its
+elapsed-realtime age, and sends it with the same request; the phone checks the item again, the fix
+with `isPlausibleAt` — coordinates, accuracy and a window of a quarter of an hour either way that
+only absorbs the two clocks' drift — answers a real point stamped around now that is only too rough
+(`isImpreciseAt`, which Watch 1.0.2 and older still send up to 150 m) with `place_not_found`, which
+such a watch knows, and saves a plausible one through `ActionExecutor.perform(placeFromWatch = …)`,
+which runs the item's other actions after it. Such an item on the phone's screen path is still
+refused. A `show_place` item carries the place as a `geo:` link and a `google.navigation:…&mode=w`
+`walkUri`, tried first, each with `CATEGORY_BROWSABLE` and then without it, since the phone built
+both from coordinates alone; a scenario's own link stays BROWSABLE. With no phone in range the
+widget and the list keep only such items whose link Maps on the watch takes (`offlineContent`, the
+`<queries>` for the two schemes, resolved with `MATCH_DEFAULT_ONLY`), the place winning over a stale
+notice about the phone (`faceOf`), and the list keeps **Try again** under them. Nothing is queued in
+either direction, and the logs name a tap's result, never its actions. The app's list runs every tap
+through `TapSession` in place, with Wear's progress indicator while the phone answers and its own
+dialogs after; the widget runs none, as its tap only opens the app.
 
 Two traps of the taps. The emulator detects the one-handed gestures but reports no
 `com.google.wear.feature.GESTURE_DETECTION` feature, so nothing can tell a watch with them from one
@@ -679,19 +696,52 @@ comes up and the item runs once the PIN is entered; left alone, the prompt goes 
 seconds and nothing runs. The keyguard's prompt is secure, so a screenshot of it is black; the
 system's log tells its outcome (`DismissCallbackRegistry`).
 
-The place is tested with a fix set on the watch emulator. Set it before the tap: the fused provider
-may answer with the location it held before, the emulator's default in Mountain View, and while the
-watch is connected it may take the phone's instead, so give the phone emulator a fix of its own to
-tell them apart. The watch emulator has no Google Maps, so *Show the remembered place* falls back to
-the phone, which is how the fallback is tested; the offline exception is covered by unit tests
-alone. On a real watch with Maps, check which of the place links its activities take with and
-without BROWSABLE (the last command below, and again without `-c`). The prompt's **Use precise
-location** switch tests the approximate path, and two refusals the settings path. Reset the
-permission after a run, and the remembered refusal with it, as a denial is remembered and the next
-tap gets no prompt:
+The place search is one for both sides, `searchFix` and `FixSearch` in `:wearcontract`'s
+`PlaceFix.kt`, fed through a `FixSource` by a thin Android part on each (`ProviderFixes` in the
+phone's `PlaceReader` and in the watch's `WatchLocator`). `getCurrentLocation` is not used: it may
+answer with a fix "from the very recent past", which the fused provider often has from Wi-Fi or the
+cell network, tens to hundreds of metres off, and it delivers one fix only. Instead each tap
+subscribes `requestLocationUpdates` on the fused provider and, beside it, on `GPS_PROVIDER` where
+the device has it, at `QUALITY_HIGH_ACCURACY` every second with a duration that ends the request on
+the system's side too; `searchFix(source, …)` removes the listener however the search ends — a fix,
+the time, a cancel or a throw, which `PlaceFixTest` holds with a fake source. A fix counts only if
+its elapsed-realtime stamp is not older than the search and it states its accuracy; the tightest one
+is kept. The search ends at once at `PlaceFixLimits.PRECISE_METERS` (10 m), on **Save now** while
+the best fix is within `USABLE_METERS` (50 m), or after `SEARCH_MILLIS` (30 s), when a usable fix is
+saved and a rougher one only reported (`PLACE_IMPRECISE` on the phone, `WATCH_PLACE_IMPRECISE` on
+the watch). A search that ends without a usable fix checks `isLocationEnabled` again, so location
+switched off meanwhile reads as such rather than as nothing found. The phone shows the progress in
+`PlaceSearchBanner`, an opaque bar above the dock, from `PlaceReader.search`, keeping the screen on
+while it searches, as the home screen's `onStop` would give the search up; a found fix stays
+`Saving` until `ActionExecutor` settles it, and only a search still `Saving` turns into `Saved`, so
+a save that ends after `onStop` leaves no stale banner. Its live region speaks only at the first
+fix, at a usable one and once saved, not at every metre. Its **Cancel** ends only the search
+(`PlaceReader.cancel`, read as `DONE`), so the tap's other actions still run, while `onStop` cancels
+the whole tap. The accuracy is kept in the place's payload as `place:accuracy`, in whole metres
+rounded up.
+
+The place is tested with the emulators' test location providers, which, unlike `emu geo fix`, set a
+fix's accuracy, so the early stop, **Save now**, the timeout and the rough path can each be shown.
+Give the shell the mock-location app op, add test providers for `gps` and `fused`, tap, and set the
+fixes after the tap — one set before it is ignored, as the search wants — then remove the providers
+and reset the op. `emu geo fix` works without them: the emulator's GNSS states 5 m, so the search
+ends on the first fix after the tap. While the watch is connected its fused provider may take the
+phone's location, so give the phone emulator a fix of its own to tell them apart. The watch emulator
+has no Google Maps, so *Show the remembered place* falls back to the phone, which is how the
+fallback is tested; the offline exception is covered by unit tests alone. On a real watch with Maps,
+check which of the place links its activities take with and without BROWSABLE (the last command
+below, and again without `-c`). The prompt's **Use precise location** switch tests the approximate
+path, and two refusals the settings path. Reset the permission after a run, and the remembered
+refusal with it, as a denial is remembered and the next tap gets no prompt:
 
 ```bash
-adb -s <watch serial> emu geo fix 14.4205 50.0875   # longitude first
+adb -s <serial> shell appops set com.android.shell android:mock_location allow
+adb -s <serial> shell cmd location providers add-test-provider fused   # and gps, the same way
+adb -s <serial> shell cmd location providers set-test-provider-enabled fused true
+adb -s <serial> shell cmd location providers set-test-provider-location fused --location 50.0875,14.4205 --accuracy 35   # after the tap
+adb -s <serial> shell cmd location providers remove-test-provider fused   # and gps
+adb -s <serial> shell appops set com.android.shell android:mock_location default
+adb -s <watch serial> emu geo fix 14.4205 50.0875   # without test providers; longitude first
 adb -s <phone serial> emu geo fix 16.6068 49.1951
 adb -s <watch serial> shell pm revoke app.cue.launcher.debug android.permission.ACCESS_FINE_LOCATION
 adb -s <watch serial> shell pm revoke app.cue.launcher.debug android.permission.ACCESS_COARSE_LOCATION
@@ -757,10 +807,8 @@ added with the `add-tile` broadcast under [The emulator pair](#the-emulator-pair
 When they were written, against Watch 1.0.1's code with the stack of the seed, the emulator measured
 as below, each cell the medians of two runs. The widget's repaint every second was the one cost the
 emulator showed plainly; what the baseline profile buys at a cold start and in a scroll is for a
-watch to show, since the emulator's JIT is fast enough to hide most of it. Two things are for a real
-watch alone: a tap on the widget, which an emulator's mouse always presses firmly, and the launch
-animation from the widget into the app, whose first frames now stay empty until the stack is read
-instead of showing the search for the phone first.
+watch to show, since the emulator's JIT is fast enough to hide most of it. One thing is for a real
+watch alone: a tap on the widget, which an emulator's mouse always presses firmly.
 
 | Measure | Watch 1.0.1 | Now |
 |---|---|---|
@@ -771,6 +819,28 @@ instead of showing the search for the phone first.
 | Cold start, main thread CPU in the first 2.5 s | 58–62 ms | 47–52 ms |
 | Scroll, main thread CPU over 16 flicks | 1,340–1,380 ms | 1,050–1,130 ms |
 | Scroll, UI thread per frame p50 / p90 | 1.2 / 2.5–2.7 ms | 1.0 / 2.2–2.6 ms |
+
+The launch animation from the widget into the app is checked by
+`build/watch-perf/launch.sh <serial> <package> <mode> <count>`, which opens the app from the Cue:
+widget on carousel page 0 — `warm`, `cold` after `am kill`, `double` with a second tap 150 ms later,
+which lands in the app and runs whatever its card there does, or `list`, through the app list's
+intent — and prints, 2.5 seconds after each opening, the bounds of the app's windows as
+SurfaceFlinger composes them (a dialog's lie 8 px outside the screen), whether the system UI
+cancelled the scale (`CompScaleSpringAnimator`) and when the content was stored and, in the debug
+build, the widget asked to render and the hold released, with why — the animation's end, the hold's
+limit or the stop — beside the animation's start and end. `STALE=1` sets the watch's clock two
+minutes back before each opening, so that the app's start asks for the half-day render, the only one
+a start asks for in `benchmarkRelease`, whose phone is the seed's; set the clock right with
+`cmd alarm set-time` afterwards. A cold start here is `am kill`, never `am force-stop`, which
+cancels the widget's `PendingIntent`: the next tap opens nothing until the widget renders again.
+Against Watch 1.0.2's code every opening whose render fell inside the animation stayed shrunk, at 60
+to 95 % of the screen — in the debug build with the phone's fresh content and in `benchmarkRelease`
+with `STALE=1` alike — and since `WidgetRedraws` none has: with the hold released at the animation's
+end, ten warm openings, each with the phone's content stored inside the animation, and ten cold ones
+all stayed whole, the render that waited going some 40 ms after the animation, and a process killed
+while a render waited (`run-as <package> kill`) had it go at the next opening.
+`build/watch-perf/back-redraw.sh <serial> <package>` opens the app from the widget, goes Back to the
+face with a render 0 to 0.6 s after it, and reports any window left scaled; none was.
 
 ### The watch face
 

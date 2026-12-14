@@ -63,8 +63,12 @@
     <string name="place_locating">Finding where you are…</string>
     <string name="place_saving">Saving on your phone…</string>
     <string name="place_permission_title">Use this watch\'s location?</string>
-    <string name="place_permission_text">To remember where you are, Cue: needs this watch\'s precise location. It reads it once, now, and sends it to your phone, never in the background.</string>
+    <string name="place_permission_text">To remember where you are, Cue: needs this watch\'s precise location. It reads it now, for up to 30 seconds, and sends it to your phone, never in the background.</string>
+    <string name="place_accuracy">±%1$d m</string>
+    <string name="place_save_now">Save now</string>
+    <string name="place_cancel">Cancel</string>
     <string name="place_done">Place saved</string>
+    <string name="place_done_accuracy">Saved, ±%1$d m</string>
     <string name="place_settings_denied_title">Location not allowed</string>
     <string name="place_settings_denied_text">Allow Cue: to use this watch\'s location in its settings.</string>
     <string name="place_settings_approximate_title">Precise location needed</string>
@@ -74,6 +78,6 @@
     <string name="place_failed_denied">Without location, Cue: can\'t remember the place</string>
     <string name="place_failed_location_off">Location is off on this watch</string>
     <string name="place_failed_not_found">This watch couldn\'t find where you are</string>
-    <string name="place_failed_imprecise">This watch knows only roughly where you are. Try again in the open</string>
+    <string name="place_failed_imprecise">No precise location. Step outside and try again</string>
     <string name="place_failed_not_awaited">No scenario is waiting for a place right now</string>
 </resources>

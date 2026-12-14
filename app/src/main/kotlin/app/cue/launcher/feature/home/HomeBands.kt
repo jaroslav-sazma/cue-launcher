@@ -30,7 +30,7 @@ data class HomeBands(
 
 private val GRID_ROWS = LayoutContainer.GRID.rows
 
-private val DOCK_HEIGHT = Tokens.Size.icon + Tokens.Padding.zone * 2
+internal val DOCK_HEIGHT =Tokens.Size.icon + Tokens.Padding.zone * 2
 
 internal fun bentoBlockHeight(heroHeight: Dp, mediumHeight: Dp): Dp =
     Tokens.Padding.zone * 2 +

@@ -97,29 +97,32 @@ the phone↔watch protocol in `:wearcontract`). GPL-3.0-or-later.
   puts at `/cue/content` and a change of its `cue_phone` capability. The widget's tap only starts
   the app at its first card, and everything else the app does lives behind `LifecycleStartEffect`:
   it looks for the phone, and asks it every few seconds for the Home Assistant states of the cards
-  it shows, only while it is started, and `PlaceActivity`, which only the app starts, reads one
-  location fix only while it is in front and gives it up when it stops. The one user-started
-  exception is the Home Assistant sign-in, whose loopback server waits behind the browser until its
-  own timeout. The TV launcher, beside its daily News job while a usable key is stored, has three
-  more, and none while both switches are off: the home switch's accessibility service,
-  `CueHomeService`, bound by the system whenever it is enabled in the TV's accessibility settings —
-  past the launcher's confirmation page or there directly — which holds one receiver, of the screen
-  going off and the screensaver starting and stopping, while bound, and acts only once the user has
-  confirmed that page, and then only on Home, on Back on the Assistant's results and on Google TV's
-  home coming to the front; for YouTube resume detection, only while the user has switched it on
-  past its confirmation page, the helper — a separate process under the shell's uid, started over
-  the TV's own adb, one per device and package and owned by the main profile, which ends when its
-  binder is told to stop or by itself once nothing needs it — with its `HelperProvider`, each call
-  one short step admitted for the shell's uid alone, and `HelperBootReceiver`, enabled only while
-  the switch is on in the main profile; and short loopback connections to the TV's adbd, only from
-  the user's Confirm, Try again or Allow it with USB debugging, from a start of the main profile's
-  home screen that brings the helper back or keeps the authorization from lapsing, from its settings
-  page showing while YouTube is on and neither the link nor the helper is known, from a previous
-  build's helper saying hello after an update, which starts this build's own, and from the boot
-  worker that receiver enqueues. `scripts/background-audit.sh` checks this on an emulator, with no
-  watch wake armed, or with `--watch` exactly the armed ones, with `--watch-app` the watch app on a
-  watch emulator, and with `--tv` the TV launcher on a TV emulator, with both switches off, or with
-  `--switches-on` reporting their exceptions.
+  it shows, only while it is started, and `PlaceActivity`, which only the app starts, reads fresh
+  location fixes, for 30 s at most and until one is precise enough, only while it is in front and
+  gives them up when it stops. A widget render asked for while the app's launch animation runs waits
+  for its end, 1.5 s at most, and one still pending when the app dies goes at its next start. The
+  one user-started exception is the Home Assistant sign-in, whose loopback server waits behind the
+  browser until its own timeout. The TV launcher, beside its daily News job while a usable key is
+  stored, has three more, and none while both switches are off: the home switch's accessibility
+  service, `CueHomeService`, bound by the system whenever it is enabled in the TV's accessibility
+  settings — past the launcher's confirmation page or there directly — which holds one receiver, of
+  the screen going off and the screensaver starting and stopping, while bound, and acts only once
+  the user has confirmed that page, and then only on Home, on Back on the Assistant's results and on
+  Google TV's home coming to the front; for YouTube resume detection, only while the user has
+  switched it on past its confirmation page, the helper — a separate process under the shell's uid,
+  started over the TV's own adb, one per device and package and owned by the main profile, which
+  ends when its binder is told to stop or by itself once nothing needs it — with its
+  `HelperProvider`, each call one short step admitted for the shell's uid alone, and
+  `HelperBootReceiver`, enabled only while the switch is on in the main profile; and short loopback
+  connections to the TV's adbd, only from the user's Confirm, Try again or Allow it with USB
+  debugging, from a start of the main profile's home screen that brings the helper back or keeps the
+  authorization from lapsing, from its settings page showing while YouTube is on and neither the
+  link nor the helper is known, from a previous build's helper saying hello after an update, which
+  starts this build's own, and from the boot worker that receiver enqueues.
+  `scripts/background-audit.sh` checks this on an emulator, with no watch wake armed, or with
+  `--watch` exactly the armed ones, with `--watch-app` the watch app on a watch emulator, and with
+  `--tv` the TV launcher on a TV emulator, with both switches off, or with `--switches-on` reporting
+  their exceptions.
 
 ## Language
 - Everything written by hand is in English: code, identifiers, comments, commit messages, README,

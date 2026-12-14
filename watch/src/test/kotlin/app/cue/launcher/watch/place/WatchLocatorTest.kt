@@ -1,39 +1,45 @@
 package app.cue.launcher.watch.place
 
 import android.location.LocationManager
+import app.cue.launcher.wearcontract.FixOutcome
+import app.cue.launcher.wearcontract.FixReading
 import app.cue.launcher.wearcontract.WatchFix
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class WatchLocatorTest {
 
     private val now = 1_000_000L
+    private val elapsedNow = 50_000L
 
-    private fun at(accuracyMeters: Float?, ageMillis: Long) =
-        locationOf(50.08, 14.42, accuracyMeters = accuracyMeters, ageMillis = ageMillis, now = now)
-
-    private fun found(accuracyMeters: Float?, fixedAt: Long) =
-        WatchLocation.Found(WatchFix(50.08, 14.42, accuracyMeters = accuracyMeters, fixedAt = fixedAt))
+    private fun found(accuracy: Float, takenAt: Long) =
+        FixOutcome.Found(FixReading(50.08, 14.42, accuracyMeters = accuracy, elapsedRealtimeMillis = takenAt))
 
     @Test
-    fun `a fresh precise fix is stamped by the watch's clock less its age`() {
-        assertEquals(found(9f, now - 3_000L), at(9f, ageMillis = 3_000L))
-        assertEquals(found(150f, now), at(150f, ageMillis = -5L))
+    fun `a found fix is stamped by the watch's clock less its age`() {
+        assertEquals(
+            WatchLocation.Found(WatchFix(50.08, 14.42, accuracyMeters = 9f, fixedAt = now - 3_000L)),
+            locationOf(found(9f, takenAt = elapsedNow - 3_000L), elapsedNow, now),
+        )
+        assertEquals(
+            WatchLocation.Found(WatchFix(50.08, 14.42, accuracyMeters = 40f, fixedAt = now)),
+            locationOf(found(40f, takenAt = elapsedNow + 5L), elapsedNow, now),
+        )
     }
 
     @Test
-    fun `a fix too rough to find the car by, or not saying how rough, is refused, and a held old one is none`() {
-        assertEquals(WatchLocation.Imprecise, at(151f, ageMillis = 0L))
-        assertEquals(WatchLocation.Imprecise, at(null, ageMillis = 0L))
-        assertEquals(WatchLocation.Imprecise, at(3_000f, ageMillis = 0L))
-        assertEquals(WatchLocation.NotFound, at(5f, ageMillis = 120_001L))
+    fun `a search that found only a rough fix, or none, sends nothing`() {
+        assertEquals(WatchLocation.Imprecise(120), locationOf(FixOutcome.Imprecise(120), elapsedNow, now))
+        assertEquals(WatchLocation.NotFound, locationOf(FixOutcome.NotFound, elapsedNow, now))
     }
 
     @Test
-    fun `the fused provider is taken first, the satellites without it, and a watch with neither finds nothing`() {
-        assertEquals(LocationManager.FUSED_PROVIDER, locationProviderOf { true })
-        assertEquals(LocationManager.GPS_PROVIDER, locationProviderOf { it == LocationManager.GPS_PROVIDER })
-        assertNull(locationProviderOf { false })
+    fun `the fused provider and the satellites are both asked, and a watch with neither finds nothing`() {
+        assertEquals(
+            listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER),
+            locationProvidersOf { true },
+        )
+        assertEquals(listOf(LocationManager.GPS_PROVIDER), locationProvidersOf { it == LocationManager.GPS_PROVIDER })
+        assertEquals(emptyList<String>(), locationProvidersOf { false })
     }
 }

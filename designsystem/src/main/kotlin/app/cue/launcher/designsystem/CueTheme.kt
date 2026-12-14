@@ -157,7 +157,7 @@ data class CueColors(
     val semanticCaution: Color = Color(scheme.semanticCaution.opaqueArgb())
     val semanticDanger: Color = Color(scheme.semanticDanger.opaqueArgb())
 
-    private fun opaqueShade(level: GlassLevel): Color {
+    fun opaqueShade(level: GlassLevel): Color {
         val step = when (level) {
             GlassLevel.THIN -> 0f
             GlassLevel.REGULAR -> Tokens.Material.Opaque.LIGHTNESS_STEP_REGULAR

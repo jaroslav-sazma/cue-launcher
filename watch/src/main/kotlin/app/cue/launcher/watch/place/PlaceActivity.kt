@@ -18,8 +18,10 @@ import androidx.wear.compose.material3.AppScaffold
 import app.cue.launcher.watch.WatchApplication
 import app.cue.launcher.watch.WatchTheme
 import app.cue.launcher.watch.datalayer.TapResult
+import app.cue.launcher.wearcontract.FixProgress
 import app.cue.launcher.wearcontract.WatchPlaceRequest
 import app.cue.launcher.wearcontract.WatchTap
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.flow.first
 
 // Remembering the place from the watch, for a tap in the list: the only screen of the watch app that
@@ -65,7 +67,8 @@ class PlaceActivity : ComponentActivity() {
                 )
             }
 
-            override suspend fun locate(): WatchLocation = locator.read()
+            override suspend fun locate(saveNow: ReceiveChannel<Unit>, onProgress: (FixProgress) -> Unit) =
+                locator.read(saveNow, onProgress)
 
             override suspend fun refreshContent() = graph.tapRunner.refreshContent()
         }

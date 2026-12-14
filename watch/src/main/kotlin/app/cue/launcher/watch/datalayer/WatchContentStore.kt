@@ -5,6 +5,7 @@ import android.content.Context
 import android.util.AtomicFile
 import android.util.Log
 import app.cue.launcher.watch.widget.CueWidget
+import app.cue.launcher.watch.widget.WidgetRedraws
 import app.cue.launcher.wearcontract.WatchContent
 import app.cue.launcher.wearcontract.WatchContentRead
 import app.cue.launcher.wearcontract.WearCodec
@@ -101,9 +102,10 @@ class WatchContentStore(application: Application, private val peerStatus: PeerSt
 }
 
 // Whatever Glance throws stays here: a widget that cannot draw must not take the service storing
-// the content, or the app's screen, down with it.
+// the content, or the app's screen, down with it. While the app's launch animation runs it waits (WidgetRedraws).
 @Suppress("TooGenericExceptionCaught")
 internal suspend fun redrawWidget(context: Context) {
+    if (!WidgetRedraws.admit(context)) return
     try {
         CueWidget().triggerUpdateAll(context)
     } catch (cancellation: CancellationException) {

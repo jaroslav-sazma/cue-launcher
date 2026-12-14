@@ -130,9 +130,5 @@ fun localNetworkGranted(context: Context): Boolean =
 fun fineLocationGranted(context: Context): Boolean =
     context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-// Precise location implies approximate, so this holds whichever of the two the user picked.
-fun approximateLocationGranted(context: Context): Boolean =
-    context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-
 fun locationServicesEnabled(context: Context): Boolean =
     context.getSystemService(LocationManager::class.java)?.isLocationEnabled == true

@@ -75,9 +75,9 @@ internal fun ConditionType.meaning(): String = when (this) {
             "dismissed it, such as Google Maps ending a navigation. The tile reads `{notif:title}` and " +
             "`{notif:text}` of its last version. Needs notification access."
     ConditionType.PLACE_SAVED ->
-        "Fires when a tile's remember_place action saves where the phone is. Its tile holds that place: " +
-            "show_place opens it, `{place:lat}` and `{place:lng}` read it, and it is forgotten when the tile " +
-            "goes. remember_place saves nothing unless a scenario with this condition waits for it."
+        "Fires when a tile's remember_place saves where the phone is. Its tile holds that place: show_place " +
+            "opens it, `{place:lat}`, `{place:lng}` and `{place:accuracy}` (metres) read it, and it is forgotten " +
+            "when the tile goes. remember_place saves nothing unless a scenario with this condition waits for it."
     ConditionType.MANUAL -> MANUAL_MEANING
 }
 

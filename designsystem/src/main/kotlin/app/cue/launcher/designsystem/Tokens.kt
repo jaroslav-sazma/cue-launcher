@@ -202,6 +202,22 @@ object Tokens {
         val gapAfterGlyph = 6.dp
     }
 
+    // The banner above the dock while a tap reads the place, and once it is saved. Opaque
+    // (CueColors.opaqueShade): it lies over tiles, whose text would show through glass.
+    object PlaceSearch {
+        val radius = 22.dp
+        val gapAboveDock = 10.dp
+        val padding = 12.dp
+        val gap = 10.dp
+        val glyph = 20.dp
+        val buttonHeight = Reply.height
+        val buttonRadius = buttonHeight / 2
+        val buttonPadding = 14.dp
+        val touchTarget = 48.dp
+
+        const val SAVED_SHOWN_MS = 4_000L
+    }
+
     object CustomWidget {
 
         object Clock {

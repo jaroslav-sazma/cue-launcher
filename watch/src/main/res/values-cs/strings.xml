@@ -63,8 +63,12 @@
     <string name="place_locating">Zjišťuju, kde jsi…</string>
     <string name="place_saving">Ukládám do telefonu…</string>
     <string name="place_permission_title">Použít polohu hodinek?</string>
-    <string name="place_permission_text">Aby si Cue: zapamatoval, kde jsi, potřebuje přesnou polohu hodinek. Přečte ji teď jednou a pošle do telefonu, na pozadí nikdy.</string>
+    <string name="place_permission_text">Aby si Cue: zapamatoval, kde jsi, potřebuje přesnou polohu hodinek. Zjišťuje ji teď, nejvýš 30 sekund, a pošle do telefonu, na pozadí nikdy.</string>
+    <string name="place_accuracy">±%1$d m</string>
+    <string name="place_save_now">Uložit hned</string>
+    <string name="place_cancel">Zrušit</string>
     <string name="place_done">Místo uložené</string>
+    <string name="place_done_accuracy">Uloženo, ±%1$d m</string>
     <string name="place_settings_denied_title">Poloha není povolená</string>
     <string name="place_settings_denied_text">Povol Cue: v jeho nastavení polohu hodinek.</string>
     <string name="place_settings_approximate_title">Je potřeba přesná poloha</string>
@@ -74,6 +78,6 @@
     <string name="place_failed_denied">Bez polohy si Cue: místo nezapamatuje</string>
     <string name="place_failed_location_off">Poloha je v hodinkách vypnutá</string>
     <string name="place_failed_not_found">Hodinky nezjistily, kde jsi</string>
-    <string name="place_failed_imprecise">Hodinky vědí jen zhruba, kde jsi. Zkus to znovu pod širým nebem</string>
+    <string name="place_failed_imprecise">Přesná poloha nezjištěna. Vyjdi ven a zkus to znovu</string>
     <string name="place_failed_not_awaited">Na místo teď nečeká žádný scénář</string>
 </resources>

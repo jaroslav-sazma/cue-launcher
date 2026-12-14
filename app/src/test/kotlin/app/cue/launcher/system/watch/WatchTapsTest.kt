@@ -243,7 +243,7 @@ class WatchTapsTest {
             )
         }
         assertEquals(listOf(remember, torch), saves.performed.first().first)
-        assertEquals(PlaceReading.Found(50.08, 14.42), saves.performed.first().second)
+        assertEquals(PlaceReading.Found(50.08, 14.42, accuracyMeters = 12), saves.performed.first().second)
     }
 
     @Test
@@ -263,14 +263,19 @@ class WatchTapsTest {
     }
 
     @Test
-    fun `a fix that is no real point, too rough or of no stated accuracy, or stamped far from now is not saved`() {
+    fun `a fix too rough, no real point, of no stated accuracy or stamped far from now is not saved`() {
         val saves = Saves()
         val plan = placePlan(parking, place(0))
 
         runBlocking {
             assertEquals(WatchTapResult.FAILED, saves.answer(plan, fix.copy(latitude = 91.0)))
             assertEquals(WatchTapResult.FAILED, saves.answer(plan, fix.copy(longitude = Double.NaN)))
-            assertEquals(WatchTapResult.FAILED, saves.answer(plan, fix.copy(accuracyMeters = 2_000f)))
+            assertEquals(WatchTapResult.PLACE_NOT_FOUND, saves.answer(plan, fix.copy(accuracyMeters = 2_000f)))
+            assertEquals(WatchTapResult.PLACE_NOT_FOUND, saves.answer(plan, fix.copy(accuracyMeters = 120f))) {
+                "Watch 1.0.2 and older send fixes up to 150 m, and know a place not found"
+            }
+            assertEquals(WatchTapResult.FAILED, saves.answer(plan, fix.copy(accuracyMeters = Float.POSITIVE_INFINITY)))
+            assertEquals(WatchTapResult.FAILED, saves.answer(plan, fix.copy(accuracyMeters = 120f, latitude = 91.0)))
             assertEquals(WatchTapResult.FAILED, saves.answer(plan, fix.copy(accuracyMeters = null)))
             assertEquals(WatchTapResult.FAILED, saves.answer(plan, fix.copy(fixedAt = 1_500L - 16 * 60_000L)))
             assertEquals(WatchTapResult.FAILED, saves.answer(plan, fix.copy(fixedAt = 1_500L + 16 * 60_000L)))

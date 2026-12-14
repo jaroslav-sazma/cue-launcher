@@ -11,13 +11,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 // The document's count of minutes wraps a day after its render (HostWindow), and no entry point may
-// wake the watch for that: only the app's start asks for a render, once the last is half a day old.
+// wake the watch for that: only the app's start asks for a render, once the last is half a day old,
+// drawn once the launch animation is over (WidgetRedraws).
 // A clock set back since counts as stale too. No render on record means no widget to redraw.
 internal fun renderStale(renderedAt: Long, now: Long): Boolean =
     renderedAt != 0L && now - renderedAt !in 0L until STALE_AFTER_MILLIS
 
 internal fun recordRender(context: Context, at: Long) {
-    preferences(context).edit { putLong(RENDERED_AT, at) }
+    widgetPreferences(context).edit { putLong(RENDERED_AT, at) }
 }
 
 @Composable
@@ -26,7 +27,7 @@ fun RedrawStaleWidget() {
     val scope = rememberCoroutineScope()
     LifecycleStartEffect(context) {
         val job = scope.launch(Dispatchers.IO) {
-            if (renderStale(preferences(context).getLong(RENDERED_AT, 0L), System.currentTimeMillis())) {
+            if (renderStale(widgetPreferences(context).getLong(RENDERED_AT, 0L), System.currentTimeMillis())) {
                 redrawWidget(context)
             }
         }
@@ -34,7 +35,7 @@ fun RedrawStaleWidget() {
     }
 }
 
-private fun preferences(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+internal fun widgetPreferences(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
 private const val FILE = "watch_widget"
 private const val RENDERED_AT = "rendered_at"

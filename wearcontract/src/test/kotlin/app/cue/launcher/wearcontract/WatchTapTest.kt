@@ -111,8 +111,8 @@ class WatchTapTest {
 
         assertTrue(fix.isPlausibleAt(now))
         assertTrue(fix.copy(latitude = 90.0, longitude = -180.0).isPlausibleAt(now))
-        assertTrue(fix.copy(accuracyMeters = WatchFixLimits.MAX_ACCURACY_METERS).isPlausibleAt(now))
-        // The watch checked the age; a few minutes either way is the clocks drifting apart.
+        assertTrue(fix.copy(accuracyMeters = PlaceFixLimits.USABLE_METERS).isPlausibleAt(now))
+        // The watch sends only a fix of its own search; minutes either way are the clocks drifting.
         assertTrue(fix.copy(fixedAt = now - 10 * 60_000L).isPlausibleAt(now))
         assertTrue(fix.copy(fixedAt = now + 10 * 60_000L).isPlausibleAt(now))
         listOf(
@@ -120,11 +120,28 @@ class WatchTapTest {
             fix.copy(longitude = Double.POSITIVE_INFINITY),
             fix.copy(latitude = Double.NaN),
             fix.copy(accuracyMeters = -1f),
-            fix.copy(accuracyMeters = 151f),
+            fix.copy(accuracyMeters = 51f),
             fix.copy(accuracyMeters = null),
             fix.copy(fixedAt = now - 15 * 60_000L - 1),
             fix.copy(fixedAt = now + 15 * 60_000L + 1),
         ).forEach { assertFalse(it.isPlausibleAt(now)) { "$it" } }
+    }
+
+    @Test
+    fun `a real point stamped around now is only imprecise when its accuracy alone is past the cut-off`() {
+        val now = 60 * 60_000L
+        val rough = WatchFix(latitude = 50.08, longitude = 14.42, accuracyMeters = 140f, fixedAt = now - 1_000L)
+
+        assertTrue(rough.isImpreciseAt(now))
+        assertFalse(rough.isPlausibleAt(now))
+        listOf(
+            rough.copy(accuracyMeters = PlaceFixLimits.USABLE_METERS),
+            rough.copy(accuracyMeters = null),
+            rough.copy(accuracyMeters = Float.NaN),
+            rough.copy(accuracyMeters = Float.POSITIVE_INFINITY),
+            rough.copy(latitude = 91.0),
+            rough.copy(fixedAt = now - 15 * 60_000L - 1),
+        ).forEach { assertFalse(it.isImpreciseAt(now)) { "$it" } }
     }
 
     @Test

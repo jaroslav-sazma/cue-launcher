@@ -2,11 +2,15 @@ package app.cue.launcher.watch.place
 
 import app.cue.launcher.watch.datalayer.TapFailure
 import app.cue.launcher.watch.datalayer.TapResult
+import app.cue.launcher.wearcontract.FixProgress
 import app.cue.launcher.wearcontract.WatchPlaceRequest
 import app.cue.launcher.wearcontract.WatchTap
+import app.cue.launcher.wearcontract.roundedMeters
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,11 +29,11 @@ sealed interface PlaceStep {
     // alone allowed.
     data class NeedsSettings(val approximateOnly: Boolean) : PlaceStep
 
-    data object Locating : PlaceStep
+    data class Locating(val progress: FixProgress = FixProgress(accuracyMeters = null, usable = false)) : PlaceStep
 
     data object Saving : PlaceStep
 
-    data object Done : PlaceStep
+    data class Done(val accuracyMeters: Int?) : PlaceStep
 
     data class Failed(val reason: TapFailure) : PlaceStep
 
@@ -54,7 +58,7 @@ interface PlaceSteps {
 
     fun access(): LocationAccess
 
-    suspend fun locate(): WatchLocation
+    suspend fun locate(saveNow: ReceiveChannel<Unit>, onProgress: (FixProgress) -> Unit): WatchLocation
 
     suspend fun refreshContent()
 }
@@ -77,6 +81,8 @@ class PlaceSession(
     val ends: StateFlow<Int> = ended.asStateFlow()
 
     private var job: Job? = null
+
+    private val saveNow = Channel<Unit>(Channel.CONFLATED)
 
     private val request =
         WatchPlaceRequest(scenarioId = tap.scenarioId, itemIndex = tap.itemIndex, itemKey = tap.itemKey)
@@ -115,9 +121,15 @@ class PlaceSession(
         ended.value++
     }
 
-    // The screen stopped: a check or a fix still under way is given up, and the session ends.
+    // The best fix so far, taken as it is. The screen offers it only once that fix is usable.
+    fun saveNow() {
+        if (state.value is PlaceStep.Locating) saveNow.trySend(Unit)
+    }
+
+    // The screen stopped, or the wearer gave the search up: a check or a fix still under way is
+    // given up, and the session ends.
     fun stop() {
-        if (state.value != PlaceStep.Checking && state.value != PlaceStep.Locating) return
+        if (state.value != PlaceStep.Checking && state.value !is PlaceStep.Locating) return
         job?.cancel()
         dismiss()
     }
@@ -126,20 +138,27 @@ class PlaceSession(
         PlaceStep.NeedsSettings(approximateOnly = access == LocationAccess.APPROXIMATE)
 
     private suspend fun locate() {
-        state.value = PlaceStep.Locating
-        when (val location = steps.locate()) {
+        state.value = PlaceStep.Locating()
+        val location = steps.locate(saveNow) { progress ->
+            if (state.value is PlaceStep.Locating) state.value = PlaceStep.Locating(progress)
+        }
+        when (location) {
             is WatchLocation.Found -> save(location)
             WatchLocation.PermissionMissing -> state.value = PlaceStep.Failed(TapFailure.LOCATION_DENIED)
             WatchLocation.LocationOff -> state.value = PlaceStep.Failed(TapFailure.WATCH_LOCATION_OFF)
             WatchLocation.NotFound -> state.value = PlaceStep.Failed(TapFailure.WATCH_PLACE_NOT_FOUND)
-            WatchLocation.Imprecise -> state.value = PlaceStep.Failed(TapFailure.WATCH_PLACE_IMPRECISE)
+            is WatchLocation.Imprecise -> state.value = PlaceStep.Failed(TapFailure.WATCH_PLACE_IMPRECISE)
         }
     }
 
     private suspend fun save(location: WatchLocation.Found) {
         state.value = PlaceStep.Saving
         val result = withContext(NonCancellable) { steps.ask(request.copy(fix = location.fix)) }
-        if (result == TapResult.Done) state.value = PlaceStep.Done else fail(result)
+        if (result == TapResult.Done) {
+            state.value = PlaceStep.Done(location.fix.accuracyMeters?.let(::roundedMeters))
+        } else {
+            fail(result)
+        }
     }
 
     // An item the phone changed or no longer shows: the content comes anew while the dialog says so.

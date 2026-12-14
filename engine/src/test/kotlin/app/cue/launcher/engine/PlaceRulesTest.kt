@@ -21,6 +21,11 @@ class PlaceRulesTest {
         val place = SavedPlace(latitude = 50.087451, longitude = 14.420671, savedAt = 1_000L)
 
         assertEquals(place, savedPlaceOf(placePayload(place)))
+
+        val measured = place.copy(accuracyMeters = 8)
+        assertEquals("8", placePayload(measured)["place:accuracy"]) { "a tile's text reads it as {place:accuracy}" }
+        assertEquals(measured, savedPlaceOf(placePayload(measured)))
+        assertNull(placePayload(place)["place:accuracy"])
     }
 
     @Test

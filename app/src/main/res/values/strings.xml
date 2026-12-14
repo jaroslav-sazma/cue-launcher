@@ -95,6 +95,13 @@
     <string name="action_place_not_found">The phone could not tell where it is. Try again in a moment, ideally out in the open.</string>
     <string name="action_place_not_awaited">No scenario is waiting for a remembered place right now, so nothing was saved.</string>
     <string name="action_place_none">No place is remembered right now.</string>
+    <string name="action_place_imprecise">No precise location, nothing saved. Step outside and tap again.</string>
+    <string name="place_search_locating">Finding where you are…</string>
+    <string name="place_search_accuracy">Finding where you are… ±%1$d m</string>
+    <string name="place_search_usable">Precise enough to save, ±%1$d m. Keep waiting for a closer fix, or save now.</string>
+    <string name="place_search_saved">Place saved, accurate to about %1$d m</string>
+    <string name="place_search_save_now">Save now</string>
+    <string name="place_search_cancel">Cancel</string>
     <string name="action_google_tv_missing">The TV remote needs the Google TV app, which is not on this phone.</string>
     <string name="action_mac_not_paired">No Mac is paired with Cue:, so nothing was locked. Set one up in Settings → Mac bridge.</string>
     <string name="action_mac_local_network">The Mac could not be locked: Cue: has no local network access.</string>
@@ -1146,8 +1153,8 @@
     <string name="permission_bluetooth_denied">Without Bluetooth access, scenarios with this kind of condition will not show. You can also allow it in the system settings.</string>
     <string name="permission_location_rationale">The scenario recognizes a specific Wi-Fi network. Android treats the network name as location data, so Cue: needs location access for it — it is never sent anywhere and is not used for anything else.</string>
     <string name="permission_location_denied">Without location access Cue: cannot tell which network you are connected to, and scenarios for a specific Wi-Fi will not show. You can also allow it in the system settings.</string>
-    <string name="permission_place_rationale">Remembering a place reads where the phone is at the moment you tap. The place stays on the phone, only for as long as its tile — it is never sent anywhere.</string>
-    <string name="permission_place_denied">Without location access Cue: cannot remember the place. You can also allow it in the system settings.</string>
+    <string name="permission_place_rationale">Remembering a place reads where the phone is, for up to 30 seconds after you tap. It needs the precise location: the approximate one can be kilometres off, too far to find your way back. The place stays on the phone, only for as long as its tile — it is never sent anywhere.</string>
+    <string name="permission_place_denied">Without precise location Cue: cannot remember the place. You can also allow it in the system settings.</string>
     <string name="permission_location_services_rationale">The system only reveals the Wi-Fi network name with location services turned on. Without them, scenarios for a specific Wi-Fi cannot tell that you are home.</string>
     <string name="permission_location_services_open">Open the location settings</string>
     <string name="permission_calendar_rationale">Cue: reads your calendar for the calendar widget and for scenarios that react to events. It reads only the list of your calendars and the time, title and place of upcoming events — all of it stays on the phone and is never sent anywhere.</string>

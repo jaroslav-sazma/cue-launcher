@@ -25,10 +25,11 @@ media widget is playing — title, artist, cover — so the widget can show and 
 phone's location at the moment you tap a tile that remembers a place (or the watch's, for a tap on
 the watch, below). This information is used solely to decide which tiles to show, what to display on
 them and which icons carry a badge, and to open a remembered place in your maps app when you ask for
-it. The location is read once per tap, never in the background and never followed. A sample
-notification is held only while the rule's form is open and is never saved; the rule keeps only the
-word or two it looks for, never anything from the notification's title, where a sender's name
-usually is. Denying a permission only disables the feature that needs it.
+it. The location is looked for only after such a tap, for at most 30 seconds while the screen that
+asked is open, never in the background and never followed. A sample notification is held only while
+the rule's form is open and is never saved; the rule keeps only the word or two it looks for, never
+anything from the notification's title, where a sender's name usually is. Denying a permission only
+disables the feature that needs it.
 
 To scan a TV's pairing code the app uses the camera, after you allow it, and only while the
 scanner is on screen: each frame is searched for the code on the phone and dropped, and nothing of
@@ -159,16 +160,17 @@ simply refused. A button that opens something on the phone's screen first gets a
 from the phone, a random code that the phone keeps in memory for at most a minute and that names
 nothing; the watch hands it to the phone's Wear OS companion app, which opens it on the phone. An
 app or a link the watch can open itself opens on the watch, and nothing about it reaches the phone.
-*Remember the place* tapped on the watch reads the watch's location, once, at that tap and only
-while its screen is in front: the watch first asks the phone whether a scenario waits for a place,
-asks for its precise location permission if it does not have it yet, with the reason shown first,
-and then sends the phone that one position — latitude, longitude, its accuracy and when it was taken
-— over the same Data Layer, together with which button you tapped. The phone saves it as it saves a
-place read on the phone, in the scenario the save starts, and the watch keeps nothing of it but the
-tile that then shows the place. Wear OS may take that position from the phone while the watch is
-connected to it, and takes it from the watch's own GPS otherwise. Denying the permission on the
-watch only stops remembering the place from the watch; everything else works. A button whose other
-actions need the phone's screen still asks you to do it in Cue: on the phone.
+*Remember the place* tapped on the watch looks for the watch's location after that tap, for at most
+30 seconds and only while its screen is in front: the watch first asks the phone whether a scenario
+waits for a place, asks for its precise location permission if it does not have it yet, with the
+reason shown first, and then sends the phone the most precise position it found — latitude,
+longitude, its accuracy and when it was taken — over the same Data Layer, together with which button
+you tapped. The phone saves it as it saves a place read on the phone, in the scenario the save
+starts, and the watch keeps nothing of it but the tile that then shows the place. It asks both Wear
+OS's location, which may come from the phone while the watch is connected to it, and the watch's own
+GPS. Denying the permission on the watch only stops remembering the place from the watch; everything
+else works. A button whose other actions need the phone's screen still asks you to do it in Cue: on
+the phone.
 
 While the watch app is open and shows a scenario with a Home Assistant state — a value in its text,
 or a button that follows its entity — it asks the phone for those states every 3 seconds, and every
@@ -340,8 +342,9 @@ On a phone, the app keeps its data in its private storage (for a TV, see [On a T
   holds the tile — the identifier Android gave the notification, by which the tile also ends when
   the notification goes away; for a scenario that fires when a notification ends, its last title and
   text, kept until the tile ends;
-- a place you asked the app to remember — its coordinates and when you saved it — kept with the tile
-  that shows it and deleted when that tile expires or you close it. It is never exported;
+- a place you asked the app to remember — its coordinates, how precise they are and when you saved
+  it — kept with the tile that shows it and deleted when that tile expires or you close it. It is
+  never exported;
 - per app, when you last opened it and how often you opened it from search, to order search results
   — clearable in *Launcher settings → Appearance & features*, under *Drawer*;
 - the last 100 events your Home Assistant sent, with their contents — clearable on the Home

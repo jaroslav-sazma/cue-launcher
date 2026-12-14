@@ -139,6 +139,7 @@ fun LauncherPager(
                 widgetSettings = widgetSettings,
                 progress = overlayProgress,
             )
+            PlaceSearchBanner(places = actionExecutor.places, onCancel = tileActions.cancelPlace)
         }
     }
 }

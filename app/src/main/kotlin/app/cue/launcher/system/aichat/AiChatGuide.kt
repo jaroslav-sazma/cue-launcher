@@ -115,7 +115,8 @@ internal val TEXT_VALUES = """
     - `{ha:<field>}`: a field of the payload of the Home Assistant event that fired the tile (ha_event);
     - `{ha:<entity_id>}`: the current state of a Home Assistant entity, a key with a dot such as
       `{ha:sensor.outside_temperature}`; it needs Home Assistant connected to Cue:;
-    - `{place:lat}`, `{place:lng}`: the place a place_saved tile holds.
+    - `{place:lat}`, `{place:lng}`: the place a place_saved tile holds; `{place:accuracy}`: how
+      precise it is, in whole metres.
     A tile with a value that cannot be filled in is not shown at all.
 """.trimIndent()
 

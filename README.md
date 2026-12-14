@@ -484,10 +484,11 @@ A few of them need a word more:
   version.
 - **A place is remembered** keeps the place for as long as its tile: when the time runs out or you
   close the tile, the place is forgotten, and it is never exported. Saving again replaces the place
-  and restarts the countdown. The place is read at the tap, while the home screen is on, so wait for
-  the tile to change before you lock the phone; leaving earlier cancels it and nothing is saved.
-  With only approximate location allowed, the place is approximate too. The tile can show it as
-  `{place:lat}` and `{place:lng}`.
+  and restarts the countdown. The place is looked for after the tap, while the home screen is on,
+  for up to 30 seconds — [Where did I park](#7-where-did-i-park) shows how — so wait for the tile to
+  change before you lock the phone; leaving earlier cancels it and nothing is saved. It needs the
+  precise location. The tile can show it as `{place:lat}` and `{place:lng}`, and how precise it is
+  as `{place:accuracy}`.
 - **Switched on by hand** belongs to the [scenes](#scenes) of the TV launcher. The builder does not
   offer it; a scenario from a file that carries it imports as usual, but on the phone the condition
   never fires.
@@ -568,6 +569,7 @@ Write `{namespace:key}` anywhere in a tile's text and the value is filled in whe
 | `{notif:title}`, `{notif:text}` | the notification that fired, or the last version of the one that ended | `{notif:title}` |
 | `{notif:code}` | a value pulled out of the notification, under the name its rule gives it — see [Values from a notification](#values-from-a-notification) | `Pickup code {notif:code}` |
 | `{place:lat}`, `{place:lng}` | the place an *A place is remembered* tile holds, in degrees | `{place:lat}, {place:lng}` |
+| `{place:accuracy}` | how precise that place is, in whole metres: you were most likely within that distance of it | `Parked, ±{place:accuracy} m` |
 
 If a value cannot be filled in, the tile is not shown and the slot falls through to what is behind
 it; a tile never shows a stale number.
@@ -615,7 +617,7 @@ that web address opens instead.
 |---|---|---|
 | **Sound** | *Silent mode*, *Vibrate*, *Turn the sound on*, *Turn Do Not Disturb on*, *Turn Do Not Disturb off* | need the special *Do Not Disturb access*. Android ties the ringer to Do Not Disturb: silent mode turns it on, vibrate and sound turn it off |
 | **Device** | *Flashlight*, *TV remote* | the flashlight is a toggle. *TV remote* opens the remote of the Google TV app, like that app's tile in Quick Settings: pick a TV, then control it. Without the Google TV app it is not offered, and a tile that carries it only says the app is missing |
-| **Place** | *Remember the place*, *Show the remembered place* | *Remember the place* reads where the phone is at the tap — once, on screen, never in the background — for the scenarios that wait for *A place is remembered*; if none waits, nothing is saved and it says so. It needs location, asked at the first tap; approximate is enough. *Show the remembered place* opens it in the maps app |
+| **Place** | *Remember the place*, *Show the remembered place* | *Remember the place* looks for where the phone is after the tap — for up to 30 seconds, on screen, never in the background — and saves it for the scenarios that wait for *A place is remembered*; if none waits, nothing is saved and it says so. It needs the precise location, asked at the first tap. *Show the remembered place* opens it in the maps app |
 | **Mac** | *Lock the Mac* | locks the screen of the Mac you paired through the [Mac bridge](#mac-bridge), and is offered only while one is paired. A button that only locks the Mac follows it: a laptop while the Mac is nearby and unlocked, a greyed-out lock once it is locked, and a greyed-out crossed laptop while the Mac is away or has not reported its screen yet — greyed out, a tap does nothing. A button that does more than that is never greyed out and runs all its actions. A tap that cannot reach the Mac says why |
 | **Vault** | *Unlock / lock the vault*, *Unlock the vault*, *Lock the vault* | unlock and lock the [vault](#vault). *Unlock / lock the vault* is a toggle: on an unlocked vault a tap locks it, otherwise it does what *Unlock the vault* does. *Unlock the vault* asks for your fingerprint, face or screen lock and then, unless you turned that off, opens the vault in the file manager; on a vault that is already unlocked, a tap just opens it there. A button that does nothing but one of the three shows the vault's state — a folder with a closed lock while it is locked, with an open one in the accent colour while it is unlocked — and is never greyed out. A tap the home screen cannot finish — no vault set up, the master password needed, the file to be chosen again, a file that cannot be opened — opens the vault's settings, which say what is missing |
 | **Panels** | *Volume panel*, *Internet panel*, *Wi-Fi panel*, *NFC panel*, *System settings* | the system's own panels and settings |
@@ -1469,6 +1471,21 @@ the place, the tile gives way, and *Where I parked* holds the slot until the thr
 you close it. Tap while you are still by the car and wait for the tile to switch before you lock the
 phone. No pairing is needed, so it works in a rental car abroad too, as long as Google Maps
 navigated you there.
+
+After the tap, a bar above the dock says *Finding where you are…* and, as soon as the phone has a
+first idea, how close it is: *±12 m* means you are most likely within 12 metres of the point it has.
+It looks for up to 30 seconds, keeps the screen on meanwhile and stops as soon as it is within 10
+metres, which under open sky takes a few seconds. **Save now** appears once the place is within 50
+metres, for when you would rather not wait, and **Cancel** gives up the search, while anything else
+the tile does still runs. When the time runs out, a place within 50 metres is saved and the bar says
+how precise it is — *Place saved, accurate to about 40 m*; a rougher one is not saved at all, and
+the phone asks you to step outside and tap again. If the location is switched off during the search,
+the phone says so rather than that it found nothing. The tile can show the accuracy too, as
+`{place:accuracy}`.
+
+In a car park, tap at its entrance, out in the open, rather than by the car: under a roof the
+satellites barely reach the phone, and what it finds there can be a street away. The entrance is
+also the point you need to find your way back in.
 
 On a watch, choose **Both** for the two scenarios. *Save parking* then reads where the watch is —
 the phone can stay in your pocket — the widget switches to *Where I parked* as soon as the phone has
@@ -2344,22 +2361,26 @@ the watch stops asking. The widget shows no states, only the scenario's name.
 *Remember the place* on the watch reads where the watch is, on the watch, so the phone can stay in
 your pocket; [Where did I park](#7-where-did-i-park) is a ready pair of scenarios for it. A tap
 shows *Asking your phone…* while the phone checks that a scenario waits for a place — if none does,
-the watch says *No scenario is waiting for a place right now* — then *Finding where you are…*, which
-takes up to 20 seconds and keeps the screen on meanwhile, and *Place saved* once the phone has it.
-The first time, the watch says why it needs its location before Android asks for it: **Continue**
-leads to Android's question, and swiping back leaves it unasked. Keep **Use precise location** on:
-the approximate location can be kilometres off, too far to find a car by, so with only that allowed
-the watch says *Precise location needed* and offers its settings, as it does once the location has
-been refused for good. A position still rougher than 150 metres, or one that does not say how
-precise it is, is not saved either: the watch says it knows only roughly where you are, and you try
-again in the open.
+the watch says *No scenario is waiting for a place right now* — then *Finding where you are…* and,
+below it, how close the watch has got, such as *±24 m*. As on the phone, it looks for up to 30
+seconds, keeps the screen on meanwhile and stops as soon as it is within 10 metres; **Save now** at
+the bottom edge takes the place as it is once it is within 50 metres — with a large font, scroll
+down to it — and **Cancel** or swiping back gives up. *Saved, ±7 m* follows once the phone has it.
+When the 30 seconds are up and the place is still rougher than 50 metres, nothing is saved, and the
+watch says *No precise location. Step outside and try again*; with the watch's location switched off
+meanwhile, it says *Location is off on this watch*. The first time, the watch says why it needs its
+location before Android asks for it: **Continue** leads to Android's question, and swiping back
+leaves it unasked. Keep **Use precise location** on: the approximate location can be kilometres off,
+too far to find a car by, so with only that allowed the watch says *Precise location needed* and
+offers its settings, as it does once the location has been refused for good.
 
-Wear OS may take the position from the phone while the watch is connected to it, otherwise from the
-watch's own GPS. Leaving the screen while it searches gives the search up. The phone then saves the
-place as if you had tapped the tile there, and runs any other actions of the icon after it. An icon
-that also opens something on the phone's screen, or asks you to confirm, still answers *Open Cue: on
-your phone to finish this*, and you tap it there. As soon as the phone has saved the place, the
-widget and the list switch to the scenario that waits for it, such as *Where I parked*.
+The watch asks both Wear OS's location, which may come from the phone while the watch is connected
+to it, and the watch's own GPS, and keeps the more precise of what they find. Leaving the screen
+while it searches gives the search up. The phone then saves the place as if you had tapped the tile
+there, and runs any other actions of the icon after it. An icon that also opens something on the
+phone's screen, or asks you to confirm, still answers *Open Cue: on your phone to finish this*, and
+you tap it there. As soon as the phone has saved the place, the widget and the list switch to the
+scenario that waits for it, such as *Where I parked*.
 
 With Google Maps on the watch, *Show the remembered place* starts walking directions on the wrist,
 even with the phone out of reach, as [the widget](#the-cue-widget) describes; without Maps on the
@@ -2408,10 +2429,10 @@ when the watch shows it, from what the phone last sent, and switches scenarios o
 it was given, without waking anything; a tap on it only opens the watch app. The watch app looks for
 the phone only while it is open, and asks the phone for Home Assistant states only while it is open
 and shows one. Something new from the phone wakes the watch app for a moment to store it, a tap
-lasts only until the phone has answered, and *Remember the place* reads one location per tap, only
-while its screen is open. The watch face runs nothing of its own: Wear OS draws it from the time and
-the readings the watch already keeps. On the phone, a connected watch adds a few short wake-ups,
-described under [Battery and background](#battery-and-background).
+lasts only until the phone has answered, and *Remember the place* looks for one place per tap, for
+at most 30 seconds, only while its screen is open. The watch face runs nothing of its own: Wear OS
+draws it from the time and the readings the watch already keeps. On the phone, a connected watch
+adds a few short wake-ups, described under [Battery and background](#battery-and-background).
 
 ---
 
@@ -2510,7 +2531,7 @@ launcher picks it up the next time you return to the home screen.
 |---|---|---|
 | **Bluetooth** | you set up a *Bluetooth connected* or *Bluetooth disconnected* condition, or a tile that ends when a Bluetooth device disconnects | those conditions cannot be read, so their scenarios never show, and such an end never comes |
 | **Nearby devices** (the same permission as *Bluetooth*) | you find your Mac for the [Mac bridge](#pairing) — usually granted right in the dialog that finds it, otherwise by a button on the same screen | a notification closed or answered on the Mac, and text copied there, reach the phone only while you are in the launcher. Notifications still appear on the Mac, and the rest of the bridge works, but only where the phone and the Mac share a Wi-Fi |
-| **Location** | you pick a specific Wi-Fi network in a condition, fill in *Home Wi-Fi* for Home Assistant, or first tap a tile that remembers a place (approximate is enough for that one) | Android will not reveal the network name, so conditions for a named Wi-Fi never hold; *any Wi-Fi* keeps working. For Home Assistant the launcher falls back to asking whether the paired instance answers on this network; without a paired instance it cannot tell you are home, so an `http://` home address is never used. A tile that remembers a place remembers nothing until it is granted |
+| **Location** | you pick a specific Wi-Fi network in a condition, fill in *Home Wi-Fi* for Home Assistant, or first tap a tile that remembers a place (that one needs the precise location) | Android will not reveal the network name, so conditions for a named Wi-Fi never hold; *any Wi-Fi* keeps working. For Home Assistant the launcher falls back to asking whether the paired instance answers on this network; without a paired instance it cannot tell you are home, so an `http://` home address is never used. A tile that remembers a place remembers nothing until the precise location is granted; with only the approximate one allowed, its tap asks for the switch to precise |
 | **Location on the watch** | you first tap *Remember the place* on the watch, which explains why before Android asks; it needs the precise location | the watch says *Without location, Cue: can't remember the place* and remembers nothing; once refused for good, or with only the approximate location allowed, it offers the watch's settings instead. A place can still be remembered on the phone, and everything else on the watch works. With the watch's location switched off it says *Location is off on this watch* |
 | **Location services** (a system switch, not a permission) | same as above | the network name cannot be read and a place cannot be remembered; such a tile opens the location settings |
 | **Calendar** | you add a *Calendar event* condition or the calendar widget, tap a calendar widget without access, or choose its calendars | the condition cannot be evaluated, and the calendar widget shows *Tap to allow*: a tap asks for the access instead of running its action |
@@ -2560,7 +2581,7 @@ launcher goes back to sleep. That measurement stays subscribed for five seconds 
 event, so a notification that updates every second does not query everything again each time. A Home
 Assistant state the scenario depends on is read in that step too — only the entities it names,
 giving up after three seconds, without opening a connection that stays. Your location is never
-followed: a place is read once, at the tap, while you are looking.
+followed: a place is looked for only after your tap, for at most 30 seconds, while you are looking.
 
 The [Mac bridge](#mac-bridge), once paired, is the one part that stays longer. While your Mac is in
 range, Android itself keeps the launcher's bridge running: it holds a quiet Bluetooth connection to

@@ -103,8 +103,9 @@ out of device-to-device transfer when moving to a new phone:
   the scenarios are loaded shortly after the listener binds. A notification shown as a sample while
   building such a rule is held only by the open form. Notification count badges, when switched on,
   keep in memory only each notification's key and a few flags — never its title or text;
-- a remembered place: its coordinates and the time it was saved, read once at the user's tap and
-  stored with the tile that shows it until that tile expires or is closed; never exported;
+- a remembered place: its coordinates, their accuracy and the time it was saved, looked for after
+  the user's tap, for at most 30 seconds, and stored with the tile that shows it until that tile
+  expires or is closed; never exported;
 - the Home Assistant event log (the last 100 events with their payloads, clearable), the apps the
   user hid, and per app the time of its last launch and how often it was opened from search
   (clearable);
@@ -326,24 +327,24 @@ What Cue: React & Act defends against:
   unlock never runs from the watch, whatever arrives. A place the watch read for *Remember the
   place* comes the same way, on a request of its own that names the button too: the phone takes it
   only for a button that still remembers the place and is otherwise unchanged, only while a scenario
-  waits for a place, and only as a real point that states its accuracy, no rougher than 150 m, and
-  is stamped around now, and saves it as it saves a place read on the phone — so the worst a forged
-  one could do is mark a wrong spot, which the phone trusts the paired watch not to send, as it
-  trusts its confirmation. What needs the phone's screen runs only through a link to
-  `WatchOpenActivity`, which is exported and `BROWSABLE` because the phone's Wear OS app opens it as
-  a link. Any app or web page can therefore open that link, but it runs nothing without a code the
-  phone handed out over the Data Layer for one button: 128 random bits, good once and for a minute,
-  held in memory only, spent as the link arrives. An unknown, used or expired code finishes the
-  activity without a trace, and even a good one runs only that button, and only if it is still the
-  same, as a tap on the phone would, fingerprint prompt included. On a locked phone it asks for the
-  unlock first and runs nothing unless the user unlocks. The codes are not secrets from the user's
-  own devices — the phone's Wear OS app carries them, and the system's activity dump shows the last
-  one to whoever has `adb` — which is why each is spent at its first use. A link is scoped to its
-  build's application id, so a debug build's link never opens the release build beside it. A request
-  for Home Assistant states comes the same way and names only scenarios and the keys of their
-  buttons, never an entity: the phone reads the entities its own scenarios name, only for scenarios
-  that show on the watch at that moment, through the same connection and rules as its tiles, answers
-  at most three requests in any second, and changes nothing in Home Assistant for it.
+  waits for a place, and only as a real point that states its accuracy, no rougher than 50 m, and is
+  stamped around now, and saves it as it saves a place read on the phone — so the worst a forged one
+  could do is mark a wrong spot, which the phone trusts the paired watch not to send, as it trusts
+  its confirmation. What needs the phone's screen runs only through a link to `WatchOpenActivity`,
+  which is exported and `BROWSABLE` because the phone's Wear OS app opens it as a link. Any app or
+  web page can therefore open that link, but it runs nothing without a code the phone handed out
+  over the Data Layer for one button: 128 random bits, good once and for a minute, held in memory
+  only, spent as the link arrives. An unknown, used or expired code finishes the activity without a
+  trace, and even a good one runs only that button, and only if it is still the same, as a tap on
+  the phone would, fingerprint prompt included. On a locked phone it asks for the unlock first and
+  runs nothing unless the user unlocks. The codes are not secrets from the user's own devices — the
+  phone's Wear OS app carries them, and the system's activity dump shows the last one to whoever has
+  `adb` — which is why each is spent at its first use. A link is scoped to its build's application
+  id, so a debug build's link never opens the release build beside it. A request for Home Assistant
+  states comes the same way and names only scenarios and the keys of their buttons, never an entity:
+  the phone reads the entities its own scenarios name, only for scenarios that show on the watch at
+  that moment, through the same connection and rules as its tiles, answers at most three requests in
+  any second, and changes nothing in Home Assistant for it.
 
 What it does not defend against, by design:
 

@@ -8,8 +8,8 @@
          behalf, and only for an app holding this. -->
     <uses-permission android:name="com.google.wear.permission.PUSH_WATCH_FACES" />
 
-    <!-- Asked for only when the wearer taps an item that remembers the place, and read once for that
-         tap, in PlaceActivity. The precise one is needed; the coarse one is requested beside it
+    <!-- Asked for only when the wearer taps an item that remembers the place, and read for that tap
+         alone, at most half a minute, in PlaceActivity. The precise one is needed; the coarse one is requested beside it
          because the system ignores a request for the precise one alone. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />

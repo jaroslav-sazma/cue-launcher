@@ -19,7 +19,9 @@ import app.cue.launcher.wearcontract.WatchOpenReply
 import app.cue.launcher.wearcontract.WatchPlaceRequest
 import app.cue.launcher.wearcontract.WatchTap
 import app.cue.launcher.wearcontract.WatchTapResult
+import app.cue.launcher.wearcontract.isImpreciseAt
 import app.cue.launcher.wearcontract.isPlausibleAt
+import app.cue.launcher.wearcontract.roundedMeters
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -159,9 +161,11 @@ suspend fun answerPlace(
     is WatchTapPlan.Run -> when {
         !awaitsPlace() -> WatchTapResult.PLACE_NOT_AWAITED
         fix == null -> WatchTapResult.OK
+        fix.isImpreciseAt(now) -> WatchTapResult.PLACE_NOT_FOUND
         !fix.isPlausibleAt(now) -> WatchTapResult.FAILED
         else -> {
-            val outcome = perform(plan.actions, PlaceReading.Found(fix.latitude, fix.longitude))
+            val accuracy = fix.accuracyMeters?.let(::roundedMeters)
+            val outcome = perform(plan.actions, PlaceReading.Found(fix.latitude, fix.longitude, accuracy))
             performed()
             tapResultOf(outcome)
         }
@@ -216,7 +220,7 @@ fun tapResultOf(outcome: ActionOutcome): WatchTapResult = when (outcome) {
     ActionOutcome.MAC_NOT_PAIRED -> WatchTapResult.MAC_NOT_PAIRED
     ActionOutcome.MAC_UNREACHABLE -> WatchTapResult.MAC_UNREACHABLE
     ActionOutcome.LOCATION_OFF -> WatchTapResult.LOCATION_OFF
-    ActionOutcome.PLACE_NOT_FOUND -> WatchTapResult.PLACE_NOT_FOUND
+    ActionOutcome.PLACE_NOT_FOUND, ActionOutcome.PLACE_IMPRECISE -> WatchTapResult.PLACE_NOT_FOUND
     ActionOutcome.PLACE_NOT_AWAITED -> WatchTapResult.PLACE_NOT_AWAITED
     ActionOutcome.NO_PLACE, ActionOutcome.NOTIFICATION_GONE -> WatchTapResult.UNAVAILABLE
     ActionOutcome.FAILED -> WatchTapResult.FAILED

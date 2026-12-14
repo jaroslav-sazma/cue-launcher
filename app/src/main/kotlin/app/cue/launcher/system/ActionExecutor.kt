@@ -62,7 +62,7 @@ class ActionExecutor(
 
     private val biometricGate: BiometricGate,
 
-    private val places: PlaceReader,
+    val places: PlaceReader,
     private val conditionMonitor: ConditionMonitor,
     private val activations: ActivationStore,
     private val clock: WallClock,
@@ -172,20 +172,28 @@ class ActionExecutor(
     }
 
     // Asked before the fix: with nothing waiting for a place, the wait for the satellites would buy
-    // nothing.
+    // nothing. The phone's own reading is settled on the search, which shows it; the watch shows its
+    // own. A search the user cancelled reports nothing, and the tap's other actions go on.
     private suspend fun rememberPlace(fromWatch: PlaceReading.Found?): ActionOutcome {
         if (!conditionMonitor.awaitsPlace()) return ActionOutcome.PLACE_NOT_AWAITED
         return when (val reading = fromWatch ?: places.read()) {
             is PlaceReading.Found -> {
-                val place = SavedPlace(reading.latitude, reading.longitude, clock.nowMillis())
-                // Once the fix is in, a screen going off must not leave the place half saved.
-                val taken = withContext(NonCancellable) { conditionMonitor.onPlaceSaved(place) }
+                val place = SavedPlace(reading.latitude, reading.longitude, clock.nowMillis(), reading.accuracyMeters)
+                var taken = false
+                try {
+                    // Once the fix is in, a screen going off must not leave the place half saved.
+                    taken = withContext(NonCancellable) { conditionMonitor.onPlaceSaved(place) }
+                } finally {
+                    if (fromWatch == null) places.settle(reading.accuracyMeters.takeIf { taken })
+                }
                 if (taken) ActionOutcome.DONE else ActionOutcome.PLACE_NOT_AWAITED
             }
 
             PlaceReading.PermissionMissing -> ActionOutcome.LOCATION_PERMISSION_REQUIRED
             PlaceReading.LocationOff -> ActionOutcome.LOCATION_OFF
             PlaceReading.NotFound -> ActionOutcome.PLACE_NOT_FOUND
+            is PlaceReading.Imprecise -> ActionOutcome.PLACE_IMPRECISE
+            PlaceReading.Cancelled -> ActionOutcome.DONE
         }
     }
 

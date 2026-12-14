@@ -2,6 +2,8 @@ package app.cue.launcher.watch
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
@@ -14,6 +16,7 @@ import app.cue.launcher.watch.tap.TapHost
 import app.cue.launcher.watch.tap.TapSession
 import app.cue.launcher.watch.tap.tapOn
 import app.cue.launcher.watch.widget.RedrawStaleWidget
+import app.cue.launcher.watch.widget.WidgetRedraws
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -24,6 +27,10 @@ class MainActivity : ComponentActivity() {
     // Until when the Home Assistant states of the cards follow every second, after a tap on a card
     // that shows one and after the phone's answer to it.
     private val fastUntil = MutableStateFlow(0L)
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var holdingRedraws = false
+    private val releaseLate = Runnable { releaseRedraws("hold's limit") }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,6 +56,30 @@ class MainActivity : ComponentActivity() {
                 TapHost(taps)
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        holdingRedraws = true
+        WidgetRedraws.hold(this)
+        handler.postDelayed(releaseLate, WidgetRedraws.HOLD_MAX_MILLIS)
+    }
+
+    override fun onEnterAnimationComplete() {
+        super.onEnterAnimationComplete()
+        releaseRedraws("animation's end")
+    }
+
+    override fun onStop() {
+        super.onStop()
+        releaseRedraws("stop")
+    }
+
+    private fun releaseRedraws(reason: String) {
+        if (!holdingRedraws) return
+        holdingRedraws = false
+        handler.removeCallbacks(releaseLate)
+        WidgetRedraws.release(this, reason)
     }
 
     override fun onNewIntent(intent: Intent) {

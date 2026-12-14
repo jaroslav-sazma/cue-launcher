@@ -42,6 +42,8 @@ class TileActions(
     val openMedia: (sourceBounds: Rect?) -> Unit = {},
 
     val openSearch: () -> Unit = {},
+
+    val cancelPlace: () -> Unit = {},
 )
 
 @Composable
@@ -57,8 +59,7 @@ fun rememberTileActions(
     val report = rememberOutcomeReport(onOpenVault)
     val notificationAccess = rememberNotificationAccessRequest()
     val media = LocalMediaFeed.current
-    val placeTap = remember { PlaceTap() }
-    LifecycleStartEffect(placeTap) { onStopOrDispose { placeTap.cancel() } }
+    val placeTap = rememberPlaceTap(executor)
     return remember(
         executor,
         context,
@@ -109,13 +110,27 @@ fun rememberTileActions(
             openSearch = {
                 scope.launch { report(executor.openSearch(gestures.searchbarTap)) }
             },
+
+            cancelPlace = executor.places::cancel,
         )
     }
 }
 
 // The composition outlives onStop, so a tap still waiting for a location fix is cancelled when the
-// home screen stops: the place is read only while the launcher is on screen. A second tap replaces
-// the first rather than asking for a second fix.
+// home screen stops, its other actions with it: the place is read only while the launcher is on
+// screen. A second tap replaces the first rather than asking for a second fix.
+@Composable
+private fun rememberPlaceTap(executor: ActionExecutor): PlaceTap {
+    val placeTap = remember { PlaceTap() }
+    LifecycleStartEffect(placeTap, executor) {
+        onStopOrDispose {
+            placeTap.cancel()
+            executor.places.dismiss()
+        }
+    }
+    return placeTap
+}
+
 @Stable
 private class PlaceTap {
     private var job: Job? = null
@@ -217,6 +232,7 @@ internal fun ActionOutcome.messageRes(): Int? = when (this) {
     ActionOutcome.LOCATION_PERMISSION_REQUIRED -> null
     ActionOutcome.LOCATION_OFF -> R.string.action_place_location_off
     ActionOutcome.PLACE_NOT_FOUND -> R.string.action_place_not_found
+    ActionOutcome.PLACE_IMPRECISE -> R.string.action_place_imprecise
     ActionOutcome.PLACE_NOT_AWAITED -> R.string.action_place_not_awaited
     ActionOutcome.NO_PLACE -> R.string.action_place_none
     ActionOutcome.GOOGLE_TV_MISSING -> R.string.action_google_tv_missing

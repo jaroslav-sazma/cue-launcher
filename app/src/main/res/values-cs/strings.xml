@@ -97,6 +97,13 @@
     <string name="action_place_not_found">Telefon nezjistil, kde je. Zkus to za chvíli znovu, nejlépe pod širým nebem.</string>
     <string name="action_place_not_awaited">Na zapamatované místo teď nečeká žádný scénář, takže se nic neuložilo.</string>
     <string name="action_place_none">Žádné místo teď zapamatované není.</string>
+    <string name="action_place_imprecise">Přesná poloha nezjištěna, nic se neuložilo. Vyjdi ven a klepni znovu.</string>
+    <string name="place_search_locating">Zjišťuji, kde jsi…</string>
+    <string name="place_search_accuracy">Zjišťuji, kde jsi… ±%1$d m</string>
+    <string name="place_search_usable">Dost přesné na uložení, ±%1$d m. Počkej na přesnější polohu, nebo ulož hned.</string>
+    <string name="place_search_saved">Místo uloženo, s přesností asi %1$d m</string>
+    <string name="place_search_save_now">Uložit hned</string>
+    <string name="place_search_cancel">Zrušit</string>
     <string name="action_google_tv_missing">Dálkové ovládání TV potřebuje aplikaci Google TV, která v telefonu není.</string>
     <string name="action_mac_not_paired">Cue: nemá spárovaný žádný Mac, takže se nic nezamklo. Nastav ho v Nastavení → Most k Macu.</string>
     <string name="action_mac_local_network">Mac se nepodařilo zamknout: Cue: nemá přístup k místní síti.</string>
@@ -1173,8 +1180,8 @@
     <string name="permission_bluetooth_denied">Bez přístupu k Bluetooth se scénáře s tímhle typem podmínky nezobrazí. Povolit jde i v nastavení systému.</string>
     <string name="permission_location_rationale">Scénář pozná konkrétní Wi-Fi síť. Android považuje jméno sítě za údaj o poloze, takže k němu Cue: potřebuje přístup k poloze — nikam se neposílá a k ničemu jinému se nepoužije.</string>
     <string name="permission_location_denied">Bez přístupu k poloze Cue: nepozná, ke které síti jsi připojený, a scénáře na konkrétní Wi-Fi se nezobrazí. Povolit jde i v nastavení systému.</string>
-    <string name="permission_place_rationale">Zapamatování místa přečte, kde je telefon ve chvíli klepnutí. Místo zůstane jen v telefonu a jen tak dlouho jako jeho dlaždice — nikam se neposílá.</string>
-    <string name="permission_place_denied">Bez přístupu k poloze si Cue: místo nezapamatuje. Povolit jde i v nastavení systému.</string>
+    <string name="permission_place_rationale">Zapamatování místa zjišťuje, kde je telefon, nejvýš 30 sekund po klepnutí. Potřebuje přesnou polohu: přibližná se může mýlit o kilometry, a podle ní cestu zpátky nenajdeš. Místo zůstane jen v telefonu a jen tak dlouho jako jeho dlaždice — nikam se neposílá.</string>
+    <string name="permission_place_denied">Bez přesné polohy si Cue: místo nezapamatuje. Povolit jde i v nastavení systému.</string>
     <string name="permission_location_services_rationale">Jméno Wi-Fi sítě systém vydá jen se zapnutými polohovými službami. Bez nich scénáře na konkrétní Wi-Fi nepoznají, že jsi doma.</string>
     <string name="permission_location_services_open">Otevřít nastavení polohy</string>
     <string name="permission_calendar_rationale">Cue: čte kalendář pro widget kalendáře a pro scénáře, které reagují na události. Čte jen seznam kalendářů a u nadcházejících událostí čas, název a místo — všechno zůstává v telefonu a nikam se neposílá.</string>

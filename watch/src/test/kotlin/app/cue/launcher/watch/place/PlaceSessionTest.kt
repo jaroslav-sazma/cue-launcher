@@ -2,13 +2,16 @@ package app.cue.launcher.watch.place
 
 import app.cue.launcher.watch.datalayer.TapFailure
 import app.cue.launcher.watch.datalayer.TapResult
+import app.cue.launcher.wearcontract.FixProgress
 import app.cue.launcher.wearcontract.WatchFix
 import app.cue.launcher.wearcontract.WatchPlaceRequest
 import app.cue.launcher.wearcontract.WatchTap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.ReceiveChannel
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -26,6 +29,8 @@ class PlaceSessionTest {
         val asked = mutableListOf<WatchPlaceRequest>()
         var located = 0
         var refreshed = 0
+        var progress: (FixProgress) -> Unit = {}
+        var saveNow: ReceiveChannel<Unit>? = null
 
         override suspend fun ask(request: WatchPlaceRequest): TapResult {
             asked += request
@@ -34,8 +39,10 @@ class PlaceSessionTest {
 
         override fun access(): LocationAccess = access
 
-        override suspend fun locate(): WatchLocation {
+        override suspend fun locate(saveNow: ReceiveChannel<Unit>, onProgress: (FixProgress) -> Unit): WatchLocation {
             located++
+            this.saveNow = saveNow
+            progress = onProgress
             return location()
         }
 
@@ -74,7 +81,7 @@ class PlaceSessionTest {
         val steps = FakeSteps(location = { WatchLocation.Found(fix) })
         val session = session(steps).also { it.start() }
 
-        assertEquals(PlaceStep.Done, session.step.value)
+        assertEquals(PlaceStep.Done(8), session.step.value)
         assertEquals(listOf(null, fix), steps.asked.map { it.fix })
         assertTrue(steps.asked.all { it.itemKey == "k0" })
     }
@@ -104,7 +111,7 @@ class PlaceSessionTest {
 
         val late = session(FakeSteps(location = { WatchLocation.Found(fix) })).also { it.start() }
         late.refuse()
-        assertEquals(PlaceStep.Done, late.step.value) { "only the explanation can be refused" }
+        assertEquals(PlaceStep.Done(8), late.step.value) { "only the explanation can be refused" }
     }
 
     @Test
@@ -115,7 +122,7 @@ class PlaceSessionTest {
         steps.access = LocationAccess.PRECISE
         session.permissionAnswered(answered = true)
 
-        assertEquals(PlaceStep.Done, session.step.value)
+        assertEquals(PlaceStep.Done(8), session.step.value)
         assertEquals(fix, steps.asked.last().fix)
     }
 
@@ -160,7 +167,7 @@ class PlaceSessionTest {
         assertEquals(PlaceStep.Failed(TapFailure.WATCH_LOCATION_OFF), session(off).also { it.start() }.step.value)
         val lost = FakeSteps(location = { WatchLocation.NotFound })
         assertEquals(PlaceStep.Failed(TapFailure.WATCH_PLACE_NOT_FOUND), session(lost).also { it.start() }.step.value)
-        val rough = FakeSteps(location = { WatchLocation.Imprecise })
+        val rough = FakeSteps(location = { WatchLocation.Imprecise(120) })
         assertEquals(PlaceStep.Failed(TapFailure.WATCH_PLACE_IMPRECISE), session(rough).also { it.start() }.step.value)
         assertEquals(listOf(null), off.asked.map { it.fix })
         assertEquals(listOf(null), lost.asked.map { it.fix })
@@ -172,7 +179,7 @@ class PlaceSessionTest {
         val never = CompletableDeferred<WatchLocation>()
         val locating = FakeSteps(location = { never.await() })
         val session = session(locating).also { it.start() }
-        assertEquals(PlaceStep.Locating, session.step.value)
+        assertEquals(PlaceStep.Locating(), session.step.value)
         session.stop()
         assertEquals(PlaceStep.Ended, session.step.value)
         assertEquals(1, session.ends.value)
@@ -186,6 +193,25 @@ class PlaceSessionTest {
         assertEquals(PlaceStep.Ended, asking.step.value)
         unanswered.complete(TapResult.Done)
         assertEquals(0, checking.located)
+    }
+
+    @Test
+    fun `the search shows how close it got, passes save now on, and cancel gives it up`() {
+        val never = CompletableDeferred<WatchLocation>()
+        val steps = FakeSteps(location = { never.await() })
+        val session = session(steps).also { it.start() }
+
+        steps.progress(FixProgress(accuracyMeters = 34, usable = true))
+        assertEquals(PlaceStep.Locating(FixProgress(accuracyMeters = 34, usable = true)), session.step.value)
+
+        session.saveNow()
+        assertNotNull(steps.saveNow?.tryReceive()?.getOrNull()) { "the search is told to take its best fix" }
+
+        session.stop()
+        assertEquals(PlaceStep.Ended, session.step.value)
+        assertEquals(1, steps.asked.size) { "a search given up sends the phone nothing" }
+        steps.progress(FixProgress(accuracyMeters = 5, usable = true))
+        assertEquals(PlaceStep.Ended, session.step.value) { "a late fix does not bring the search back" }
     }
 
     @Test
@@ -204,7 +230,7 @@ class PlaceSessionTest {
         saving.stop()
         assertEquals(PlaceStep.Saving, saving.step.value)
         saved.complete(TapResult.Done)
-        assertEquals(PlaceStep.Done, saving.step.value)
+        assertEquals(PlaceStep.Done(8), saving.step.value)
         assertEquals(0, saving.ends.value)
     }
 

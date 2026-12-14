@@ -42,6 +42,8 @@ enum class ActionOutcome {
 
     PLACE_NOT_FOUND,
 
+    PLACE_IMPRECISE,
+
     PLACE_NOT_AWAITED,
 
     NO_PLACE,
