@@ -1,0 +1,1 @@
+Smoother on the wrist: the Cue: widget no longer makes the watch redraw every second, so swiping to it and tapping it are quick again, and the watch app starts and scrolls faster. Cards with icons have fixed layouts: text over two equal buttons, or four equal buttons, each with its icon and a one-line label. The widget's icon shows again.
