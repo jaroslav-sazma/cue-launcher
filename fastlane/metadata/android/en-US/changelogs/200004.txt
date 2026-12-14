@@ -1,0 +1,1 @@
+The Cue: app no longer gets stuck half-way when it opens from the widget. Remembering the place on the watch is now precise: it waits up to 30 seconds for a fresh GPS fix, shows how close it is, and saves the place only when it is accurate to 50 m or better, with Save now and Cancel while it looks.

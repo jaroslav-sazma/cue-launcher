@@ -1,0 +1,1 @@
+Remembering where you parked is now precise: a tap waits up to 30 seconds for a fresh GPS fix instead of taking the first rough guess, shows how close it is above the dock, and saves the place only when it is accurate to 50 m or better (10 m stops the search at once). Save now and Cancel are there while it looks; in a covered car park, step outside and tap again.
