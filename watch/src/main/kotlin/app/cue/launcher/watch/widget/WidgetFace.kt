@@ -19,8 +19,9 @@ internal sealed interface WidgetFace {
         override val summary get() = "notice $status"
     }
 
-    data class Stack(val plan: WidgetPlan, val timed: Boolean) : WidgetFace {
-        override val summary get() = "${plan.shown.size} candidates, ${plan.counted.size} counted"
+    data class Stack(val plan: WidgetPlan) : WidgetFace {
+        override val summary get() =
+            "${plan.shown.size} candidates, ${plan.counted.size} counted, host clock ${plan.timed}"
     }
 }
 

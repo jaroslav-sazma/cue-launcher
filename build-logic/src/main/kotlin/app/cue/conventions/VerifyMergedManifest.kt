@@ -40,6 +40,9 @@ abstract class VerifyMergedManifest : DefaultTask() {
     abstract val checkComponents: Property<Boolean>
 
     @get:Input
+    abstract val forbidden: SetProperty<String>
+
+    @get:Input
     abstract val allowlistFile: Property<String>
 
     @get:OutputFile
@@ -77,6 +80,13 @@ abstract class VerifyMergedManifest : DefaultTask() {
                     .map { "component $it exported without a permission" }
         } else {
             emptyList()
+        }
+        val carried = components.map { it.attr("name") }.filter { it in forbidden.get() }
+        if (carried.isNotEmpty()) {
+            throw GradleException(
+                "The merged manifest carries what ${allowlistFile.get()} forbids in it:\n" +
+                    carried.joinToString("\n") { "  component $it" },
+            )
         }
         if (unexpected.isNotEmpty() || unexpectedComponents.isNotEmpty()) {
             val breaks = if (checkComponents.get()) "breaks the allowlist" else "starts code outside the allowlist"

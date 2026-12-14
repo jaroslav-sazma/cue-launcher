@@ -85,35 +85,40 @@ the watch has stored. `MainActivity` is exported as the launcher entry and reads
 intent: started from the watch's list of apps or by the widget's one PendingIntent, it opens the
 list at its first card. A debug build adds `WidgetPreviewReceiver`, which renders the widget's
 picker previews and is exported behind `DUMP`, which no installed app can hold but the shell does; a
-release build does not contain it. The content is decoded as the protocol's `WatchContent` or
-dropped, a content of another protocol version is never stored, nor one older than the stored one
-unless that lies past the watch's clock, and nothing in it is run: the watch draws its texts and
-glyphs, a button opens an app or a link on the watch only through the hint the phone put there — a
-launchable app's own entry, or a plain link, never a serialized intent, a `file:` or a `content:`
-link — and every other tap goes back to the phone as the scenario, the item's index and the key of
-the item as it was drawn. Every tap comes from the app's own list, which a locked watch does not
-show; `PlaceActivity` is not exported and is started by the list alone, and a confirmation on the
-watch is asked only on a watch with a screen lock. The phone cannot verify either: it takes the
-watch's word for `confirmed` and for the watch's screen lock, and it trusts that word only because
-the Data Layer delivers it from the same app with the same signing key on the paired watch, and so
-it takes the place the watch reads for *Remember the place*. The watch holds `ACCESS_FINE_LOCATION`
-and `ACCESS_COARSE_LOCATION` only once the wearer grants them, asked in `PlaceActivity` after the
-phone has said it would take a place, reads nothing with the approximate one alone, and reads one
-fix per tap there, only while that screen is in front, cancelled when it stops; the position goes
-only to the phone, and the watch keeps the coordinates only inside the content the phone sends back,
-which drops them with the tile. Of the permission it keeps one flag, that the wearer refused the
-precise location, so that a refusal for good leads to the watch's settings rather than to a prompt
-the system answers unseen. The two place links the phone builds from coordinates are started with
-`BROWSABLE` and then without it; any other link stays `BROWSABLE`. With no phone in range the widget
-and the list still show such a tile, and only when Maps on the watch takes its link (a `<queries>`
-lookup of the `geo:` and `google.navigation:` schemes). While the list is started and shows a card
-with a Home Assistant state, the app asks the phone on `/cue/ha/states` every 3 s, every second for
-10 s after a tap on such a card, naming the cards and item keys only; it keeps the answer in memory,
-shows none older than 10 s and stops asking with `onStop`. The phone keeps three small preference
-files for the watch, all on the phone alone like the rest of its data: what it armed with the
-Bluetooth addresses its wake listens for, a hash of the last content it put with a fingerprint of
-what that was made of, and the moments tiles were closed, kept nine days. *Remove watch* clears all
-three and the flag that a watch was seen, and deletes the DataItem.
+release build does not contain it. The benchmark builds the baseline profile plugin derives from the
+release build add `BenchmarkSeedReceiver`, exported behind `DUMP` in the same way, which stores a
+seed content and makes the app take a phone as present; they are signed with the debug key, and the
+release build contains neither the receiver nor the hook it sets; `verifyReleaseMergedManifest`
+fails the release's packaging should its merged manifest ever carry the receiver. The content is
+decoded as the protocol's `WatchContent` or dropped, a content of another protocol version is never
+stored, nor one older than the stored one unless that lies past the watch's clock, and nothing in it
+is run: the watch draws its texts and glyphs, a button opens an app or a link on the watch only
+through the hint the phone put there — a launchable app's own entry, or a plain link, never a
+serialized intent, a `file:` or a `content:` link — and every other tap goes back to the phone as
+the scenario, the item's index and the key of the item as it was drawn. Every tap comes from the
+app's own list, which a locked watch does not show; `PlaceActivity` is not exported and is started
+by the list alone, and a confirmation on the watch is asked only on a watch with a screen lock. The
+phone cannot verify either: it takes the watch's word for `confirmed` and for the watch's screen
+lock, and it trusts that word only because the Data Layer delivers it from the same app with the
+same signing key on the paired watch, and so it takes the place the watch reads for *Remember the
+place*. The watch holds `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` only once the wearer
+grants them, asked in `PlaceActivity` after the phone has said it would take a place, reads nothing
+with the approximate one alone, and reads one fix per tap there, only while that screen is in front,
+cancelled when it stops; the position goes only to the phone, and the watch keeps the coordinates
+only inside the content the phone sends back, which drops them with the tile. Of the permission it
+keeps one flag, that the wearer refused the precise location, so that a refusal for good leads to
+the watch's settings rather than to a prompt the system answers unseen. The two place links the
+phone builds from coordinates are started with `BROWSABLE` and then without it; any other link stays
+`BROWSABLE`. With no phone in range the widget and the list still show such a tile, and only when
+Maps on the watch takes its link (a `<queries>` lookup of the `geo:` and `google.navigation:`
+schemes). While the list is started and shows a card with a Home Assistant state, the app asks the
+phone on `/cue/ha/states` every 3 s, every second for 10 s after a tap on such a card, naming the
+cards and item keys only; it keeps the answer in memory, shows none older than 10 s and stops asking
+with `onStop`. The phone keeps three small preference files for the watch, all on the phone alone
+like the rest of its data: what it armed with the Bluetooth addresses its wake listens for, a hash
+of the last content it put with a fingerprint of what that was made of, and the moments tiles were
+closed, kept nine days. *Remove watch* clears all three and the flag that a watch was seen, and
+deletes the DataItem.
 
 The watch app holds `com.google.wear.permission.PUSH_WATCH_FACES`, which lets the system install one
 default face on its behalf: `assets/default_watchface.apk`, the `:watchface` APK built for the

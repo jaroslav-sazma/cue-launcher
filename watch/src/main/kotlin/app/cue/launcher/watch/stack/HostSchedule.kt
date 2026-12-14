@@ -2,46 +2,29 @@ package app.cue.launcher.watch.stack
 
 import app.cue.launcher.wearcontract.WatchContent
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
-// A moment at which the widget's host changes what it shows. The host's epoch second is coarse:
-// measured on renderer 1.6.1 it is the float of the float of the epoch milliseconds over 1000, which
-// moves in steps of about 131 s and strays up to 130 s either way. Its local time of day is exact but
-// says nothing about the date, and its UTC offset reads 0 on that renderer, so it cannot be turned
-// into UTC there. Together they are exact: the coarse second tells which side of the boundary the
-// watch is on whenever it lies at least HOST_SLACK away, and closer to it, where the time of day is
-// unambiguous, the time of day decides. localSecondOfDay is the boundary's in the zone of the
-// render; a zone change after it can move the boundary within the coarse band, a few minutes at most.
-data class HostBoundary(val epochSecond: Long, val localSecondOfDay: Int) {
-
-    // Rounded outwards onto whole HOST_STEPs, which the host's float holds exactly.
-    val early: Long = Math.floorDiv(epochSecond - HOST_SLACK, HOST_STEP) * HOST_STEP
-    val late: Long = Math.ceilDiv(epochSecond + HOST_SLACK, HOST_STEP) * HOST_STEP
-
-    // What the document evaluates on the host, from its coarse epoch second and its local time of day.
-    fun passedAt(coarseSecond: Long, secondOfDay: Int): Boolean =
-        coarseSecond >= late || (coarseSecond >= early && shiftedSince(secondOfDay) >= HALF_DAY)
-
-    // The signed distance from the boundary's time of day plus half a day, so that it is never
-    // negative: at least HALF_DAY from the boundary on, for half a day.
-    fun shiftedSince(secondOfDay: Int): Int = (secondOfDay - localSecondOfDay + DAY + HALF_DAY) % DAY
-
-    companion object {
-        fun of(epochSecond: Long, zone: ZoneId): HostBoundary = HostBoundary(
-            epochSecond = epochSecond,
-            localSecondOfDay = Instant.ofEpochSecond(epochSecond).atZone(zone).toLocalTime().toSecondOfDay(),
-        )
-    }
-}
-
-// When the host shows an entry; a null side is open.
-data class HostWindow(val from: HostBoundary?, val until: HostBoundary?) {
+// When the widget's host shows an entry, in whole minutes after the minute of the render by the
+// watch's local clock; a null side is open. Trap: the host repaints a document that reads its epoch
+// second or the second of the hour every second, and the carousel with it, its neighbours included;
+// one that reads only the minute of the day is repainted once a minute, and the host's date fields
+// read 0 (measured on Wear OS 7.1). So the host counts the minutes since the render on its own local
+// clock, which wraps after a day: a document is exact for the day after its render, and what lies
+// further waits for the next render, which every content the phone sends brings. Past that day the
+// count starts over, and nothing in the document can tell the second day from the first: a window
+// that passed shows again at the same time of day, one open at its end hides until its start comes
+// round again, and one valid now that ends beyond the day never ends. That last stays open on
+// purpose: any end within the day would hide a card still valid in the day that is exact. Nothing
+// wakes the watch for the wrap; the app's start asks for a render once the last is half a day old
+// (RedrawStaleWidget).
+data class HostWindow(val from: Int?, val until: Int?) {
 
     val isOpen: Boolean get() = from == null && until == null
 
-    fun holdsAt(coarseSecond: Long, secondOfDay: Int): Boolean =
-        (from == null || from.passedAt(coarseSecond, secondOfDay)) &&
-            (until == null || !until.passedAt(coarseSecond, secondOfDay))
+    fun holdsAt(elapsedMinutes: Int): Boolean =
+        (from == null || elapsedMinutes >= from) && (until == null || elapsedMinutes < until)
 
     companion object {
         val ALWAYS = HostWindow(null, null)
@@ -52,8 +35,12 @@ data class PlannedCard(val card: StackCard, val window: HostWindow, val order: I
 
 // shown are the candidates for the widget's first card in queue order, ending with the first entry
 // that holds throughout, if any: the host shows the first whose window holds. counted are the
-// windows of everything that can be valid before the horizon, for the count of the rest.
-data class WidgetPlan(val shown: List<PlannedCard>, val counted: List<HostWindow>) {
+// windows of everything that can be valid within the document's day, for the count of the rest.
+data class WidgetPlan(val renderMinute: Int, val shown: List<PlannedCard>, val counted: List<HostWindow>) {
+
+    // Whether anything in it switches by time: only then does the document read the host's clock,
+    // and only then is it repainted, once a minute.
+    val timed: Boolean get() = shown.any { !it.window.isOpen } || counted.any { !it.isOpen }
 
     fun fewer(maxShown: Int): WidgetPlan {
         val fallback = shown.lastOrNull()?.takeIf { it.window.isOpen }
@@ -64,63 +51,81 @@ data class WidgetPlan(val shown: List<PlannedCard>, val counted: List<HostWindow
     }
 }
 
-// With timed false the host has no clock to read, so only what holds at the render counts, and it
-// stays until the next render.
+// What the document reads on the host: the minutes since the render's minute, from the host's minute
+// of the day (HostClock writes the same for the host).
+fun hostElapsed(minuteOfDay: Int, renderMinute: Int): Int =
+    (minuteOfDay + MINUTES_PER_DAY - renderMinute) % MINUTES_PER_DAY
+
+// Every entry that can still hold within the document's day, soonest first. The candidates are the
+// timed entries queued before the first one that holds throughout, which closes the list: whatever is
+// queued after it is never first, and between the timed windows it is what the widget shows. The cap
+// leaves out the latest starts, never that last one. An entry shows in exactly the whole minutes that
+// lie inside its validity: from the first whole minute at or after its start, until the whole minute
+// its end falls in.
 fun planWidget(
     content: WatchContent?,
     now: Long,
-    timed: Boolean,
     zone: ZoneId = ZoneId.systemDefault(),
     maxShown: Int = MAX_SHOWN,
-): WidgetPlan = when {
-    content == null -> WidgetPlan(emptyList(), emptyList())
-    timed -> timedPlan(content, now, zone).fewer(maxShown)
-    else -> stackAt(content, now).let { cards ->
-        WidgetPlan(
-            cards.take(maxShown).mapIndexed { index, card -> PlannedCard(card, HostWindow.ALWAYS, index) },
-            cards.map { HostWindow.ALWAYS },
-        )
-    }
-}
-
-// Every entry that can still hold before the horizon, soonest first. The candidates are the timed
-// entries queued before the first one that holds throughout, which closes the list: whatever is
-// queued after it is never first, and between the timed windows it is what the widget shows. The
-// cap leaves out the latest starts, never that last one.
-private fun timedPlan(content: WatchContent, now: Long, zone: ZoneId): WidgetPlan {
-    val nowSecond = Math.floorDiv(now, MILLIS)
+): WidgetPlan {
+    val render = Instant.ofEpochMilli(now).atZone(zone).toLocalDateTime().truncatedTo(ChronoUnit.MINUTES)
+    val renderMinute = render.hour * MINUTES_PER_HOUR + render.minute
+    if (content == null) return WidgetPlan(renderMinute, emptyList(), emptyList())
     val planned = content.entries
         .mapNotNull { entry ->
-            val end = entry.validUntil?.coerceAtMost(content.horizonEnd)
-            val from = if (entry.validFrom <= now) null else Math.ceilDiv(entry.validFrom, MILLIS)
-            // The host's epoch second is an Int: it wraps in January 2038, so nothing past that can
-            // start, and an end past it never comes.
-            if (from != null && from + HOST_SLACK + HOST_STEP > Int.MAX_VALUE) return@mapNotNull null
-            val until = end?.let { Math.floorDiv(it, MILLIS) }?.takeIf { it + HOST_SLACK + HOST_STEP <= Int.MAX_VALUE }
-            val over = until != null && until <= nowSecond
-            val empty = from != null && until != null && from >= until
-            if (over || empty) return@mapNotNull null
-            val window = HostWindow(from?.let { HostBoundary.of(it, zone) }, until?.let { HostBoundary.of(it, zone) })
-            PlannedCard(cardOf(entry, content.generatedAt), window, entry.order)
+            windowOf(entry.validFrom, entry.validUntil?.coerceAtMost(content.horizonEnd), now, render, zone)
+                ?.let { window -> PlannedCard(cardOf(entry, content.generatedAt), window, entry.order) }
         }
         .sortedWith(START_ORDER)
         .take(MAX_COUNTED)
     val fallback = planned.filter { it.window.isOpen }.minByOrNull { it.order }
     val timed = planned.filter { !it.window.isOpen && (fallback == null || it.order < fallback.order) }
-    return WidgetPlan(timed.sortedBy { it.order } + listOfNotNull(fallback), planned.map { it.window })
+    return WidgetPlan(renderMinute, timed.sortedBy { it.order } + listOfNotNull(fallback), planned.map { it.window })
+        .fewer(maxShown)
 }
 
-private val START_ORDER = compareBy<PlannedCard>({ it.window.from?.epochSecond ?: 0L }, { it.order })
+// Null for an entry that holds in no whole minute of the document's day.
+private fun windowOf(validFrom: Long, end: Long?, now: Long, render: LocalDateTime, zone: ZoneId): HostWindow? {
+    if (end != null && end <= now) return null
+    val from = if (validFrom <= now) {
+        null
+    } else {
+        Math.ceilDiv(millisAfter(render, validFrom, zone), MINUTE).coerceAtLeast(1L)
+    }
+    val until = end?.let { untilOf(maxOf(validFrom, now), it, render, zone) }?.takeIf { it < MINUTES_PER_DAY }
+    return when {
+        from != null && from >= MINUTES_PER_DAY -> null
+        until != null && (from ?: 0L) >= until -> null
+        else -> HostWindow(from?.toInt(), until?.toInt())
+    }
+}
 
-// The spacing of a float at today's epoch second, and the most the host's reading of it strays: half
-// a float step of the epoch milliseconds (65.5 s), half a HOST_STEP (64 s) and a second to spare.
-const val HOST_STEP = 128L
-const val HOST_SLACK = 132L
+// Trap: when the clock goes back at the end of daylight saving time, the wall clock repeats an hour
+// and the host's count drops back with it, so no window is exact while that hour repeats; whatever
+// the render, the error stays inside it. An instant in the second pass of that hour can fall before
+// an instant of the first by the wall clock: a start before the render's own minute takes the next
+// minute, and an end the wall clock puts before the start, which would drop a card that is valid,
+// moves to where the repeated hour ends by the clock. Such a card hides early or shows once more
+// within that hour, rather than vanish, or stay until the next render as an open end would.
+private fun untilOf(start: Long, end: Long, render: LocalDateTime, zone: ZoneId): Long {
+    val endLocal = millisAfter(render, end, zone)
+    val repeat = zone.rules.nextTransition(Instant.ofEpochMilli(start))
+        ?.takeIf { it.isOverlap && it.instant.toEpochMilli() < end && endLocal <= millisAfter(render, start, zone) }
+        ?: return Math.floorDiv(endLocal, MINUTE)
+    return Math.floorDiv(ChronoUnit.MILLIS.between(render, repeat.dateTimeBefore), MINUTE)
+}
 
-const val DAY = 86_400
-const val HALF_DAY = 43_200
+// By the local clock, as the host counts: across a change of daylight saving time the minutes
+// follow the clock on the wall, not the time that passed.
+private fun millisAfter(render: LocalDateTime, at: Long, zone: ZoneId): Long =
+    ChronoUnit.MILLIS.between(render, Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime())
 
-private const val MILLIS = 1_000L
+private val START_ORDER = compareBy<PlannedCard>({ it.window.from ?: 0 }, { it.order })
+
+const val MINUTES_PER_DAY = 1_440
+
+private const val MINUTES_PER_HOUR = 60
+private const val MINUTE = 60_000L
 
 // Every candidate is a whole card in the document, so their number is what bounds its size.
 const val MAX_SHOWN = 8

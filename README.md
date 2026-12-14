@@ -2196,24 +2196,34 @@ scenario the widget showed comes first, and you act on it there, see
 [The watch app](#the-watch-app).
 
 Keep the names and labels of scenarios meant for the watch short: the widget has two lines for the
-name, one in the small size, and a longer name ends in *…*; the watch app has two lines for a cell's
-label and three for a wide button's.
+name, one in the small size, and a longer name ends in *…*; the watch app has one line for the label
+of an icon on a card — about a dozen characters on a 45 mm watch, nine or ten on a 41 mm one — and
+three for a wide button's.
 
 The widget switches scenarios on time by itself, even with the phone out of reach: a time window or
-a meeting shows up and goes away on its own, to the second. Only after the watch has moved to
-another time zone, or within minutes of a change to or from daylight saving time, can a switch come
-up to a few minutes early or late, until the phone next sends its scenarios. The widget plans the
-next eight timed scenarios ahead; any further one is still counted in the **+2** and shown in the
-list. With no scenario holding, the widget shows the Cue: mark and *Nothing on right now*. Without
-the phone in range it shows *Phone not in range* instead of any scenario, since nothing in the list
-would work without the phone; it fills again when the phone is back. The one exception is a
-remembered place: with Google Maps on the watch, the widget keeps the scenario that shows it, and in
-the watch app *Show the remembered place* walks you there without the phone, the other icons on its
-card greyed out. The watch cannot learn without the phone that you have driven off since, so the
-place stays until the watch hears from the phone again, at most for the 48 hours it was told ahead.
-The watch app shows *Phone not connected* under it and **Try again** to look for the phone. If the
-phone has no Cue: React & Act, or one too old or too new for the watch app, the widget says so, and
-tapping it opens the watch app, which offers the install or the update.
+a meeting shows up and goes away on its own, on the minute: a scenario whose time starts or ends
+inside a minute shows from the next whole minute and goes with the start of the minute it ends in.
+The widget plans the day after the phone last sent its scenarios, which the phone does whenever
+something about them changes; one that starts later than that shows on the widget once the phone has
+sent them again, and in the watch app's list on time anyway. If the phone sends nothing for more
+than a day, the widget starts its day over: it can show a meeting that is long over again at the
+same time of day, hide a scenario that is still on, or keep one that has ended, until the phone
+sends its scenarios again or you open the watch app. After the watch has moved to another time zone,
+a switch comes as many hours early or late as the clock moved, until the phone next sends its
+scenarios. When the clock goes back an hour at the end of daylight saving time, the widget can show
+a scenario early, hide it early or show it once more while that hour repeats; once the hour is over,
+it is right again. The widget plans the next eight timed scenarios ahead; any further one is still
+counted in the **+2** and shown in the list. With no scenario holding, the widget shows the Cue:
+mark and *Nothing on right now*. Without the phone in range it shows *Phone not in range* instead of
+any scenario, since nothing in the list would work without the phone; it fills again when the phone
+is back. The one exception is a remembered place: with Google Maps on the watch, the widget keeps
+the scenario that shows it, and in the watch app *Show the remembered place* walks you there without
+the phone, the other icons on its card greyed out. The watch cannot learn without the phone that you
+have driven off since, so the place stays until the watch hears from the phone again: in the watch
+app at most for the 48 hours it was told ahead, on the widget until the phone is back. The watch app
+shows *Phone not connected* under it and **Try again** to look for the phone. If the phone has no
+Cue: React & Act, or one too old or too new for the watch app, the widget says so, and tapping it
+opens the watch app, which offers the install or the update.
 
 ---
 
@@ -2228,6 +2238,14 @@ you cannot use at the moment is greyed out — *Lock the Mac* while the Mac is n
 a swipe or the crown, and swipe right or go back to close it: you are on the watch face again, even
 when you came from the widget. The list follows the phone while it is open — a scenario that starts
 appears and one that ends goes — and asks the phone for the latest each time it opens.
+
+The cards keep their tile's template, and every card of one kind is the same size whatever it says.
+*Text only* is one card you tap as a whole. *Text + 2 icons* has its texts in the top half — up to
+two lines of each, three when there is only one — and two equal buttons in the bottom half.
+*4 icons* is four equal buttons in two rows; with three icons the fourth place stays empty. Each
+button holds its icon over one line of label and, for a Home Assistant entity, a line of its state,
+both centred. A text, a label or a state too long for its place ends in *…*, as it does when a
+larger font size set on the watch leaves it less room; the cards themselves never grow.
 
 > **A widget for the morning.** *Home controls* with four icons, *Watch only* and no condition, sits
 > in the widget all day. A time window from 8:00 to 8:30 with *Stand-up in room 4* takes the widget

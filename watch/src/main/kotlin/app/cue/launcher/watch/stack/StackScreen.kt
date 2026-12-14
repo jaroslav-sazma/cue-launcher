@@ -5,9 +5,7 @@ import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.runtime.Composable
@@ -30,7 +28,6 @@ import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
-import androidx.wear.compose.material3.LocalContentColor
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.ListHeaderDefaults
 import androidx.wear.compose.material3.MaterialTheme
@@ -165,71 +162,6 @@ private fun StackCardItem(
     }
 }
 
-@Composable
-private fun CardContent(card: StackCard, onTap: (StackCard, StackButton) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(Tokens.Watch.rowGap)) {
-        card.text?.let { text ->
-            Text(
-                text = text,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        card.text2?.let { text ->
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        card.bodyButton?.let { body -> body.state?.let { StateText(it, body.active) } }
-        card.iconButtons.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Watch.gap)) {
-                row.forEach { button -> Cell(card, button, onTap, Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-// As on the phone's tile: the glyph over its label, so a label keeps the cell's whole width.
-@Composable
-private fun Cell(card: StackCard, button: StackButton, onTap: (StackCard, StackButton) -> Unit, modifier: Modifier) {
-    val context = LocalContext.current
-    val size = if (button.label == null) Tokens.Watch.glyph else Tokens.Watch.glyphSmall
-    val glyph = remember(button.glyphs, size) { GlyphVectors.firstOf(context, button.glyphs, size) }
-    // A step above the card it sits on, as the lone button stands a step above the screen.
-    FilledTonalButton(
-        onClick = { onTap(card, button) },
-        modifier = modifier.heightIn(min = Tokens.Watch.cellHeight),
-        enabled = button.enabled,
-        colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
-        contentPadding = PaddingValues(horizontal = Tokens.Watch.cellPadding),
-    ) {
-        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            glyph?.let {
-                Icon(
-                    imageVector = it,
-                    contentDescription = if (button.label == null) card.title else null,
-                    tint = if (button.enabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                )
-            }
-            button.label?.let {
-                Text(
-                    text = it,
-                    modifier = Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.labelSmall,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            button.state?.let { StateText(it, button.active, Modifier.fillMaxWidth()) }
-        }
-    }
-}
-
 // Wear's own list button, tonal on the screen like the cards beside it, so an accented state reads in
 // the primary colour as it does in a cell.
 @Composable
@@ -241,7 +173,7 @@ private fun ItemButton(
     transformation: SurfaceTransformation,
 ) {
     val context = LocalContext.current
-    val glyph = remember(button.glyphs) { GlyphVectors.firstOf(context, button.glyphs) }
+    val glyph = remember(button.glyphs) { GlyphVectors.firstOf(context, button.glyphs, Tokens.Watch.glyph) }
     val description = if (button.label == null) card.title else null
     FilledTonalButton(
         onClick = { onTap(card, button) },

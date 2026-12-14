@@ -49,31 +49,25 @@ import app.cue.launcher.watch.stack.WidgetPlan
 // rounded corners.
 @RemoteComposable
 @Composable
-internal fun WidgetBody(context: Context, face: WidgetFace, size: WidgetSize, texts: WidgetTexts, time: HostTime?) {
+internal fun WidgetBody(context: Context, face: WidgetFace, size: WidgetSize, texts: WidgetTexts) {
     val open = openAction()
     when (face) {
         WidgetFace.Offline -> Notice(context, OFFLINE_GLYPH, texts.phoneAway, size, texts, open)
         is WidgetFace.Notice -> Notice(context, noticeGlyph(face.status), texts.notice(face.status), size, texts, open)
-        is WidgetFace.Stack -> StackFace(context, face.plan, size, texts, time?.takeIf { face.timed }?.shared(), open)
+        is WidgetFace.Stack -> StackFace(context, face.plan, size, texts, open)
     }
 }
 
 // The host shows the first candidate whose window holds, and counts the rest that hold beside it;
-// both are expressions of the host's clock, evaluated there as time passes.
-@Suppress("LongParameterList")
+// both are expressions of the host's clock, evaluated there as time passes, and a plan that switches
+// nothing reads no clock at all.
 @RemoteComposable
 @Composable
-private fun StackFace(
-    context: Context,
-    plan: WidgetPlan,
-    size: WidgetSize,
-    texts: WidgetTexts,
-    time: HostTime?,
-    open: RemoteAction,
-) {
-    val shownHolds = plan.shown.map { holds(it.window, time) }
+private fun StackFace(context: Context, plan: WidgetPlan, size: WidgetSize, texts: WidgetTexts, open: RemoteAction) {
+    val elapsed = if (plan.timed) hostElapsed(plan.renderMinute) else null
+    val shownHolds = plan.shown.map { holds(it.window, elapsed) }
     val anyShown = shownHolds.fold(false.rb) { any, holds -> any or holds }
-    val counted = plan.counted.fold(0.ri) { sum, window -> sum + holds(window, time).toRemoteInt() }
+    val counted = plan.counted.fold(0.ri) { sum, window -> sum + holds(window, elapsed).toRemoteInt() }
     val more = MoreState(counted - anyShown.toRemoteInt(), texts)
     RemoteBox(modifier = RemoteModifier.fillMaxSize()) {
         var before: RemoteBoolean = false.rb

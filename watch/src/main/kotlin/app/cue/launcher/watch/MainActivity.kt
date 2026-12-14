@@ -13,6 +13,7 @@ import app.cue.launcher.watch.stack.StackRequest
 import app.cue.launcher.watch.tap.TapHost
 import app.cue.launcher.watch.tap.TapSession
 import app.cue.launcher.watch.tap.tapOn
+import app.cue.launcher.watch.widget.RedrawStaleWidget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             WatchTheme {
+                RedrawStaleWidget()
                 WatchHome(graph.phoneLink, graph.contentStore, graph.haStates, requests, fastUntil) { card, button ->
                     taps.start(card.tapOn(button)) {
                         if (card.haLive) fastUntil.value = SystemClock.elapsedRealtime() + LIVE_FAST_MILLIS

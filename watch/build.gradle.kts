@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.metro)
     alias(libs.plugins.licensee)
+    alias(libs.plugins.baselineprofile)
     id("cue.jvm-target")
     id("cue.detekt")
     id("cue.junit5")
@@ -91,6 +92,13 @@ android {
     }
 }
 
+// As in :app and :tv: the profile is produced on demand with `./gradlew :watch:generateBaselineProfile`
+// and committed, so it reaches the APK even for someone who never runs the benchmark.
+baselineProfile {
+    automaticGenerationDuringBuild = false
+    saveInSrc = true
+}
+
 // WatchFaceTokensContractTest reads the face's design straight from the repository.
 tasks.withType<Test>().configureEach {
     inputs.files(rootProject.fileTree("watchface/design") { include("*.json") })
@@ -100,8 +108,10 @@ tasks.withType<Test>().configureEach {
 
 // The widget service is exported behind BIND_TILE_PROVIDER, which only the system holds. The Data
 // Layer listener has to be exported without a permission for Google Play services to bind it; its
-// binder admits Play services' uid alone.
+// binder admits Play services' uid alone. The benchmark builds' seed receiver is kept out of the
+// release by the source sets below; verifyReleaseMergedManifest holds it out before packaging.
 mergedManifest {
+    forbiddenInRelease.add("app.cue.launcher.watch.BenchmarkSeedReceiver")
     allowedProviders.add("androidx.startup.InitializationProvider")
     allowedInitializers.addAll(
         "androidx.lifecycle.ProcessLifecycleInitializer",
@@ -265,8 +275,21 @@ androidComponents {
     onVariants { variant ->
         val name = variant.name.replaceFirstChar(Char::uppercase)
         val release = variant.buildType == "release"
+        // The baseline profile plugin derives nonMinifiedRelease and benchmarkRelease from release and
+        // copies src/release into them, so the release twin of DebugHooks lives in src/releaseHooks
+        // and only release gets it; the two benchmark builds get src/benchmark instead, with the seed
+        // the journeys need, and the debug key, as in :app, so they never install over a release app.
+        // They carry no default face.
+        val benchmark = variant.buildType in setOf("nonMinifiedRelease", "benchmarkRelease")
+        if (release) variant.sources.kotlin?.addStaticSourceDirectory("src/releaseHooks/kotlin")
+        if (benchmark) {
+            variant.signingConfig.from(android.signingConfigs.getByName("debug"))
+            variant.sources.kotlin?.addStaticSourceDirectory("src/benchmark/kotlin")
+            variant.sources.manifests.addStaticManifestFile("src/benchmark/AndroidManifest.xml")
+        }
         val task = tasks.register<DefaultWatchFace>("generate${name}DefaultWatchFace") {
-            if (!release || releaseFaceSigned) faceApk.from(watchFaceApks.getValue(variant.buildType.orEmpty()))
+            val face = watchFaceApks[variant.buildType.orEmpty()]
+            if (face != null && (!release || releaseFaceSigned)) faceApk.from(face)
             validator.from(watchFaceValidator)
             validatorSha256.set(libs.versions.watchFaceValidatorSha256)
             marketplacePackage.set(variant.applicationId)
@@ -311,7 +334,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.wear.remote.interactions)
     implementation(libs.androidx.fragment)
+    implementation(libs.androidx.profileinstaller)
     debugImplementation(libs.compose.remote.player.view)
+    baselineProfile(project(":baselineprofile:watch"))
 
     testImplementation(libs.kotlinx.coroutines.test)
 }

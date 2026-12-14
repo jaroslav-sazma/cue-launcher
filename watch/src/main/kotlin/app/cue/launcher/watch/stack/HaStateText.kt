@@ -3,6 +3,7 @@ package app.cue.launcher.watch.stack
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.wear.compose.material3.MaterialTheme
@@ -12,11 +13,16 @@ import app.cue.launcher.watch.R
 // Home Assistant's state in the watch's language where it is a common one, as Home Assistant
 // itself names it otherwise; an accented state in the primary colour, as the phone's tile accents it.
 @Composable
-internal fun StateText(state: String, active: Boolean, modifier: Modifier = Modifier) {
+internal fun StateText(
+    state: String,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.labelSmall,
+) {
     Text(
         text = haStateText(state),
         modifier = modifier,
-        style = MaterialTheme.typography.labelSmall,
+        style = style,
         color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
         maxLines = 1,

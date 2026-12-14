@@ -27,7 +27,7 @@ internal fun glyphSize(size: WidgetSize): Dp =
 internal fun markOf(): RemoteImageVector = RemoteImageVector.vectorResource(R.drawable.ic_cue_mark)
 
 internal fun glyphOf(context: Context, names: List<String>, size: Dp): RemoteImageVector? =
-    GlyphVectors.firstOf(context, names, size)?.toRemoteImageVector()
+    GlyphVectors.firstOf(context, names, size, forHost = true)?.toRemoteImageVector()
 
 // As the stack's titles: a scenario without a semantic in the primary colour.
 @Composable

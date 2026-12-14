@@ -887,8 +887,12 @@ object Tokens {
         val mark = 36.dp
         val gap = 4.dp
         val rowGap = 6.dp
-        val cellHeight = 48.dp
-        val cellPadding = 2.dp
+
+        // Every cell of a stack card is this tall whatever it holds, and the texts above a row of
+        // two take the same: the glyph over a line of label and one of Home Assistant state, with
+        // room left for the watch's largest font size before the state is cut.
+        val cellHeight = 56.dp
+        val cellPadding = 4.dp
 
         // The widget's count has a column of its own at the card's end, as wide as the badge and a gap.
         val moreColumn = moreBadge + gap

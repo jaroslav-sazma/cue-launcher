@@ -58,7 +58,13 @@ import app.cue.launcher.watch.stack.StackScreen
 import app.cue.launcher.watch.stack.liveRequest
 import app.cue.launcher.watch.stack.offlineContent
 import app.cue.launcher.watch.stack.stackCards
+import app.cue.launcher.watch.stack.traceLiveGlyphs
 import app.cue.launcher.watch.stack.withLive
+import app.cue.launcher.wearcontract.WatchHaCard
+import app.cue.launcher.wearcontract.WatchHaReply
+import androidx.activity.compose.ReportDrawnWhen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import app.cue.launcher.watch.tap.WatchOpener
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -121,7 +127,8 @@ fun WatchHome(
             null
         } else {
             scope.launch {
-                LiveFollow(SystemClock::elapsedRealtime).follow({ haStates.read(node, it) }, asked, live, fastUntil)
+                val read = liveReader(haStates, node, context.applicationContext)
+                LiveFollow(SystemClock::elapsedRealtime).follow(read, asked, live, fastUntil)
             }
         }
         onStopOrDispose { job?.cancel() }
@@ -133,6 +140,9 @@ fun WatchHome(
         if (card.haLive) fastUntil.value = SystemClock.elapsedRealtime() + LIVE_FAST_MILLIS
         onTap(card, button)
     }
+    // The first frames, which the launch animation waits for, stay empty until the stack is read,
+    // rather than say the phone is being looked for and then give way to the stack mid-animation.
+    ReportDrawnWhen { cards != null }
     AppScaffold {
         val stack = cards
         val stackShown = state is PhoneState.Connected || (state == PhoneState.Checking && !stack.isNullOrEmpty())
@@ -143,11 +153,19 @@ fun WatchHome(
             StackScreen(stack.withLive(fresh), request, onCardTap)
         } else if (!offline.isNullOrEmpty()) {
             StackScreen(offline, request, onTap, onRetry = action?.let { home -> { onAction(home.run) } })
-        } else {
+        } else if (stack != null || (state != PhoneState.Checking && state !is PhoneState.Connected)) {
             PhoneScreen(textFor(state), action, onAction)
         }
     }
     NoticeDialogs(notice) { notice = Notice.NONE }
+}
+
+private fun liveReader(
+    haStates: PhoneHaStates,
+    node: String,
+    context: Context,
+): suspend (List<WatchHaCard>) -> WatchHaReply? = { request ->
+    haStates.read(node, request)?.also { withContext(Dispatchers.Default) { traceLiveGlyphs(context, it) } }
 }
 
 @Composable

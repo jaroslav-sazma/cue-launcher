@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 
 class WidgetFaceTest {
 
-    private val stack = WidgetFace.Stack(WidgetPlan(shown = emptyList(), counted = emptyList()), timed = true)
+    private val stack = WidgetFace.Stack(WidgetPlan(renderMinute = 0, shown = emptyList(), counted = emptyList()))
 
     @Test
     fun `out of the phone's range a remembered place shows even over an old notice`() {

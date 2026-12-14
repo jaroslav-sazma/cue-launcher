@@ -153,9 +153,10 @@ runs all day on someone's phone.
   — the Bluetooth receiver, the listener's watch hold, the calendar job — each wake the phone for
   one short step that puts the watch's content and, for the job, schedules it again. A phone without
   a watch running Cue: never wakes for any of it. On the watch the widget's only code is its render,
-  its tap only starts the app, and the app asks the phone for anything only while it is started. The
-  README section [Battery and background](README.md#battery-and-background) describes the result as
-  a user sees it, and `scripts/background-audit.sh` checks it on the phone, the watch and the TV, as
+  its tap only starts the app, and the app asks the phone for anything, and the widget for a render
+  once the last is half a day old, only while it is started. The README section
+  [Battery and background](README.md#battery-and-background) describes the result as a user sees it,
+  and `scripts/background-audit.sh` checks it on the phone, the watch and the TV, as
   [Tests and checks](#tests-and-checks) describes. The TV launcher has one background path of its
   own: the WorkManager job that refreshes the News cache once a day while a usable key is stored,
   and once more when a key is saved, each run a few requests and done. WorkManager starts on demand
@@ -252,14 +253,15 @@ a build that `settings.gradle.kts` includes: `cue.jvm-target` sets the bytecode 
 module (`CUE_JVM_TARGET`), `cue.detekt` applies detekt with `config/detekt/detekt.yml` and pins its
 `jvmTarget`, `cue.junit5` runs the unit tests on JUnit Jupiter and adds its libraries,
 `cue.manifest-verify` adds the merged manifest check of the three apps, each keeping its allowlist
-in its own build script, `cue.dependency-floors` turns an app's dependency floors into constraints
-and checks that each still raises something, `cue.license-assets` packages `LICENSE`, `NOTICE` and
-`LICENSES/` into the three apps' assets, where the phone's and the TV's lists of licenses read them,
-and `cue.watchface` generates the watch face from `watchface/design/` (see
-[The watch face](#the-watch-face)). They take their versions from `gradle/libs.versions.toml`, as
-the modules do; whatever only one module needs stays in its build script. `build-logic/` has unit
-tests of its own, the watch face generator's, which the root project's `test` runs along with every
-module's.
+in its own build script, and of the release too for an app that names what its release must not
+carry (`forbiddenInRelease`, the watch app's benchmark seed), `cue.dependency-floors` turns an app's
+dependency floors into constraints and checks that each still raises something, `cue.license-assets`
+packages `LICENSE`, `NOTICE` and `LICENSES/` into the three apps' assets, where the phone's and the
+TV's lists of licenses read them, and `cue.watchface` generates the watch face from
+`watchface/design/` (see [The watch face](#the-watch-face)). They take their versions from
+`gradle/libs.versions.toml`, as the modules do; whatever only one module needs stays in its build
+script. `build-logic/` has unit tests of its own, the watch face generator's, which the root
+project's `test` runs along with every module's.
 
 ### Repository layout
 
@@ -269,7 +271,7 @@ module's.
 | `designsystem/` | the design system core shared by the phone, TV and watch launchers: tokens, contrast engine, type, motion, MDI glyphs, theme |
 | `engine/` | the scenario engine, model and format (see [Modules](#modules)), in the packages they had in the phone launcher: `engine` (the vault reader in `engine/safe/`), the model with the TV scenes' `Scene` and the format — `ScenarioFormat`, its reader, the validator and the length caps, the whole-configuration envelope — in `data.scenario`, and the few `data.calendar` and `data.ha` types it reads, the bridge's `X25519`, `Hkdf` and `ChaCha20Poly1305` in `system.bridge`, the license texts' `reflowLicense` in `system.licenses` (new with the TV launcher — the phone had it in `feature.settings`), and over them, in `system.tvmanage`, the wire of the TV configuration protocol both launchers speak — handshake, records, frames and the pairing code's `PairingOffer`; the phone launcher uses all of it, the TV launcher the model, the format and the evaluation rules for its scenes. The Compose compiler runs over it with `app/compose-stability.conf`, so the model's classes stay as stable in the phone launcher's composables as they were inside it |
 | `tv/` | the TV launcher (see [Modules](#modules)); it follows `:app`'s Metro conventions — the singletons live in `di/TvGraph`, which `TvApplication` holds as `CueApplication` holds `AppGraph`, the home screen gets its sources as one unscoped `TvHomeServices`, and WorkManager builds the News worker through `TvWorkerFactory`, so the worker's class name is the job's stored key; `TvTokens` holds only the TV layer of the design system, `AccentRoles` derives the accent family from the accent each profile picks, and `TvTokensContractTest` keeps both to the design's `tokens.json` — the derived family by feeding the design's accent through the derivation, and the few values the owner overrode by its list of overrides; `continuewatching/` reads Watch Next behind `ContinueWatchingSource` for the Continue row, adds the YouTube videos the helper reports (`YoutubeProgress`, `YoutubeContinue`) and keeps those and the titles hidden from the row in a Room database of its own (schema in `tv/schemas/`), `adb/` is the minimal adb client the background switches reach the TV's own adbd with, its key in the Keystore, `helper/` the helper of YouTube resume detection that runs under the shell's uid, with the provider it reports to, its boot path and the binder link to it, `homeservice/` the home switch's accessibility service and its decisions (`HomeGuard`), `apps/` lists the TV apps and holds the dock's order rules and the Apps grid's column rules, `settings/` is the per-profile store with the Streaming Availability key sealed under a Keystore key and the TV's `LicenseNotice` list, `news/` is the News data — the Streaming Availability client, the Room cache with the titles hidden from it (schema in `tv/schemas/`), the daily WorkManager refresh and the rules, applied at read, for which titles the row shows and in which genre, `system/` the system screens the header opens (search, Google TV's profile chooser, settings) in their order of fallbacks and the minute ticks, `scenes/` the scenes — `SceneStore` keeps the documents as files read through the shared format, `SceneRules` picks the scene in force with the engine's rules over the clock and the switch by hand stored in the settings, `TvScenes` works it out while the screen collects it, and `HomeRows` with its siblings turns the winner's look into the dock, the rows, the genre and the accent — `manage/` the management from a phone — `ManageServer` and `ManageConnection` the listener and one connection of `docs/tv-config-protocol.md` over the wire shared in `:engine`, `TvConfig` the configuration a phone reads and writes, `PinGate` the parent PIN of a child's profile and `TvManage` what ties them to the screen — `notifications/` the notification listener behind the header's bell (`ShadeLink` binds it only while the screen is started) with the access screens it tries in order, and `home/` is the screen: header, hero, Continue row, dock, News row with its detail, Apps grid, the Discover page, the rows' filter cards with the filter panel (`HomeFilters`, the News row's genres derived in `NewsFeed`) and the options, profile, settings and notification panels, with `TvHomeState` moving focus between them and keeping the anchor focus returns to from the header; the glass blurs live through Haze on the header, the dock's tray and the side panels only (`home/Glass.kt`, the backdrop and the scrolling content as its two sources), and `TvAppearance` turns it opaque and every move into a jump when the animator duration scale is zero, Android TV having no reduce-transparency switch; its baseline profile is generated into `tv/src/release/generated/baselineProfiles/` by `:baselineprofile:tv` |
-| `watch/` | the watch launcher (see [Modules](#modules)): `datalayer/` holds the Data Layer listener, `PhoneLink`, which finds the phone and its app, and `PhoneTaps`, which sends it the taps, and `PhoneHaStates`, which asks it for the Home Assistant states, `tap/` where a tap goes and its dialogs (`TapSession`, `TapHost`), `place/` remembering the place on the watch (`PlaceActivity`, `PlaceSession`, `WatchLocator`), `home/` the app's screen and its following of the live states (`LiveFollow`), `stack/` the entries as both draw them and the app's list of them, `widget/` the Cue: widget, a Glance Wear document whose card the host switches by its clock and whose tap opens the app, `glyph/` the MDI glyphs as vectors; `src/debug` holds the widget's preview exporter and the in-range hook; the singletons live in `di/WatchGraph` |
+| `watch/` | the watch launcher (see [Modules](#modules)): `datalayer/` holds the Data Layer listener, `PhoneLink`, which finds the phone and its app, and `PhoneTaps`, which sends it the taps, and `PhoneHaStates`, which asks it for the Home Assistant states, `tap/` where a tap goes and its dialogs (`TapSession`, `TapHost`), `place/` remembering the place on the watch (`PlaceActivity`, `PlaceSession`, `WatchLocator`), `home/` the app's screen and its following of the live states (`LiveFollow`), `stack/` the entries as both draw them and the app's list of them, `widget/` the Cue: widget, a Glance Wear document whose card the host switches by its clock and whose tap opens the app, `glyph/` the MDI glyphs as vectors; `src/debug` holds the widget's preview exporter and the in-range hook, `src/releaseHooks` the release build's twin of that hook and `src/benchmark` the benchmark builds' one with the seed of the baseline profile's journeys; the singletons live in `di/WatchGraph`; its baseline profile is generated into `watch/src/release/generated/baselineProfiles/` by `:baselineprofile:watch` |
 | `watchface/` | the watch face `:watch` pushes as its default, Cue: Watch (see [The watch face](#the-watch-face)); `design/` is its design as data (the scene, the PNGs, the Cue Sans fonts, the reference renders and the scripts that rebuild the icons and compare screenshots); its keys are under [Release build](#release-build) |
 | `wearcontract/` | the protocol between the phone and the watch over the Data Layer — paths, version, messages and their codec — plain Kotlin on the JVM |
 | `README.md` | the user documentation |
@@ -287,6 +289,7 @@ module's.
 | `ha/launcher_event.yaml`, `ha/launcher_event.cs.yaml` | the Home Assistant blueprint in English and Czech, packaged into the APK straight from here |
 | `baselineprofile/app/` | baseline profile generator for the phone launcher |
 | `baselineprofile/tv/` | baseline profile generator for the TV launcher |
+| `baselineprofile/watch/` | baseline profile generator and cold start benchmark for the watch launcher |
 | `config/detekt/detekt.yml` | deviations from the default detekt config |
 | `scripts/background-audit.sh` | emulator check that nothing needless runs while the home screen is not shown |
 | `scripts/cuevault.py`, `scripts/cuevault-requirements.txt` | the vault format's reference implementation and recovery tool (`extract`, `create`, `vectors`), and its dependencies pinned with hashes; CC0-1.0, not GPL |
@@ -336,7 +339,7 @@ each module's `src/test/`. The log tag is what `adb logcat -s <tag>` follows.
 | Vault | `:engine`'s `engine/safe/`, `system/safe/`, `data/safe/`, `feature/settings/safe/` | `SafeVault`, `SafeDocumentsProvider`, `VaultReader` | `VaultVectorsTest`, `SafeVaultTest` | `CueSafe` |
 | Watch, phone side | `system/watch/`, `feature/settings/watch/`; the rules in `:engine` (`WatchSupport.kt`, `WatchQueue.kt`) | `WatchPublisher`, `WatchMirror`, `WatchLinkService`, `WatchWakes` | `WatchQueueTest`, `WatchSupportTest`, `WatchPublisherTest`, `WatchHaStatesTest` | `CueWatch`, `CueWatchPeers` |
 | Phone↔watch protocol | `:wearcontract` | `WearProtocol`, `WearPaths`, `WatchContent` | `WatchContentTest` | — |
-| Watch app | `:watch` — `datalayer/`, `widget/`, `stack/`, `tap/`, `place/`, `home/` | `WatchListenerService`, `CueWidget`, `TapSession`, `PlaceActivity`, `LiveFollow` | `HostScheduleTest`, `HostClockTest`, `StackModelTest`, `LiveFollowTest` | `CueWatchLink`, `CueWatchTap`, `CueWatchHa`, `CueWatchPlace`, `CueWidget` |
+| Watch app | `:watch` — `datalayer/`, `widget/`, `stack/`, `tap/`, `place/`, `home/` | `WatchListenerService`, `CueWidget`, `TapSession`, `PlaceActivity`, `LiveFollow` | `HostScheduleTest`, `StackModelTest`, `LiveFollowTest` | `CueWatchLink`, `CueWatchTap`, `CueWatchHa`, `CueWatchPlace`, `CueWidget` |
 | Watch face | `watchface/design/`, `build-logic/src/main/kotlin/app/cue/conventions/watchface/` | `:watchface:generateWatchFace` | the tests of `build-logic/` | — |
 | TV home screen | `home/`, `apps/`, `notifications/`, `settings/` | `HomeActivity`, `TvHome`, `TvHomeState` | `DerivationMemoTest`, `TvTokensContractTest` | `CueTvHome`, `CueTvApps`, `CueTvNotifications`, `StrictMode` |
 | Continue watching and YouTube | `continuewatching/`, `helper/`, `adb/` | `WatchNextSource`, `YoutubeContinue`, `HelperTracker`, `AdbLink` | `HelperTrackerOracleTest`, `ContinueMigrationTest`, `HelperClassesTest` | `CueTvWatchNext`, `CueTvYoutube`, `CueTvHelper`, `CueTvHelperLink`, `CueTvHelperBoot`, `CueTvAdb` |
@@ -378,6 +381,7 @@ section says it has to do. Those that bind a port run outside the sandbox.
 | `build/tv-seed/notify.sh` with `notify/Notify.java` | an instrumentation that posts the notifications the shell cannot | [The bell](#the-bell) |
 | `build/tv-seed/ytstub.sh` with `ytstub/` | a stand-in for YouTube that logs and plays as YouTube does | [TV background switches](#tv-background-switches) |
 | `build/tv-seed/stress.sh`, `suite.sh`, `cpu.sh`, `cold.sh` | the TV's stress set and its measurements | [TV performance](#tv-performance) |
+| `build/watch-perf/app.sh`, `widget.sh` with `framestats.py` | the watch app's cold starts and scrolling, and what the Cue: widget costs the carousel | [Watch performance](#watch-performance) |
 | `build/tv-manage/client.py` | a development client of the TV configuration protocol, run in `build/cuevault-venv` | [TV management from a phone](#tv-management-from-a-phone) |
 | `build/cuevault-venv` | the venv of the vault format's reference script | [The vault format and its recovery script](#the-vault-format-and-its-recovery-script) |
 
@@ -522,32 +526,52 @@ only code that runs: one short step that reads the stored content, what was lear
 app (`PeerStatusStore`, from the hellos and the contents) and, with one query, whether a phone is in
 range; only an empty answer shows *Phone not in range*, a query that fails or times out keeps the
 scenarios. The host never asks for a render when the widget comes into view, so the document carries
-everything up to the content's horizon (`planWidget` in `stack/HostSchedule.kt`): the eight soonest
-timed entries that can still be first, in queue order, then the first entry that holds throughout,
-which shows between them and is never left out; each is a card made visible by an expression of the
-host's own clock, and the windows of everything up to the horizon make the **+N** count.
-`provideWidgetData` captures the document itself, through Glance's restricted `captureRawContent`,
-to log its size and drop the latest starts past 160 KB; a card costs a few kilobytes, and the host
-refuses 400 KB. The clock is Remote Compose's epoch second, still `internal` in the alpha in use and
-reached by reflection (`HostClock`); `HostClockTest` fails the build when an update renames or drops
-it, and without it the widget shows only what holds at each render. The host reads that second
-coarsely: on renderer 1.6.1 it behaves as the float of the float of the epoch milliseconds over
-1000, which moves in steps of about 131 seconds and strays up to about 130 seconds either way. Its
-local time of day (`hourOfDay`, `secondOfHour`) is exact, but its `utcOffsetSeconds` reads 0, so
-each boundary (`HostBoundary`) carries its epoch second and its second of the day in the watch's
-zone at the render: further than 132 seconds (`HOST_SLACK`) from the boundary the coarse second
-decides, nearer it the time of day does, and the card switches to the second. The constants the host
-compares are rounded outwards to whole 128-second steps (`HOST_STEP`), which its float holds
-exactly. A zone change after the render, or a change of daylight saving time within minutes of a
-boundary, can move it within that band. The host's epoch second is an `Int`, so an entry that starts
-after January 2038 is left out and an end after it counts as none. `HostScheduleTest` holds the
-switch to the exact second against three ways of reading the clock. The widget and the app's list
-share `StackCard`, the model of an entry, and the MDI glyphs traced into vectors (`GlyphVectors`),
-since a widget cannot use a font; the composables are their own, Remote Compose in the widget and
-Wear Material 3 in the app. The widget draws no texts and no buttons, so nothing in it can go stale
-between the phone's pushes but the card the host's clock picks.
+the day after the render (`planWidget` in `stack/HostSchedule.kt`): the eight soonest timed entries
+that can still be first, in queue order, then the first entry that holds throughout, which shows
+between them and is never left out; each is a card made visible by an expression of the host's own
+clock, and the windows of everything in that day make the **+N** count. `provideWidgetData` captures
+the document itself, through Glance's restricted `captureRawContent`, to log its size and drop the
+latest starts past 160 KB; a card costs a few kilobytes, and the host refuses 400 KB. The clock the
+document reads is the host's minute of the day and nothing else (`hostElapsed` in `HostClock.kt`):
+the host repaints a document that reads its epoch second or its second of the hour every second, and
+the whole carousel with it, the widget's neighbours included, while one that reads the minute of the
+day is repainted once a minute and one that reads no clock never — measured on the Wear OS 7.1
+emulator, 30 frames of the system UI in 30 seconds with the widget anywhere in the carousel, against
+none (see [Watch performance](#watch-performance)). A stack whose entries all hold throughout reads
+no clock at all. The host's date fields read 0 and its UTC offset too, so the document counts the
+minutes since the render's minute on the watch's local clock, which wraps after a day: an entry
+shows in exactly the whole minutes inside its validity, from the first whole minute at or after its
+start to the minute its end falls in, and a start a day or more after the render waits for the next
+render, as does an end that far, which counts as none; every content the phone sends renders the
+widget again. Past a day without a render the count starts over and the document cannot tell: a
+window that passed shows again at the same time of day, one open at its end hides until its start
+comes round, and an entry valid at the render that ends beyond the day never ends — any end within
+the day would hide it while it is still valid in the day that is exact. No entry point may wake the
+watch for the wrap, so the widget can repeat or drop timed cards until the phone sends something or
+the app is opened: the app's start (`RedrawStaleWidget` in `widget/WidgetRenders.kt`, a
+`LifecycleStartEffect` of `MainActivity`'s content) asks for a render once the last one, which every
+render stamps, is 12 hours old. As both sides count by the clock on the wall, a time zone change
+after the render moves every boundary by the hours the clock moved until the next render, and a
+change to daylight saving time moves none. When the clock goes back, the host's count drops back by
+the repeated hour with it, so while that hour repeats any card can show early, hide early or show
+once more — not only one whose boundary lies in that hour, and also when the render falls in that
+hour itself; once the hour is over every window is exact again. A render in the hour's first pass
+can put a start or an end in the second pass before its own minute: such a start takes the minute
+after the render, and an end the clock puts before the start, which would drop a card that is valid,
+moves to where the repeated hour ends. `HostScheduleTest` holds the switch to the whole minute,
+across midnight, a change of daylight saving time, a render inside the repeated hour and the wrap of
+the day. The widget and the app's list share `StackCard`, the model of an entry, and the MDI glyphs
+traced into vectors (`GlyphVectors`), since a widget cannot use a font; the composables are their
+own, Remote Compose in the widget and Wear Material 3 in the app. The app's cards keep their tile's
+fixed template (`StackCardContent.kt`): every cell is `Tokens.Watch.cellHeight` tall whatever it
+holds, the texts above a row of two are as tall as the row, centred while they fit and from the top
+when they do not, so a large font size cuts their last line rather than the title, and a cell's
+label and Home Assistant state take a line each, so a change of type or size there is checked on a
+41 mm emulator at Wear's largest font size, 1.24, from a content written by hand as below, and a
+glyph keeps the size `cellGlyphSize` traces it at ahead. The widget draws no texts and no buttons,
+so nothing in it can go stale between the phone's pushes but the card the host's clock picks.
 
-Five traps of the widget. Developer options or an emulator put glance-wear on the pull path, where
+Six traps of the widget. Developer options or an emulator put glance-wear on the pull path, where
 the host renders a widget at most once in 20 seconds, so a second push within that time shows only
 at its end. The carousel's own containers are smaller than the screen — on a 45 mm watch 187 × 112
 dp for the large one, 187 × 72 dp for the small one and 165 × 114 dp for the one the tile picker
@@ -560,13 +584,17 @@ the system's own widgets, and adds the tile-compatible container; `add-tile` add
 small one, so an instance it left hides Cue: from the picker until `remove-tile` takes it out. The
 host renders some Remote Compose components as a blank widget, without a word in any log, while the
 app's own player draws them fine — a `RemoteCircularProgressIndicator` does — so check every new one
-on the carousel, not only in the previews. And a crash while the document is captured takes the
-widget's process down at every render, so check the log after changing it. Two debug-only hooks
-help: a file `files/debug_phone_in_range` makes the widget and the app take a phone as present, for
-an emulator paired with none, and `WidgetPreviewReceiver` renders the real widget from the stored
-content at the picker's preview sizes, the source of the three `cue_widget_preview_*` images in
-`res/drawable-nodpi`; write a content with three or so scenarios holding, so the previews show a
-name and a count, render them and copy them over.
+on the carousel, not only in the previews. The same host (renderer 1.6.1) draws nothing of a vector
+with a single path, which every traced glyph is, while it draws the Cue: mark's five paths; the
+widget's glyphs therefore carry their path three more times, transparent (`GlyphVectors`,
+`forHost`), which makes it draw them, where a tiny or an empty path in their place does not. And a
+crash while the document is captured takes the widget's process down at every render, so check the
+log after changing it. Two debug-only hooks help: a file `files/debug_phone_in_range` makes the
+widget and the app take a phone as present, for an emulator paired with none, and
+`WidgetPreviewReceiver` renders the real widget from the stored content at the picker's preview
+sizes, the source of the three `cue_widget_preview_*` images in `res/drawable-nodpi`; write a
+content with three or so scenarios holding, so the previews show a name and a count, render them and
+copy them over.
 
 ```bash
 adb -s <watch serial> shell run-as app.cue.launcher.debug touch files/debug_phone_in_range
@@ -703,6 +731,46 @@ the two sides, `WatchLinkManifestTest` the path. To watch it work, give a scenar
 Home Assistant item against the mock: its log shows a `GET /api/states/<entity>` every 3 seconds
 while the app is in front and none once it is left, the phone's `CueWatch` log counts each answer
 and its milliseconds, and the watch's `CueWatchHa` logs a request that got none.
+
+#### Watch performance
+
+A watch's CPU is a fraction of a phone's, and a Wear OS emulator runs on the Mac's, an order of
+magnitude faster, so the watch app is measured there only for before and after, and only in the
+release-like `benchmarkRelease` build — minified, not debuggable, profileable, with the baseline
+profile and the seed of `src/benchmark` (see [Baseline profile](#baseline-profile)) — never in the
+debug build, whose cost hides everything else. `build/watch-perf/app.sh <serial> <label> [apk]`
+installs the APK fresh, seeds it, has the profile installer install its profile and compiles it with
+`cmd package compile -m speed-profile -f`, which is what the watch does on its own once it has
+charged idle; then it takes ten cold starts from the widget's intent — `am start -W` for the first
+frame, the system's *Fully drawn* line, which `ReportDrawnWhen` in `WatchHome` sends once the stack
+is read, and the CPU of the process and of its main thread over the first 2.5 seconds — and a scroll
+of four flicks down and four up, twice, with `dumpsys gfxinfo`'s jank and percentiles, the UI
+thread's share of each of the last 120 frames from `framestats` and the CPU spent. Compare two
+builds by running it on each in turn, twice: a run that reuses an install compiles the hot methods
+the earlier runs recorded, and looks better than a watch ever sees it.
+`build/watch-perf/widget.sh <serial> <label>` measures what the Cue: widget costs the carousel: the
+system UI's frames and CPU over 30 seconds idle with the widget on carousel page 0, then its frames
+over ten swipes between pages 0 and 1, so another tile goes on page 1 first, such as
+`com.google.android.contacts/com.google.android.wearable.contacts.tiles.FavoriteContactsTileService`
+added with the `add-tile` broadcast under [The emulator pair](#the-emulator-pair).
+
+When they were written, against Watch 1.0.1's code with the stack of the seed, the emulator measured
+as below, each cell the medians of two runs. The widget's repaint every second was the one cost the
+emulator showed plainly; what the baseline profile buys at a cold start and in a scroll is for a
+watch to show, since the emulator's JIT is fast enough to hide most of it. Two things are for a real
+watch alone: a tap on the widget, which an emulator's mouse always presses firmly, and the launch
+animation from the widget into the app, whose first frames now stay empty until the stack is read
+instead of showing the search for the phone first.
+
+| Measure | Watch 1.0.1 | Now |
+|---|---|---|
+| Carousel idle 30 s with the widget, timed stack: system UI frames, CPU | 30, 180–290 ms | 1, 50–120 ms |
+| Ten swipes over the widget: system UI jank (another tile alone: 6.5 %) | 8.2–9.1 % | 6.9–7.7 % |
+| Cold start, first frame (`am start -W`, median of 10) | 87–89 ms | 79–84 ms |
+| Cold start to the stack (*Fully drawn*) | not reported | 98–100 ms |
+| Cold start, main thread CPU in the first 2.5 s | 58–62 ms | 47–52 ms |
+| Scroll, main thread CPU over 16 flicks | 1,340–1,380 ms | 1,050–1,130 ms |
+| Scroll, UI thread per frame p50 / p90 | 1.2 / 2.5–2.7 ms | 1.0 / 2.2–2.6 ms |
 
 ### The watch face
 
@@ -1583,25 +1651,28 @@ and goes nowhere — CI never publishes anything; a release is the separate, man
 brings a provider or startup initializer into the merged manifest outside the allowlist in
 `app/build.gradle.kts`; the TV launcher's own, in `tv/build.gradle.kts`, also fails on a boot
 receiver that is not declared disabled and on a component exported without a permission other than
-its home screen, and `TvManifestTest` holds what its source manifest removes.
-`verifyReleaseDependencyFloors` fails when a floor in the `dependencyFloors` block of
-`app/build.gradle.kts` no longer raises anything, because the libraries that bring the module ask
-for that release themselves or no longer bring it, so a floor goes with the update that made it
-pointless. `licensee` (the Licensee plugin) reads the license every library in each app declares and
-fails on any outside the allowed list in the same files, which hold exactly the licenses whose texts
-are in `LICENSES/` — so a dependency update that switches license, or pulls in a library under a new
-one, cannot slip through. All three are named on their own because `check` would pull in the
-screenshot tests as well. Lint fails the build on any error in any app, and its security checks
-(unsafe intent launches, mutable pending intents, receivers without an export flag, trust-all TLS,
-backup rules, among others) are promoted to errors. The shared `:engine` and `:wearcontract`, JVM
-modules without variants, have no `lintRelease`: `:engine:lint` and `:wearcontract:lint` check their
-sources with lint's default severities, and fail on any error just the same, while an app's lint
-sees them only as compiled jars, through checks that read bytecode, trust-all TLS among them. There
-is no lint baseline: an error is fixed, or suppressed at the line with the reason next to it, never
-hidden in bulk. Warnings stay visible in the report; the ones a security reader will look for — the
-exported `HaEventReceiver` and cleartext traffic — are deliberate and explained in `SECURITY.md` and
-`docs/security-audit.md`. Screenshot tests run too but do not block yet, until rendering on Linux
-and macOS is known to match.
+its home screen, and `TvManifestTest` holds what its source manifest removes. The watch app also has
+a `verifyReleaseMergedManifest`, which its release packaging and `check` depend on, so
+`assembleRelease` runs it: besides its allowlist it fails when the release's merged manifest carries
+a component `forbiddenInRelease` in `watch/build.gradle.kts` names — the benchmark builds'
+`BenchmarkSeedReceiver`. `verifyReleaseDependencyFloors` fails when a floor in the
+`dependencyFloors` block of `app/build.gradle.kts` no longer raises anything, because the libraries
+that bring the module ask for that release themselves or no longer bring it, so a floor goes with
+the update that made it pointless. `licensee` (the Licensee plugin) reads the license every library
+in each app declares and fails on any outside the allowed list in the same files, which hold exactly
+the licenses whose texts are in `LICENSES/` — so a dependency update that switches license, or pulls
+in a library under a new one, cannot slip through. All three are named on their own because `check`
+would pull in the screenshot tests as well. Lint fails the build on any error in any app, and its
+security checks (unsafe intent launches, mutable pending intents, receivers without an export flag,
+trust-all TLS, backup rules, among others) are promoted to errors. The shared `:engine` and
+`:wearcontract`, JVM modules without variants, have no `lintRelease`: `:engine:lint` and
+`:wearcontract:lint` check their sources with lint's default severities, and fail on any error just
+the same, while an app's lint sees them only as compiled jars, through checks that read bytecode,
+trust-all TLS among them. There is no lint baseline: an error is fixed, or suppressed at the line
+with the reason next to it, never hidden in bulk. Warnings stay visible in the report; the ones a
+security reader will look for — the exported `HaEventReceiver` and cleartext traffic — are
+deliberate and explained in `SECURITY.md` and `docs/security-audit.md`. Screenshot tests run too but
+do not block yet, until rendering on Linux and macOS is known to match.
 
 A second job, beside the build, runs in a `python:3.9-slim` container pinned by digest, because 3.9
 is the oldest Python the vault format's reference script supports: it installs the script's pinned
@@ -1683,11 +1754,11 @@ What has to follow a change to the build, and when:
 | A Room entity or DAO query that changes the schema | The database version goes up, a migration comes with it, and the schema exported into `app/schemas/` is committed. A user's database is never thrown away. The TV launcher's Continue database holds the titles the user hid there and the YouTube history, and follows the same rule, its schema in `tv/schemas/`; a new version adds its step to `ContinueMigrationTest` (see [TV background switches](#tv-background-switches)), which runs the migrations on a real SQLite file built from the exported schemas. Its News database is a cache the next refresh fills again: its version goes up, it starts empty — the titles hidden from News, which live beside the cache and go with their shows, included — and its schema in `tv/schemas/` is committed with it. |
 | The manifest — a permission, a component, an intent filter, an `exported` flag | `SECURITY.md` (the threat model), `docs/security-audit.md` (entry points, permissions), `PRIVACY.md` when data flows change, and the README's [Permissions](README.md#permissions) table. |
 | A GitHub Action, new or updated | Pinned to a full commit hash with the version as a comment, because a tag can be moved to other code and a commit cannot; Renovate keeps existing pins current. `gradle/actions` is held on v5 on purpose: from v6 its caching is a proprietary component under Gradle's own terms of use, and `renovate.json` keeps it below 6. |
-| Startup or the first interactions | Regenerate the baseline profiles, see below — the phone's with `:app:generateBaselineProfile`, the TV's with `:tv:generateBaselineProfile`. Over the TV's stress set, `build/tv-seed/suite.sh` stays within the budgets under [TV performance](#tv-performance). |
+| Startup or the first interactions | Regenerate the baseline profiles, see below — the phone's with `:app:generateBaselineProfile`, the TV's with `:tv:generateBaselineProfile`, the watch app's with `:watch:generateBaselineProfile`, also after a change to its stack's screens or to the seed of `watch/src/benchmark`. Over the TV's stress set, `build/tv-seed/suite.sh` stays within the budgets under [TV performance](#tv-performance). |
 | What the TV's helper and launcher say to each other — `HelperProtocol`, `HelperArgs`, the provider's calls | `HelperProtocol.VERSION` goes up; no older counterpart is ever served (see [TV background switches](#tv-background-switches)). A new class the helper runs joins the list in `HelperClassesTest`, which keeps coroutines, Metro and Compose out of them, and the entry point and its lock field stay kept in `tv/proguard-rules.pro`. A change to what the helper reads or may do updates `SECURITY.md`, `PRIVACY.md` and the audit. |
 | What the phone and the watch say to each other — `:wearcontract` | An added optional field to a message keeps `WearProtocol.VERSION`; anything else raises it, and each app then shows the other as needing an update until both are. The hello — `HelloRequest`, `HelloReply` and `WearPaths.HELLO` — is the exception: it is how each side learns the other's version, so every version, past and future, has to read it, and it never changes but by an added optional field. A new path lives under `WearPaths.PREFIX`, and each app's manifest lists every path its listener answers exactly — the phone's held by `WatchLinkManifestTest` — so neither side wakes for anything else. |
 | A new condition, action or content kind | Classify it for the watch: `watchSignal` for a condition, `watchRun` for an action, `watchBlocks` for what keeps a scenario off the watch. A condition classified `SIGNALLED` needs its wake in `watchWakeOf` — exhaustive, so a new state does not compile until it is decided there — or has to be one the Mac bridge's window reports; `WatchSupportTest` fails otherwise. Then `docs/scenario-format.md`'s table under [The watch](docs/scenario-format.md#the-watch) and the README's list under [Scenarios on the watch](README.md#scenarios-on-the-watch) follow. |
-| Remote Compose, Glance Wear or the watch widget's look | Glance Wear, Remote Compose and Wear Remote Material move together, so Renovate proposes them in one pull request (`wear widget`). `HostClockTest` fails when the host clock's internal getter moved; once Remote Compose makes the epoch second public, `HostClock` switches to it and drops the reflection. Two restricted calls ride on `@SuppressLint("RestrictedApi")` — `createReference` in `HostTime.shared` and Glance's `captureRawContent` in `CueWidget` — so check that both still exist and behave; without the second the document's size is no longer logged or guarded. A new look of the widget renders its three picker previews again with `WidgetPreviewReceiver` (see [The watch widget](#the-watch-widget)), and every render is checked in the watch's log, where a document that fails to capture crashes the widget's process. |
+| Remote Compose, Glance Wear or the watch widget's look | Glance Wear, Remote Compose and Wear Remote Material move together, so Renovate proposes them in one pull request (`wear widget`). Two restricted calls ride on `@SuppressLint("RestrictedApi")` — `createReference` in `hostElapsed` and Glance's `captureRawContent` in `CueWidget` — so check that both still exist and behave; without the second the document's size is no longer logged or guarded. After an update, check on the emulator that the widget still costs the carousel no frame while it shows a timed stack (`build/watch-perf/widget.sh`, see [Watch performance](#watch-performance)) and that its glyphs still draw: a host that repaints for the minute of the day every second, or draws a glyph's lone path, changes what `HostClock.kt` and `GlyphVectors` work around. A new look of the widget renders its three picker previews again with `WidgetPreviewReceiver` (see [The watch widget](#the-watch-widget)), and every render is checked in the watch's log, where a document that fails to capture crashes the widget's process. |
 | The Home Assistant blueprint | Both blueprints change together, as [Rules the code follows](#rules-the-code-follows) asks. |
 | The Mac bridge protocol — `docs/bridge-protocol.md` or `fixtures/bridge/` | The paired commit in the macOS app's repository and the version, as [The Mac bridge and its macOS app](#the-mac-bridge-and-its-macos-app) describes. `SECURITY.md` and the audit change with anything in the pairing or the cryptography. |
 | The vault format — `docs/vault-format.md`, `scripts/cuevault.py` or `fixtures/vault/` | The format version, the regenerated vectors passing `--check` and the paired commit in Cue Vault's repository, as [The vault format and its recovery script](#the-vault-format-and-its-recovery-script) describes. |
@@ -1778,7 +1849,8 @@ back into something readable — keep the copy that belongs to the build you are
    `watch/build/outputs/bundle/release/watch-release.aab` to the Wear OS track in Play Console (the
    Wear OS form factor is added once under *Test and release → Advanced settings → Form factors*);
    like the phone's, the bundle carries its own R8 mapping. On a watch, check that the release APK
-   installs over the previous one and that the face it carries is updated with it.
+   installs over the previous one and that the face it carries is updated with it. A release of the
+   watch app alone is tagged `watch-v<versionName>`.
 6. When the TV launcher changed, raise its `versionCode` in `tv/build.gradle.kts`, within its range
    (step 1), and its `versionName` by the same rules, and build it with
    `./gradlew :tv:bundleRelease :tv:assembleRelease`. Play's Android TV form factor shares the
@@ -1866,13 +1938,42 @@ uninstall is `app.cue.launcher.tvbaselineprofile`. What the profile buys is for 
 that `suite.sh` sends and `cmd package compile -m speed-profile -f` stand in for a day of
 background optimisation.
 
+The watch app has a profile of its own as well, in `watch/src/release/generated/baselineProfiles/`,
+generated by `:baselineprofile:watch` against a Wear OS emulator or watch:
+
+```bash
+./gradlew :watch:generateBaselineProfile                               # regenerate, writes into watch/src/release/
+./gradlew :baselineprofile:watch:connectedBenchmarkReleaseAndroidTest  # measure cold start
+```
+
+The connected tasks run on every device connected, and the watch app installs on no phone, so with
+the phone emulator running beside the watch's, stop it or put `ANDROID_SERIAL=<watch serial>` in
+front. Without a phone the stack would show nothing, so the measured build seeds itself, and only
+the measured build can: the baseline profile plugin derives `nonMinifiedRelease` and
+`benchmarkRelease` from `release` and copies `src/release` into them, so the release build's twin of
+`DebugHooks` lives in `src/releaseHooks`, which the build script adds to `release` alone, and the
+two derived builds get `src/benchmark` instead — a `DebugHooks` that takes a phone as present once
+`files/benchmark_phone_in_range` exists, and `BenchmarkSeedReceiver`, exported behind
+`android.permission.DUMP` like the debug build's receivers, which writes that file and stores a
+content of every layout through `WatchContentStore`. The journeys send it with `am broadcast`, stop
+the process again so that a cold start stays cold, start the app through the widget's intent, wait
+for the first card, scroll the stack down and back up twice and open it from the widget once more
+while it shows; the benchmark measures the cold start to the stack, with the *Fully drawn* that
+`ReportDrawnWhen` in `WatchHome` reports once the stack is read. The phone's traps hold here too:
+the measured APK is `app.cue.launcher` signed with the debug key, so a release build has to leave
+the watch first, and the leftover of an interrupted run is `app.cue.launcher.watchbaselineprofile`.
+On the emulator, macrobenchmark's capture of each iteration takes about half a minute, and its
+`FrameTimingMetric` found no frames of the watch app, so the stack's scrolling is measured by
+`build/watch-perf/app.sh` instead, see [Watch performance](#watch-performance).
+
 An emulator is treated as an untrusted device, so absolute timings from it mean nothing — only
 before/after comparisons do. Two things in the report mislead on first reading: whichever of the two
 test classes the variant disables is reported as a `<failure>` with an
 `AssumptionViolatedException`, which is expected and does not fail the task, and the Gradle output
 names no cause when a test really fails — that is in
 `baselineprofile/app/build/outputs/androidTest-results/connected/<variant>/` (for the TV under
-`baselineprofile/tv/`), in `TEST-<device>.xml` and the `logcat-*.txt` next to it.
+`baselineprofile/tv/`, for the watch under `baselineprofile/watch/`), in `TEST-<device>.xml` and the
+`logcat-*.txt` next to it.
 
 If a run fails with `Target package app.cue.launcher is not running` and that logcat shows
 `Failed to mount /data_mirror/data_de/null/0/app.cue.launcher`, the emulator's storage mirror is

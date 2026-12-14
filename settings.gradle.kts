@@ -52,3 +52,4 @@ include(":wearcontract")
 // into no variant of its launcher, it only measures it and produces the profile for it.
 include(":baselineprofile:app")
 include(":baselineprofile:tv")
+include(":baselineprofile:watch")

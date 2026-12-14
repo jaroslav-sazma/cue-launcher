@@ -1,5 +1,6 @@
 package app.cue.launcher.watch.stack
 
+import androidx.compose.runtime.Immutable
 import app.cue.launcher.wearcontract.WatchContent
 import app.cue.launcher.wearcontract.WatchContentEntry
 import app.cue.launcher.wearcontract.WatchContentItem
@@ -8,6 +9,10 @@ import app.cue.launcher.wearcontract.WatchOpenHint
 import app.cue.launcher.wearcontract.WatchRunClass
 import app.cue.launcher.wearcontract.WatchSemantic
 
+// Immutable, though it holds lists the Compose compiler cannot see into: the stack's items are
+// compared by value, so the copies a Home Assistant answer makes every few seconds skip their
+// recomposition while nothing in them changed.
+@Immutable
 data class StackCard(
     val scenarioId: String,
     val generatedAt: Long,
@@ -29,6 +34,7 @@ data class StackCard(
     val loneButton: StackButton? get() = if (layout == WatchLayout.ICON_TEXT) buttons.firstOrNull() else null
 }
 
+@Immutable
 data class StackButton(
     val index: Int,
     val label: String?,

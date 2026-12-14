@@ -28,7 +28,8 @@ import kotlinx.coroutines.withContext
 // The one widget of the carousel. Each render is one short step: the stored content, what was learnt
 // about the phone's app, and a single query whether a phone is in range at all. The document then
 // switches between the entries by the host's clock, so nothing here runs again until the phone
-// sends something new or the phone's reach changes.
+// sends something new, the phone's reach changes or the app starts with the last render half a day
+// old (RedrawStaleWidget).
 class CueWidget : GlanceWearWidget() {
 
     // The document is captured here rather than by Glance, so that its size is known: past the budget
@@ -37,14 +38,16 @@ class CueWidget : GlanceWearWidget() {
     @SuppressLint("RestrictedApi")
     override suspend fun provideWidgetData(context: Context, params: WearWidgetParams): WearWidgetData {
         val graph = (context.applicationContext as WatchApplication).graph
+        val now = System.currentTimeMillis()
         val inRange = graph.phoneLink.phoneInRange()
-        val status = withContext(Dispatchers.IO) { graph.peerStatus.status() }
+        val status = withContext(Dispatchers.IO) {
+            recordRender(context, now)
+            graph.peerStatus.status()
+        }
         val content = graph.contentStore.content()
-        val time = HostClock.time()
         val compact = params.containerType == ContainerInfo.CONTAINER_TYPE_SMALL
         val size = if (compact) WidgetSize.COMPACT else WidgetSize.LARGE
         val texts = WidgetTexts(context)
-        val now = System.currentTimeMillis()
         // Out of the phone's range only a remembered place that Maps here can walk to stays.
         val shown = if (inRange == false) {
             offlineContent(content) { WatchOpener.opensPlaceHere(context, it) }
@@ -55,26 +58,22 @@ class CueWidget : GlanceWearWidget() {
         var maxShown = MAX_SHOWN
         while (true) {
             val face = faceOf(inRange, offlinePlace = shown != null, status) {
-                WidgetFace.Stack(
-                    plan = planWidget(shown, now, timed = time != null, maxShown = maxShown),
-                    timed = time != null,
-                )
+                WidgetFace.Stack(planWidget(shown, now, maxShown = maxShown))
             }
-            val raw = document(context, face, size, texts, time).captureRawContent(context, params, false)
+            val raw = document(context, face, size, texts).captureRawContent(context, params, false)
             val bytes = raw.rcDocument.size
             Log.i(
                 TAG,
                 "Render: container ${params.containerType}, ${params.widthDp}x${params.heightDp} dp, " +
                     "padding ${params.horizontalPaddingDp}/${params.verticalPaddingDp}, " +
-                    "corner ${params.cornerRadiusDp}, $size, ${face.summary}, phone in range $inRange, " +
-                    "host clock ${time != null}, $bytes bytes",
+                    "corner ${params.cornerRadiusDp}, $size, ${face.summary}, phone in range $inRange, $bytes bytes",
             )
             if (bytes <= SIZE_BUDGET || face !is WidgetFace.Stack || maxShown == 0) return Captured(raw)
             maxShown /= 2
         }
     }
 
-    private fun document(context: Context, face: WidgetFace, size: WidgetSize, texts: WidgetTexts, time: HostTime?) =
+    private fun document(context: Context, face: WidgetFace, size: WidgetSize, texts: WidgetTexts) =
         WearWidgetDocument(
             background = {
                 RemoteMaterialTheme(colorScheme = dynamicRemoteColorScheme(CueColorScheme)) {
@@ -84,7 +83,7 @@ class CueWidget : GlanceWearWidget() {
             },
         ) {
             RemoteMaterialTheme(colorScheme = dynamicRemoteColorScheme(CueColorScheme)) {
-                WidgetBody(context, face, size, texts, time)
+                WidgetBody(context, face, size, texts)
             }
         }
 

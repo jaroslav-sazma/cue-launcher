@@ -18,6 +18,7 @@ import app.cue.launcher.designsystem.glyph.MDI_INDEX_ASSET
 import app.cue.launcher.designsystem.glyph.MdiGlyphs
 import app.cue.launcher.designsystem.glyph.parseMdiGlyphs
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 // MDI glyphs as vectors, for the widget and the app alike: a widget cannot use a font at all (the
 // host ignores fontFamily), so each glyph is traced once from the bundled font into path data,
@@ -26,12 +27,31 @@ import java.io.IOException
 object GlyphVectors {
 
     private val outlines = HashMap<String, Outline>()
+    private val vectors = HashMap<VectorKey, ImageVector>()
+    private val resolved = ConcurrentHashMap<Lookup, Resolved>()
     private var glyphs: MdiGlyphs? = null
     private var typeface: Typeface? = null
 
-    // The first of the names the font has, or null when it has none of them.
-    fun firstOf(context: Context, names: List<String>, size: Dp = Tokens.Watch.glyph): ImageVector? =
-        synchronized(this) { names.firstNotNullOfOrNull { outlineOf(context, it) } }?.let { vectorOf(it, size) }
+    // The first of the names the font has, or null when it has none of them. The vector is built once
+    // for each size and kept: a list item that scrolls back into view finds the same instance. Trap:
+    // the app's cells ask on the main thread while the stack's flow may be tracing under the lock on
+    // another, so a lookup already answered never waits for it.
+    fun firstOf(
+        context: Context,
+        names: List<String>,
+        size: Dp = Tokens.Watch.glyph,
+        forHost: Boolean = false,
+    ): ImageVector? {
+        val lookup = Lookup(names, size, forHost)
+        resolved[lookup]?.let { return it.vector }
+        val vector = synchronized(this) {
+            names.firstNotNullOfOrNull { outlineOf(context, it) }?.let { outline ->
+                vectors.getOrPut(VectorKey(outline.name, size, forHost)) { vectorOf(outline, size, forHost) }
+            }
+        }
+        resolved[lookup] = Resolved(vector)
+        return vector
+    }
 
     private fun outlineOf(context: Context, name: String): Outline? = outlines[name]
         ?: index(context).glyphOf(name)?.let { glyph -> trace(name, glyph, font(context)).also { outlines[name] = it } }
@@ -46,13 +66,24 @@ object GlyphVectors {
     private fun font(context: Context): Typeface =
         typeface ?: context.resources.getFont(R.font.mdi).also { typeface = it }
 
-    private fun vectorOf(outline: Outline, size: Dp): ImageVector = ImageVector.Builder(
+    // Trap: the widget host (renderer 1.6.1) draws nothing of a glyph's single path where it draws the
+    // Cue: mark's five, and draws the glyph once its path follows three more times, transparent, in
+    // the same vector (measured; a tiny or an empty path in their place does not do it). The app's
+    // own player draws the glyph either way, so only the widget's vectors carry them.
+    private fun vectorOf(outline: Outline, size: Dp, forHost: Boolean): ImageVector = ImageVector.Builder(
         name = outline.name,
         defaultWidth = size,
         defaultHeight = size,
         viewportWidth = VIEWPORT,
         viewportHeight = VIEWPORT,
-    ).addPath(pathData = outline.nodes, pathFillType = outline.fillType, fill = SolidColor(Color.Black)).build()
+    ).apply {
+        addPath(pathData = outline.nodes, pathFillType = outline.fillType, fill = SolidColor(Color.Black))
+        if (forHost) {
+            repeat(HOST_COPIES) {
+                addPath(outline.nodes, pathFillType = outline.fillType, fill = SolidColor(Color.Black), fillAlpha = 0f)
+            }
+        }
+    }.build()
 
     private fun trace(name: String, glyph: String, font: Typeface): Outline {
         val paint = Paint().apply {
@@ -90,7 +121,14 @@ object GlyphVectors {
 
     private class Outline(val name: String, val nodes: List<PathNode>, val fillType: PathFillType)
 
+    private data class VectorKey(val name: String, val size: Dp, val forHost: Boolean)
+
+    private data class Lookup(val names: List<String>, val size: Dp, val forHost: Boolean)
+
+    private class Resolved(val vector: ImageVector?)
+
     private const val TAG = "CueWatchGlyph"
     private const val VIEWPORT = 24f
     private const val POINTS = 8
+    private const val HOST_COPIES = 3
 }
