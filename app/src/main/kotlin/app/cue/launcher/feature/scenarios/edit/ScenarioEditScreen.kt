@@ -46,6 +46,7 @@ import app.cue.launcher.feature.scenarios.builder.ContentStep
 import app.cue.launcher.feature.scenarios.builder.HaAccess
 import app.cue.launcher.feature.scenarios.builder.PriorityStep
 import app.cue.launcher.feature.scenarios.builder.TileTypeStep
+import app.cue.launcher.feature.scenarios.builder.autoSaveOf
 import app.cue.launcher.feature.scenarios.builder.bound
 import app.cue.launcher.feature.scenarios.builder.contentFormError
 import app.cue.launcher.feature.scenarios.builder.contentFormErrorText
@@ -148,24 +149,23 @@ private fun ScenarioEditor(
 
     val suggestion = nameSuggestion(screen.draft)
     val name = draftName(screen.draft, suggestion)
-    val edited = editedScenario(original, screen.draft, name)
+    var saved by remember { mutableStateOf(original) }
+    val edited = editedScenario(saved, screen.draft, name)
 
     val haRead = rememberHaStateRead(ha, edited.content)
 
     CollectWidgetBind(screen = screen, widgets = widgets, flash = flash)
     ResolveWidgetLabels(screen = screen, widgets = widgets)
-    AutoSave(original = original, edited = edited, scenarios = scenarios)
+    AutoSave(saved = saved, edited = edited, scenarios = scenarios, onSaved = { saved = it })
     BackHandler(enabled = tileOpen) { tileOpen = false }
 
     var leaving by rememberSaveable { mutableStateOf(false) }
     val blocked = watchSaveBlocks(edited)
     UnsavedWatchChange(blocked, tileOpen, leaving, onLeaving = { leaving = it }, onClose = onClose)
 
-    val actions = rememberEditActions(edited, scenarios, onNotice, flash, onClose)
-
     EditorLayout(
         screen = screen,
-        original = original,
+        saved = saved,
         edited = edited,
         name = name,
         suggestion = suggestion,
@@ -175,7 +175,7 @@ private fun ScenarioEditor(
         running = running,
         launcherApps = launcherApps,
         widgets = widgets,
-        actions = actions,
+        actions = rememberEditActions(edited, scenarios, onNotice, flash, onClose),
         haRead = haRead,
         flash = flash,
         tileOpen = tileOpen,
@@ -209,7 +209,7 @@ private fun rememberHaStateRead(ha: HaAccess, content: TileContent): HaStateRead
 @Composable
 private fun EditorLayout(
     screen: BuilderState,
-    original: Scenario,
+    saved: Scenario,
     edited: Scenario,
     name: String,
     suggestion: String,
@@ -252,7 +252,7 @@ private fun EditorLayout(
             } else {
                 EditBody(
                     screen = screen,
-                    original = original,
+                    saved = saved,
                     edited = edited,
                     name = name,
                     suggestion = suggestion,
@@ -270,7 +270,7 @@ private fun EditorLayout(
             }
         }
         contentFormError(screen.draft.content)?.let { error ->
-            Message(text = contentFormErrorText(error, screen.draft.content, screen.draft.size ?: original.size))
+            Message(text = contentFormErrorText(error, screen.draft.content, screen.draft.size ?: saved.size))
         }
         watchSaveBlocks(edited).takeIf { it.isNotEmpty() }?.let { blocks ->
             Message(text = stringResource(R.string.builder_surface_not_saved, watchBlocksText(blocks)))
@@ -281,7 +281,7 @@ private fun EditorLayout(
 @Composable
 private fun EditBody(
     screen: BuilderState,
-    original: Scenario,
+    saved: Scenario,
     edited: Scenario,
     name: String,
     suggestion: String,
@@ -309,7 +309,7 @@ private fun EditBody(
             unavailable = unavailable,
         )
     }
-    val size = screen.draft.size ?: original.size
+    val size = screen.draft.size ?: saved.size
 
     PreviewSection(
         screen = screen,
@@ -372,11 +372,17 @@ private fun TileAndContentBody(
 }
 
 @Composable
-private fun AutoSave(original: Scenario, edited: Scenario, scenarios: ScenarioRepository) {
+private fun AutoSave(
+    saved: Scenario,
+    edited: Scenario,
+    scenarios: ScenarioRepository,
+    onSaved: (Scenario) -> Unit,
+) {
     LaunchedEffect(edited) {
-        if (edited != original && watchSaveBlocks(edited).isEmpty()) {
-            withContext(NonCancellable) { scenarios.save(edited) }
-        }
+        val change = autoSaveOf(saved, edited) ?: return@LaunchedEffect
+        // Recorded before the write: an edit that comes while it runs is compared with this one.
+        onSaved(change)
+        withContext(NonCancellable) { scenarios.save(change) }
     }
 }
 

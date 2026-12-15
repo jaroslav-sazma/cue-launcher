@@ -3,8 +3,10 @@ package app.cue.launcher.feature.scenarios.builder
 import app.cue.launcher.data.scenario.Condition
 import app.cue.launcher.data.scenario.ConditionMatch
 import app.cue.launcher.data.scenario.ConditionType
+import app.cue.launcher.data.scenario.Scenario
 import app.cue.launcher.data.scenario.ScenarioFormat
 import app.cue.launcher.data.scenario.ScenarioRead
+import app.cue.launcher.data.scenario.Surface
 import app.cue.launcher.data.scenario.TapAction
 import app.cue.launcher.data.scenario.TemplateItem
 import app.cue.launcher.data.scenario.TemplateLayout
@@ -349,6 +351,42 @@ class ScenarioDraftTest {
         val scenario = scenarioOf(completeDraft(), id = "s1", name = "Evening at home")!!
 
         assertEquals("Evening at home", editedScenario(scenario, scenarioDraftOf(scenario), "  ").name)
+    }
+
+    @Test
+    fun `typing a change back to the opening value is saved as well`() {
+        val opened = scenarioOf(completeDraft(), id = "s1", name = "Evening at home")!!
+        val stored = mutableListOf<Scenario>()
+        var saved = opened
+        fun type(name: String) {
+            val edited = editedScenario(saved, scenarioDraftOf(opened).copy(name = name), name)
+            autoSaveOf(saved, edited)?.let {
+                saved = it
+                stored += it
+            }
+        }
+
+        type("Evening at home")
+        assertTrue(stored.isEmpty(), "Nothing changed, nothing is written")
+
+        type("Evening")
+        type("Evening at home")
+        assertEquals(listOf("Evening", "Evening at home"), stored.map { it.name })
+
+        type("Evening at home")
+        assertEquals(2, stored.size, "The same value again is not written twice")
+    }
+
+    @Test
+    fun `a change the watch cannot show is not autosaved`() {
+        val opened = scenarioOf(completeDraft(), id = "s1", name = "Gate")!!
+        val wifi = scenarioDraftOf(opened).copy(
+            conditions = listOf(Condition.Wifi(WifiMode.ANY)),
+            surfaces = listOf(Surface.PHONE, Surface.WATCH),
+        )
+
+        assertNull(autoSaveOf(opened, editedScenario(opened, wifi, "Gate")))
+        assertNotNull(autoSaveOf(opened, editedScenario(opened, wifi.copy(surfaces = listOf(Surface.PHONE)), "Gate")))
     }
 
     private fun completeDraft(): ScenarioDraft {

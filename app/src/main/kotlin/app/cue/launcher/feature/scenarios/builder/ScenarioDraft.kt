@@ -172,6 +172,11 @@ fun editedScenario(original: Scenario, draft: ScenarioDraft, name: String): Scen
 fun watchSaveBlocks(edited: Scenario): List<WatchBlock> =
     if (edited.showsOnWatch) watchSupport(edited) else emptyList()
 
+// Measured against what the editor last wrote, not what it opened with: typing a change back to the
+// opening value is a change to save as well.
+fun autoSaveOf(saved: Scenario, edited: Scenario): Scenario? =
+    edited.takeIf { it != saved && watchSaveBlocks(it).isEmpty() }
+
 enum class CatalogAvailability {
 
     AVAILABLE,
