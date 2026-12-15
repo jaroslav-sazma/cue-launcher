@@ -1,0 +1,1 @@
+Home Assistant icons on the watch no longer flash the Home Assistant logo first: an icon that changes with its state shows a placeholder until the state arrives, scenes and fixed icons show at once, and an unavailable entity is greyed. Even a slow Home Assistant never leaves a placeholder waiting more than 3 seconds.

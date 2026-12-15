@@ -1,0 +1,1 @@
+Home Assistant icons no longer guess: an icon that changes with its entity's state shows a quiet placeholder until the state is read, instead of a default that may be wrong (an open gate that is closed). An unavailable entity is greyed, as in Home Assistant. The scenario builder now saves a text you change and then type back to how it was.
