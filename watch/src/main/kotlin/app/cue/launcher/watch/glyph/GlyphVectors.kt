@@ -5,6 +5,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathIterator
 import android.graphics.Typeface
+import android.os.Process
 import android.util.Log
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
@@ -15,10 +16,12 @@ import androidx.compose.ui.unit.Dp
 import app.cue.launcher.designsystem.R
 import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.designsystem.glyph.MDI_INDEX_ASSET
-import app.cue.launcher.designsystem.glyph.MdiGlyphs
-import app.cue.launcher.designsystem.glyph.parseMdiGlyphs
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 
 // MDI glyphs as vectors, for the widget and the app alike: a widget cannot use a font at all (the
 // host ignores fontFamily), so each glyph is traced once from the bundled font into path data,
@@ -29,8 +32,26 @@ object GlyphVectors {
     private val outlines = HashMap<String, Outline>()
     private val vectors = HashMap<VectorKey, ImageVector>()
     private val resolved = ConcurrentHashMap<Lookup, Resolved>()
-    private var glyphs: MdiGlyphs? = null
+    private var glyphs: GlyphIndex? = null
     private var typeface: Typeface? = null
+
+    // The app's tracing goes on a thread of its own at background priority, from the start on: the
+    // launch animation, drawn by the system UI meanwhile, keeps the watch's cores first.
+    val tracing: CoroutineDispatcher by lazy {
+        Executors.newSingleThreadExecutor { work ->
+            Thread({
+                Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+                work.run()
+            }, "CueGlyphs").apply { isDaemon = true }
+        }.asCoroutineDispatcher()
+    }
+
+    // What firstOf answered before, without waiting; Pending while it never has.
+    fun cachedOf(names: List<String>, size: Dp): Glyph =
+        resolved[Lookup(names, size, false)]?.let { Glyph.Ready(it.vector) } ?: Glyph.Pending
+
+    suspend fun traced(context: Context, names: List<String>, size: Dp): ImageVector? =
+        withContext(tracing) { firstOf(context, names, size) }
 
     // The first of the names the font has, or null when it has none of them. The vector is built once
     // for each size and kept: a list item that scrolls back into view finds the same instance. Trap:
@@ -56,11 +77,11 @@ object GlyphVectors {
     private fun outlineOf(context: Context, name: String): Outline? = outlines[name]
         ?: index(context).glyphOf(name)?.let { glyph -> trace(name, glyph, font(context)).also { outlines[name] = it } }
 
-    private fun index(context: Context): MdiGlyphs = glyphs ?: try {
-        context.assets.open(MDI_INDEX_ASSET).bufferedReader().useLines(::parseMdiGlyphs)
+    private fun index(context: Context): GlyphIndex = glyphs ?: try {
+        GlyphIndex(context.assets.open(MDI_INDEX_ASSET).use { it.readBytes() })
     } catch (failure: IOException) {
         Log.w(TAG, "The glyph index cannot be read", failure)
-        MdiGlyphs.EMPTY
+        GlyphIndex(ByteArray(0))
     }.also { glyphs = it }
 
     private fun font(context: Context): Typeface =
@@ -117,6 +138,12 @@ object GlyphVectors {
             }
         }
         return nodes
+    }
+
+    sealed interface Glyph {
+        data object Pending : Glyph
+
+        data class Ready(val vector: ImageVector?) : Glyph
     }
 
     private class Outline(val name: String, val nodes: List<PathNode>, val fillType: PathFillType)

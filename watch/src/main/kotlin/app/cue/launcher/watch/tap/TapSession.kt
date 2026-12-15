@@ -39,10 +39,11 @@ class TapSession(
 
     private var onAnswer: () -> Unit = {}
 
-    fun start(tap: WatchTap, onAnswer: () -> Unit = {}) {
+    fun start(drawn: WatchTap, onAnswer: () -> Unit = {}) {
         this.onAnswer = onAnswer
         scope.launch {
-            when (val route = runner.routeOf(tap)) {
+            val (tap, route) = runner.routed(drawn)
+            when (route) {
                 TapRoute.Nothing -> fail(TapFailure.UNAVAILABLE)
                 TapRoute.Stale -> fail(TapFailure.STALE)
                 TapRoute.Phone -> send(tap)

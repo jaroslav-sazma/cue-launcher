@@ -3,6 +3,8 @@ package app.cue.launcher.watch.home
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.annotation.StringRes
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -22,11 +25,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.core.net.toUri
-import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AppScaffold
+import androidx.wear.compose.material3.ConfirmationDialogDefaults
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.FailureConfirmationDialog
 import androidx.wear.compose.material3.ListHeader
@@ -38,39 +42,25 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.confirmationDialogCurvedText
-import androidx.wear.compose.material3.ConfirmationDialogDefaults
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.material3.openOnPhoneDialogCurvedText
-import android.os.SystemClock
 import app.cue.launcher.watch.R
 import app.cue.launcher.watch.datalayer.PhoneHaStates
 import app.cue.launcher.watch.datalayer.PhoneLink
 import app.cue.launcher.watch.datalayer.PhoneState
 import app.cue.launcher.watch.datalayer.WatchContentStore
 import app.cue.launcher.watch.stack.LIVE_FAST_MILLIS
-import app.cue.launcher.watch.stack.LIVE_MAX_AGE_MILLIS
-import app.cue.launcher.watch.stack.LiveStates
+import app.cue.launcher.watch.stack.LocalShimmer
 import app.cue.launcher.watch.stack.StackButton
 import app.cue.launcher.watch.stack.StackCard
 import app.cue.launcher.watch.stack.StackRequest
 import app.cue.launcher.watch.stack.StackScreen
-import app.cue.launcher.watch.stack.liveRequest
-import app.cue.launcher.watch.stack.offlineContent
-import app.cue.launcher.watch.stack.stackCards
-import app.cue.launcher.watch.stack.traceLiveGlyphs
 import app.cue.launcher.watch.stack.withLive
-import app.cue.launcher.wearcontract.WatchHaCard
-import app.cue.launcher.wearcontract.WatchHaReply
-import androidx.activity.compose.ReportDrawnWhen
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import app.cue.launcher.watch.tap.WatchOpener
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import app.cue.launcher.wearcontract.PeerCompatibility
 import app.cue.launcher.wearcontract.WearProtocol
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 private enum class Notice { NONE, ON_PHONE, PHONE_UNREACHABLE, STORE_MISSING }
@@ -80,92 +70,86 @@ private class HomeText(@StringRes val title: Int, @StringRes val body: Int)
 private class HomeAction(@StringRes val label: Int, val run: suspend () -> Notice)
 
 // The phone is looked for each time the app comes to the front, and the search ends with onStop. With
-// a phone that runs Cue: the screen is the stack; while the search runs, so is what came before.
-// With no phone at all, a remembered place that Maps here can walk to still shows, with the search
-// for the phone a button away. While a connected phone's stack shows a Home Assistant state, the
-// phone is asked for the states (LiveFollow), until onStop; a tap on such a card asks every second
-// for a while (fastUntil, which the tap's answer moves on too).
-@Suppress("LongParameterList")
+// a phone that runs Cue: the screen is the stack: first its skeleton until the phone answers after
+// the launch animation (StartGate), or the stored stack marked as last known; a connected phone's
+// answer less than a minute old is taken as it is (startPlanOf), and a recreation keeps what it showed
+// (HomeModel). As the screen comes back on with a connected phone, the phone is asked whether its
+// content changed (FollowScreenOn). With no phone at all, a remembered place that Maps here can walk
+// to still shows, with the search for the phone a button away. While a connected phone's stack shows
+// a Home Assistant state on screen and the screen is on, the phone is asked for the states
+// (LiveFollow), until onStop or the screen going off; a tap on such a card asks every second for a
+// while (fastUntil, which the tap's answer moves on too). entered says the launch animation of this
+// start is over.
+@Suppress("LongParameterList", "LongMethod")
 @Composable
 fun WatchHome(
+    model: HomeModel,
     phoneLink: PhoneLink,
     store: WatchContentStore,
     haStates: PhoneHaStates,
     requests: StateFlow<StackRequest>,
     fastUntil: MutableStateFlow<Long>,
+    entered: StateFlow<Boolean>,
     onTap: (StackCard, StackButton) -> Unit,
 ) {
-    var state by remember { mutableStateOf<PhoneState>(PhoneState.Checking) }
     var attempt by remember { mutableIntStateOf(0) }
     var notice by remember { mutableStateOf(Notice.NONE) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val cards by remember(store, context) { stackCards(store, context.applicationContext) }
-        .collectAsStateWithLifecycle(initialValue = null)
-    val offlineCards by remember(store, context) {
-        val app = context.applicationContext
-        stackCards(store, app) { content -> offlineContent(content) { WatchOpener.opensPlaceHere(app, it) } }
-    }.collectAsStateWithLifecycle(initialValue = null)
+    val shown by model.view.collectAsStateWithLifecycle()
+    val shimmer by entered.collectAsStateWithLifecycle()
+    val skeleton by model.skeleton.collectAsStateWithLifecycle()
+    val cards by model.cards.collectAsStateWithLifecycle()
+    val offline by model.offline.collectAsStateWithLifecycle()
+    // Each answer is a new instance; what it shows is equal for one that repeats the last.
+    val liveStates by model.live.collectAsStateWithLifecycle()
+    val liveShown = remember(liveStates) { liveStates?.shown() }
     val request by requests.collectAsStateWithLifecycle()
-    val live = remember { MutableStateFlow<LiveStates?>(null) }
-    val liveStates by live.collectAsStateWithLifecycle()
 
-    LifecycleStartEffect(phoneLink, attempt) {
-        val job = scope.launch {
-            state = PhoneState.Checking
-            val probed = phoneLink.probe()
-            state = probed
-            phoneLink.refreshContent(probed)
-        }
-        onStopOrDispose { job.cancel() }
-    }
-
+    FollowPhone(model, phoneLink, store, entered, attempt)
+    val state = (shown as? StartView.Answered)?.state ?: PhoneState.Checking
     val node = (state as? PhoneState.Connected)?.nodeId
-    val asked = remember(cards) { liveRequest(cards.orEmpty()) }
-    LifecycleStartEffect(haStates, node, asked) {
-        val job = if (node == null || asked.isEmpty()) {
-            null
-        } else {
-            scope.launch {
-                val read = liveReader(haStates, node, context.applicationContext)
-                LiveFollow(SystemClock::elapsedRealtime).follow(read, asked, live, fastUntil)
-            }
-        }
-        onStopOrDispose { job?.cancel() }
-    }
+    val screenOn = rememberScreenOn()
+    FollowScreenOn(phoneLink, node, screenOn)
+    val anyLive = remember(cards) { cards.orEmpty().any(StackCard::haLive) }
+    val following = node != null && screenOn && anyLive && shimmer
+    FollowLive(model, haStates, node.takeIf { screenOn && anyLive }, entered, fastUntil)
 
     val action = remember(state, phoneLink) { actionFor(state, phoneLink, context) { attempt++ } }
     val onAction: (suspend () -> Notice) -> Unit = { run -> scope.launch { notice = run() } }
+    val onRetry = action?.let { home -> { onAction(home.run) } }
     val onCardTap: (StackCard, StackButton) -> Unit = { card, button ->
         if (card.haLive) fastUntil.value = SystemClock.elapsedRealtime() + LIVE_FAST_MILLIS
         onTap(card, button)
     }
-    // The first frames, which the launch animation waits for, stay empty until the stack is read,
-    // rather than say the phone is being looked for and then give way to the stack mid-animation.
-    ReportDrawnWhen { cards != null }
+    val onVisible: (Set<String>) -> Unit = { model.visible.value = it }
+    val templates = skeleton.orEmpty()
+    val screen = homeScreenOf(shown, cards, templates, offline)
+    ReportDrawnWhen { drawnAfterStart(screen, shown) }
     AppScaffold {
-        val stack = cards
-        val stackShown = state is PhoneState.Connected || (state == PhoneState.Checking && !stack.isNullOrEmpty())
-        val offline = offlineCards.takeIf { state == PhoneState.NotConnected }
-        if (stackShown && stack != null) {
-            // Read at each composition too: after a stop, an answer from before it never shows.
-            val fresh = liveStates?.takeIf { SystemClock.elapsedRealtime() - it.at <= LIVE_MAX_AGE_MILLIS }
-            StackScreen(stack.withLive(fresh), request, onCardTap)
-        } else if (!offline.isNullOrEmpty()) {
-            StackScreen(offline, request, onTap, onRetry = action?.let { home -> { onAction(home.run) } })
-        } else if (stack != null || (state != PhoneState.Checking && state !is PhoneState.Connected)) {
-            PhoneScreen(textFor(state), action, onAction)
+        CompositionLocalProvider(LocalShimmer provides shimmer) {
+            when (screen) {
+                is HomeScreen.Stack -> {
+                    val stack = remember(screen.cards, liveShown, following) {
+                        screen.cards?.withLive(liveShown, following)
+                    }
+                    StackScreen(
+                        cards = stack,
+                        request = request,
+                        onTap = onCardTap,
+                        skeleton = templates,
+                        lastKnown = screen.lastKnown,
+                        onRetry = onRetry?.takeIf { screen.retry },
+                        onVisible = onVisible,
+                    )
+                }
+                is HomeScreen.Offline ->
+                    StackScreen(screen.cards, request, onTap, offline = true, onRetry = onRetry)
+                is HomeScreen.Phone -> PhoneScreen(textFor(screen.state), action, onAction)
+            }
         }
     }
     NoticeDialogs(notice) { notice = Notice.NONE }
-}
-
-private fun liveReader(
-    haStates: PhoneHaStates,
-    node: String,
-    context: Context,
-): suspend (List<WatchHaCard>) -> WatchHaReply? = { request ->
-    haStates.read(node, request)?.also { withContext(Dispatchers.Default) { traceLiveGlyphs(context, it) } }
 }
 
 @Composable
@@ -256,7 +240,11 @@ private fun textFor(state: PhoneState): HomeText = when (state) {
     PhoneState.Checking -> HomeText(R.string.main_title, R.string.phone_checking)
     is PhoneState.Connected -> HomeText(R.string.main_title, R.string.main_empty)
     PhoneState.NotConnected -> HomeText(R.string.phone_not_connected_title, R.string.phone_not_connected_text)
-    is PhoneState.AppMissing -> HomeText(R.string.phone_missing_title, R.string.phone_missing_text)
+    is PhoneState.AppMissing -> if (state.certain) {
+        HomeText(R.string.phone_missing_title, R.string.phone_missing_text)
+    } else {
+        HomeText(R.string.phone_silent_title, R.string.phone_silent_text)
+    }
     is PhoneState.Mismatch -> if (state.compatibility == PeerCompatibility.SELF_OUTDATED) {
         HomeText(R.string.watch_outdated_title, R.string.watch_outdated_text)
     } else {
@@ -264,20 +252,25 @@ private fun textFor(state: PhoneState): HomeText = when (state) {
     }
 }
 
-private fun actionFor(state: PhoneState, phoneLink: PhoneLink, context: Context, retry: () -> Unit): HomeAction? =
-    when (state) {
+// A phone that let the hello time out may run Cue: all the same: it is asked again rather than
+// offered the install.
+private fun actionFor(state: PhoneState, phoneLink: PhoneLink, context: Context, retry: () -> Unit): HomeAction? {
+    val again = HomeAction(R.string.action_retry) {
+        retry()
+        Notice.NONE
+    }
+    return when (state) {
         PhoneState.Checking, is PhoneState.Connected -> null
-        PhoneState.NotConnected -> HomeAction(R.string.action_retry) {
-            retry()
-            Notice.NONE
-        }
-        is PhoneState.AppMissing -> storeOnPhone(R.string.action_install_on_phone, state.nodeId, phoneLink)
+        PhoneState.NotConnected -> again
+        is PhoneState.AppMissing ->
+            if (state.certain) storeOnPhone(R.string.action_install_on_phone, state.nodeId, phoneLink) else again
         is PhoneState.Mismatch -> if (state.compatibility == PeerCompatibility.SELF_OUTDATED) {
             HomeAction(R.string.action_open_store) { openStoreHere(context) }
         } else {
             storeOnPhone(R.string.action_update_on_phone, state.nodeId, phoneLink)
         }
     }
+}
 
 private fun storeOnPhone(@StringRes label: Int, nodeId: String, phoneLink: PhoneLink) = HomeAction(label) {
     if (phoneLink.openStoreOnPhone(nodeId)) Notice.ON_PHONE else Notice.PHONE_UNREACHABLE

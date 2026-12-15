@@ -62,10 +62,11 @@ the phone↔watch protocol in `:wearcontract`). GPL-3.0-or-later.
   is the watch link, of which a phone that never saw a watch with Cue: (`watchSeen`) runs nothing
   but what a watch's own request starts: `WatchLinkService`, bound by Google Play services only for
   a paired watch's request on a path the phone's manifest lists — the hello, which marks the watch
-  seen and arms the wakes, the content request, answered with a freshly measured content, a tap,
-  which runs the item it names from the phone's own scenario and answers with the result, a place
-  the watch read for an item that remembers it, saved as the phone's own reading would be, and a
-  request for a link to the phone's screen, answered with a single-use token kept in memory for a
+  seen and arms the wakes, the content request, which arms the wakes as the hello does and is
+  answered with a freshly measured content, or only that the content the watch named is unchanged, a
+  tap, which runs the item it names from the phone's own scenario and answers with the result, a
+  place the watch read for an item that remembers it, saved as the phone's own reading would be, and
+  a request for a link to the phone's screen, answered with a single-use token kept in memory for a
   minute, and a request for the Home Assistant states the watch app shows, whose entities the phone
   takes from its own scenarios that show on the watch now and reads once through the tiles' own
   gateway, three requests a second at most — or for a change of the `cue_watch` capability, each one
@@ -75,11 +76,11 @@ the phone↔watch protocol in `:wearcontract`). GPL-3.0-or-later.
   unlock and runs the item only once resumed, its work finishing in the process scope; and the
   watch's wakes, which `WatchWakes` arms only while a watch with Cue: is reachable — it answered the
   home screen's hello, which the session sends only while a watch scenario needs a wake and at most
-  once in 15 minutes for the same wakes, sent its own, or its capability came — and a watch scenario
-  reads the state, and disarms on the first wake that finds no reachable watch with Cue:, the Data
-  Layer's answer kept for a minute and giving way to the watch's own word that comes while it is
-  asked, when the last scenario that needs one goes, when its permission is gone and when the
-  capability goes, while an answer that does not come leaves them as they are:
+  once in 15 minutes for the same wakes, sent its own hello or content request, or its capability
+  came — and a watch scenario reads the state, and disarms on the first wake that finds no reachable
+  watch with Cue:, the Data Layer's answer kept for a minute and giving way to the watch's own word
+  that comes while it is asked, when the last scenario that needs one goes, when its permission is
+  gone and when the capability goes, while an answer that does not come leaves them as they are:
   `WatchBluetoothReceiver`, declared disabled, for `bt_connected`, which returns before building
   anything for a device no such condition names; the notification listener held for the watch, for
   Do Not Disturb through `onInterruptionFilterChanged`; and `WatchCalendarJob`, a JobScheduler
@@ -87,9 +88,11 @@ the phone↔watch protocol in `:wearcontract`). GPL-3.0-or-later.
   finishes. Each wake is one short step that puts the watch's content; every other step that can
   change what the watch shows — the listener's events, the receivers, the bridge's window — puts it
   as its last part, the window's last one before its service's `onDestroy` returns; the listener's
-  updates of a notification a watch scenario already shows put at most one urgent content in ten
-  seconds, while a new one, a removal, Do Not Disturb and the replay go at once, the wait for the
-  next update ending with the listener's binding; and `ForegroundSession.run()` follows the
+  updates of a notification a watch scenario already shows put at most one content in ten seconds,
+  while a new one, a removal, Do Not Disturb and the replay go at once, the wait for the next update
+  ending with the listener's binding; a put is urgent only when the watch's widget would draw
+  something else or the watch asked anything within the last minute, and one that only moved the
+  horizon goes again only once the watch would take it; and `ForegroundSession.run()` follows the
   content's inputs while the home screen is started. On the watch the same holds for the watch app's
   own entry points, each one short step: the Cue: widget's render, which reads the stored content,
   what was learnt about the phone's app and, in one query, whether a phone is in range; the Data
@@ -97,22 +100,23 @@ the phone↔watch protocol in `:wearcontract`). GPL-3.0-or-later.
   puts at `/cue/content` and a change of its `cue_phone` capability. The widget's tap only starts
   the app at its first card, and everything else the app does lives behind `LifecycleStartEffect`:
   it looks for the phone, and asks it every few seconds for the Home Assistant states of the cards
-  it shows, only while it is started, and `PlaceActivity`, which only the app starts, reads fresh
-  location fixes, for 30 s at most and until one is precise enough, only while it is in front and
-  gives them up when it stops. A widget render asked for while the app's launch animation runs waits
-  for its end, 1.5 s at most, and one still pending when the app dies goes at its next start. The
-  one user-started exception is the Home Assistant sign-in, whose loopback server waits behind the
-  browser until its own timeout. The TV launcher, beside its daily News job while a usable key is
-  stored, has three more, and none while both switches are off: the home switch's accessibility
-  service, `CueHomeService`, bound by the system whenever it is enabled in the TV's accessibility
-  settings — past the launcher's confirmation page or there directly — which holds one receiver, of
-  the screen going off and the screensaver starting and stopping, while bound, and acts only once
-  the user has confirmed that page, and then only on Home, on Back on the Assistant's results and on
-  Google TV's home coming to the front; for YouTube resume detection, only while the user has
-  switched it on past its confirmation page, the helper — a separate process under the shell's uid,
-  started over the TV's own adb, one per device and package and owned by the main profile, which
-  ends when its binder is told to stop or by itself once nothing needs it — with its
-  `HelperProvider`, each call one short step admitted for the shell's uid alone, and
+  on its screen, only while it is started and its screen is on — a receiver of the screen going off
+  and on, registered only while it is started, tells — and `PlaceActivity`, which only the app
+  starts, reads fresh location fixes, for 30 s at most and until one is precise enough, only while
+  it is in front and gives them up when it stops. A widget render asked for while the app's launch
+  animation runs waits for its end, 1.5 s at most, and one still pending when the app dies goes at
+  its next start. The one user-started exception is the Home Assistant sign-in, whose loopback
+  server waits behind the browser until its own timeout. The TV launcher, beside its daily News job
+  while a usable key is stored, has three more, and none while both switches are off: the home
+  switch's accessibility service, `CueHomeService`, bound by the system whenever it is enabled in
+  the TV's accessibility settings — past the launcher's confirmation page or there directly — which
+  holds one receiver, of the screen going off and the screensaver starting and stopping, while
+  bound, and acts only once the user has confirmed that page, and then only on Home, on Back on the
+  Assistant's results and on Google TV's home coming to the front; for YouTube resume detection,
+  only while the user has switched it on past its confirmation page, the helper — a separate process
+  under the shell's uid, started over the TV's own adb, one per device and package and owned by the
+  main profile, which ends when its binder is told to stop or by itself once nothing needs it — with
+  its `HelperProvider`, each call one short step admitted for the shell's uid alone, and
   `HelperBootReceiver`, enabled only while the switch is on in the main profile; and short loopback
   connections to the TV's adbd, only from the user's Confirm, Try again or Allow it with USB
   debugging, from a start of the main profile's home screen that brings the helper back or keeps the

@@ -77,12 +77,12 @@ open class WatchSeenCache(
 }
 
 // The notification listener's requests. A burst makes one publication after COALESCE_MILLIS. Only
-// updates of a notification already shown are paced: after an urgent put they wait until
-// URGENT_SPACING_MILLIS have passed, so a notification that updates every second costs one urgent
-// put in ten seconds, and the last state still goes out at the end of the wait. Anything else — a
-// new notification, a removal, Do Not Disturb, the replay — ends the wait at once and takes the
-// waiting update along. The wait lives only while the listener is bound: once it is released,
-// flush() lets whatever waits go at once, so no timer outlives the binding.
+// updates of a notification already shown are paced: after a put, urgent or not, they wait until
+// PUT_SPACING_MILLIS have passed, so a notification that updates every second costs one put in ten
+// seconds, and the last state still goes out at the end of the wait. Anything else — a new
+// notification, a removal, Do Not Disturb, the replay — ends the wait at once and takes the waiting
+// update along. The wait lives only while the listener is bound: once it is released, flush() lets
+// whatever waits go at once, so no timer outlives the binding.
 internal class WatchRequestQueue(
     private val scope: CoroutineScope,
     private val clock: () -> Long,
@@ -104,7 +104,7 @@ internal class WatchRequestQueue(
     private val wakeups = Channel<Unit>(Channel.CONFLATED)
 
     @Volatile
-    private var lastUrgent: Long? = null
+    private var lastPut: Long? = null
 
     fun request(trigger: WatchTrigger, paced: Boolean) {
         if (ruledOut()) return
@@ -126,8 +126,8 @@ internal class WatchRequestQueue(
     private suspend fun work() {
         delay(COALESCE_MILLIS)
         while (true) {
-            val wait = synchronized(lock) { if (onlyUpdates && !released) lastUrgent else null }
-                ?.let { it + URGENT_SPACING_MILLIS - clock() } ?: 0L
+            val wait = synchronized(lock) { if (onlyUpdates && !released) lastPut else null }
+                ?.let { it + PUT_SPACING_MILLIS - clock() } ?: 0L
             if (wait > 0) {
                 withTimeoutOrNull(wait) { wakeups.receive() }
                 continue
@@ -139,7 +139,7 @@ internal class WatchRequestQueue(
                 if (next == null) worker = null
                 next
             } ?: return
-            if (publish(trigger)) lastUrgent = clock()
+            if (publish(trigger)) lastPut = clock()
         }
     }
 
@@ -149,7 +149,44 @@ internal class WatchRequestQueue(
 
     companion object {
         const val COALESCE_MILLIS = 300L
-        const val URGENT_SPACING_MILLIS = 10_000L
+        const val PUT_SPACING_MILLIS = 10_000L
+    }
+}
+
+// When the watch last asked the phone anything — a hello, a content, a tap, Home Assistant states —
+// and when it last said a compatible hello, in this process only: a watch that asked within
+// ACTIVE_MILLIS probably has its app open, and a content request right after a hello finds the wakes
+// armed by it.
+internal class WatchActivity(private val clock: () -> Long) {
+
+    @Volatile
+    private var askedAt: Long? = null
+
+    @Volatile
+    private var helloAt: Long? = null
+
+    fun asked() {
+        askedAt = clock()
+    }
+
+    fun hello() {
+        helloAt = clock()
+        asked()
+    }
+
+    fun active(): Boolean = askedAt.isRecent()
+
+    fun helloRecent(): Boolean = helloAt.isRecent()
+
+    fun forget() {
+        askedAt = null
+        helloAt = null
+    }
+
+    private fun Long?.isRecent(): Boolean = this != null && clock() - this in 0 until ACTIVE_MILLIS
+
+    companion object {
+        const val ACTIVE_MILLIS = 60_000L
     }
 }
 

@@ -222,7 +222,7 @@ class WatchPacingTest {
     }
 
     @Test
-    fun `updates of a shown notification make one urgent put in the spacing, and the last state still goes`() =
+    fun `updates of a shown notification make one put in the spacing, and the last state still goes`() =
         runTest {
             val published = mutableListOf<Long>()
             val queue = queue(this) { published += currentTime; true }
@@ -236,7 +236,7 @@ class WatchPacingTest {
             advanceUntilIdle()
 
             val first = WatchRequestQueue.COALESCE_MILLIS
-            val spacing = WatchRequestQueue.URGENT_SPACING_MILLIS
+            val spacing = WatchRequestQueue.PUT_SPACING_MILLIS
             assertEquals(listOf(first, first + spacing, first + 2 * spacing, first + 3 * spacing), published)
         }
 
@@ -270,7 +270,7 @@ class WatchPacingTest {
         queue.request(WatchTrigger.NOTIFICATION, paced = true)
         advanceUntilIdle()
 
-        assertEquals(listOf(300L, 3_301L, 3_301L + WatchRequestQueue.URGENT_SPACING_MILLIS), published)
+        assertEquals(listOf(300L, 3_301L, 3_301L + WatchRequestQueue.PUT_SPACING_MILLIS), published)
     }
 
     @Test
@@ -287,7 +287,7 @@ class WatchPacingTest {
     }
 
     @Test
-    fun `a put that was not urgent lets the next update go at once`() = runTest {
+    fun `a publication that put nothing lets the next update go at once`() = runTest {
         val published = mutableListOf<Long>()
         val queue = queue(this) { published += currentTime; false }
 
@@ -314,6 +314,30 @@ class WatchPacingTest {
         assertEquals(listOf(300L, 2_301L), published)
         advanceUntilIdle()
         assertEquals(2, published.size)
+    }
+
+    @Test
+    fun `a watch that asked anything within a minute is active, a hello is told apart for the arming`() {
+        var now = 0L
+        val activity = WatchActivity { now }
+        assertFalse(activity.active())
+
+        activity.asked()
+        assertTrue(activity.active())
+        assertFalse(activity.helloRecent())
+        now += WatchActivity.ACTIVE_MILLIS - 1
+        activity.hello()
+        now += 1
+        assertTrue(activity.active())
+        assertTrue(activity.helloRecent())
+
+        now += WatchActivity.ACTIVE_MILLIS
+        assertFalse(activity.active())
+        assertFalse(activity.helloRecent())
+        activity.hello()
+        activity.forget()
+        assertFalse(activity.active())
+        assertFalse(activity.helloRecent())
     }
 
     @Test

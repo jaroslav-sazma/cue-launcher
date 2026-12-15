@@ -64,8 +64,12 @@ enum class TapFailure {
 // What a tap needs of the Data Layer. Each call throws whatever Play services throws.
 internal interface TapChannel {
 
-    // The phone to ask, nearby first; null when none is connected.
-    suspend fun phoneNode(): String?
+    // The phone to ask: the one the app last found connected, unless fresh, otherwise the Data
+    // Layer's, nearby first; null when none is connected.
+    suspend fun phoneNode(fresh: Boolean): String?
+
+    // A request to the phone failed: the next lookup asks the Data Layer.
+    fun forget(nodeId: String)
 
     suspend fun request(nodeId: String, path: String, payload: ByteArray): ByteArray
 
@@ -140,29 +144,40 @@ class PhoneTaps internal constructor(
         }
     } ?: false
 
-    // The lookup of the phone counts in the timeout too. Late only once the request went out: before
-    // that, nothing can have run.
+    // The lookup of the phone counts in the timeout too. Late only while a request is out: before
+    // that, and after one the phone did not take, nothing can have run. A request the remembered
+    // phone does not take goes once more to the one the Data Layer names, if that is another.
     private suspend fun ask(path: String, request: ByteArray, timeoutMs: Long): Answer {
         var sent = false
         return withTimeoutOrNull(timeoutMs) {
-            val node = try {
-                channel.phoneNode()
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (failure: Exception) {
-                log("No phone for the tap: ${failure.javaClass.simpleName}")
-                null
-            } ?: return@withTimeoutOrNull Answer.Away
-            sent = true
-            try {
-                Answer.Bytes(node, channel.request(node, path, request))
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (failure: Exception) {
-                log("The phone did not take the tap: ${failure.javaClass.simpleName}")
-                Answer.Away
+            suspend fun send(node: String): Answer.Bytes? {
+                sent = true
+                return attempt(node, path, request).also { sent = false }
             }
+            val node = lookup(fresh = false) ?: return@withTimeoutOrNull Answer.Away
+            send(node) ?: run {
+                channel.forget(node)
+                lookup(fresh = true)?.takeIf { it != node }?.let { send(it) }
+            } ?: Answer.Away
         } ?: if (sent) Answer.Late else Answer.Away
+    }
+
+    private suspend fun lookup(fresh: Boolean): String? = try {
+        channel.phoneNode(fresh)
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (failure: Exception) {
+        log("No phone for the tap: ${failure.javaClass.simpleName}")
+        null
+    }
+
+    private suspend fun attempt(node: String, path: String, request: ByteArray): Answer.Bytes? = try {
+        Answer.Bytes(node, channel.request(node, path, request))
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (failure: Exception) {
+        log("The phone did not take the tap: ${failure.javaClass.simpleName}")
+        null
     }
 
     private sealed interface Answer {
@@ -180,7 +195,10 @@ class PhoneTaps internal constructor(
 
 private class WearTapChannel(private val application: Application, private val link: PhoneLink) : TapChannel {
 
-    override suspend fun phoneNode(): String? = link.phoneCandidates().firstOrNull()?.id
+    override suspend fun phoneNode(fresh: Boolean): String? =
+        link.rememberedPhone().takeUnless { fresh } ?: link.phoneCandidates().firstOrNull()?.id
+
+    override fun forget(nodeId: String) = link.forgetPhone(nodeId)
 
     override suspend fun request(nodeId: String, path: String, payload: ByteArray): ByteArray =
         Wearable.getMessageClient(application).sendRequest(nodeId, path, payload).await()

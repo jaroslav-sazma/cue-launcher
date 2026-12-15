@@ -13,13 +13,10 @@ import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.RemoteRow
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
-import androidx.compose.remote.creation.compose.modifier.clickable
 import androidx.compose.remote.creation.compose.modifier.clip
-import androidx.compose.remote.creation.compose.modifier.contentDescription
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
 import androidx.compose.remote.creation.compose.modifier.fillMaxWidth
 import androidx.compose.remote.creation.compose.modifier.padding
-import androidx.compose.remote.creation.compose.modifier.semantics
 import androidx.compose.remote.creation.compose.modifier.size
 import androidx.compose.remote.creation.compose.modifier.visibility
 import androidx.compose.remote.creation.compose.shapes.RemoteCircleShape
@@ -43,47 +40,61 @@ import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.watch.stack.StackLaunch
 import app.cue.launcher.watch.stack.WidgetPlan
 
-// A launcher's tile: the first card's glyph and name, the count of the others, and one target, the
-// whole document, that opens the app at its first card, where everything is acted on. The document
-// fills the container: the host lays it out inside its own padding, clear of the container's
-// rounded corners.
+// A launcher's tile: the first card's glyph and name and the count of the others, drawn only; the
+// one target that opens the app at its first card, where everything is acted on, is the document's
+// background (CueWidget). The document fills the container: the host lays the content out inside
+// its own padding, clear of the container's rounded corners.
 @RemoteComposable
 @Composable
 internal fun WidgetBody(context: Context, face: WidgetFace, size: WidgetSize, texts: WidgetTexts) {
-    val open = openAction()
     when (face) {
-        WidgetFace.Offline -> Notice(context, OFFLINE_GLYPH, texts.phoneAway, size, texts, open)
-        is WidgetFace.Notice -> Notice(context, noticeGlyph(face.status), texts.notice(face.status), size, texts, open)
-        is WidgetFace.Stack -> StackFace(context, face.plan, size, texts, open)
+        WidgetFace.Offline -> Notice(context, OFFLINE_GLYPH, texts.phoneAway, size, texts)
+        is WidgetFace.Notice -> Notice(context, noticeGlyph(face.status), texts.notice(face.status), size, texts)
+        is WidgetFace.Stack -> StackFace(context, face.plan, size, texts)
+    }
+}
+
+// What the tile shown says, for the one target: the expressions of the host's clock that pick the
+// tile, built again here, where the background is.
+internal fun faceDescription(face: WidgetFace, texts: WidgetTexts): RemoteString = when (face) {
+    WidgetFace.Offline -> texts.phoneAway.rs
+    is WidgetFace.Notice -> texts.notice(face.status).rs
+    is WidgetFace.Stack -> {
+        val holding = StackHolding(face.plan, texts)
+        face.plan.shown.indices.reversed().fold(holding.more.describe("${texts.name}, ${texts.empty}")) { rest, index ->
+            holding.holds[index].select(holding.more.describe(face.plan.shown[index].card.title), rest)
+        }
     }
 }
 
 // The host shows the first candidate whose window holds, and counts the rest that hold beside it;
 // both are expressions of the host's clock, evaluated there as time passes, and a plan that switches
 // nothing reads no clock at all.
+private class StackHolding(plan: WidgetPlan, texts: WidgetTexts) {
+    private val elapsed = if (plan.timed) hostElapsed(plan.renderMinute) else null
+    val holds = plan.shown.map { holds(it.window, elapsed) }
+    val any = holds.fold(false.rb) { any, holds -> any or holds }
+    private val counted = plan.counted.fold(0.ri) { sum, window -> sum + holds(window, elapsed).toRemoteInt() }
+    val more = MoreState(counted - any.toRemoteInt(), texts)
+}
+
 @RemoteComposable
 @Composable
-private fun StackFace(context: Context, plan: WidgetPlan, size: WidgetSize, texts: WidgetTexts, open: RemoteAction) {
-    val elapsed = if (plan.timed) hostElapsed(plan.renderMinute) else null
-    val shownHolds = plan.shown.map { holds(it.window, elapsed) }
-    val anyShown = shownHolds.fold(false.rb) { any, holds -> any or holds }
-    val counted = plan.counted.fold(0.ri) { sum, window -> sum + holds(window, elapsed).toRemoteInt() }
-    val more = MoreState(counted - anyShown.toRemoteInt(), texts)
+private fun StackFace(context: Context, plan: WidgetPlan, size: WidgetSize, texts: WidgetTexts) {
+    val holding = StackHolding(plan, texts)
     RemoteBox(modifier = RemoteModifier.fillMaxSize()) {
         var before: RemoteBoolean = false.rb
         plan.shown.forEachIndexed { index, planned ->
-            val top = shownHolds[index] and before.not()
-            before = before or shownHolds[index]
+            val top = holding.holds[index] and before.not()
+            before = before or holding.holds[index]
             val card = planned.card
             Tile(
                 glyph = cardGlyph(context, card, size),
                 tint = semanticColor(card.semantic),
                 name = card.title,
                 nameColor = RemoteMaterialTheme.colorScheme.onSurface,
-                description = more.describe(card.title),
                 size = size,
-                more = more,
-                open = open,
+                more = holding.more,
                 modifier = RemoteModifier.visibility(top.toRemoteInt()),
             )
         }
@@ -92,18 +103,15 @@ private fun StackFace(context: Context, plan: WidgetPlan, size: WidgetSize, text
             tint = RemoteMaterialTheme.colorScheme.primary,
             name = texts.empty,
             nameColor = RemoteMaterialTheme.colorScheme.onSurfaceVariant,
-            description = more.describe("${texts.name}, ${texts.empty}"),
             size = size,
-            more = more,
-            open = open,
-            modifier = RemoteModifier.visibility(anyShown.not().toRemoteInt()),
+            more = holding.more,
+            modifier = RemoteModifier.visibility(holding.any.not().toRemoteInt()),
         )
     }
 }
 
 // The glyph and the name, in a row in the small container and stacked in every other, with the count
-// at the end in a column the content gives up only while it shows. The count is drawn only: the
-// whole tile is the one target.
+// at the end in a column the content gives up only while it shows.
 @Suppress("LongParameterList")
 @RemoteComposable
 @Composable
@@ -112,17 +120,12 @@ private fun Tile(
     tint: RemoteColor,
     name: String,
     nameColor: RemoteColor,
-    description: RemoteString,
     size: WidgetSize,
     more: MoreState,
-    open: RemoteAction,
     modifier: RemoteModifier,
 ) {
     RemoteBox(
-        modifier = modifier
-            .fillMaxSize()
-            .clickable(open)
-            .semantics { contentDescription = description },
+        modifier = modifier.fillMaxSize(),
         contentAlignment = RemoteAlignment.CenterEnd,
     ) {
         val content = RemoteModifier.fillMaxSize().padding(end = moreReserve(more))
@@ -184,24 +187,20 @@ private fun MoreBadge(more: MoreState) {
 // tap opens the app, which offers the install or the update.
 @RemoteComposable
 @Composable
-@Suppress("LongParameterList")
 private fun Notice(
     context: Context,
     glyph: String,
     text: String,
     size: WidgetSize,
     texts: WidgetTexts,
-    open: RemoteAction,
 ) {
     Tile(
         glyph = glyphOf(context, listOf(glyph), glyphSize(size)),
         tint = RemoteMaterialTheme.colorScheme.primary,
         name = text,
         nameColor = RemoteMaterialTheme.colorScheme.onSurfaceVariant,
-        description = text.rs,
         size = size,
         more = MoreState(0.ri, texts),
-        open = open,
         modifier = RemoteModifier,
     )
 }
@@ -218,7 +217,7 @@ internal class MoreState(count: RemoteInt, texts: WidgetTexts) {
 private fun moreReserve(more: MoreState): RemoteDp = Tokens.Watch.moreColumn.rdp * more.visible
 
 @Composable
-private fun openAction(): RemoteAction = rememberPendingIntentAction { context ->
+internal fun openAction(): RemoteAction = rememberPendingIntentAction { context ->
     PendingIntent.getActivity(
         context,
         0,

@@ -9,9 +9,11 @@ import app.cue.launcher.wearcontract.WatchHaItemState
 import app.cue.launcher.wearcontract.WatchLayout
 import app.cue.launcher.wearcontract.WatchOpenHint
 import app.cue.launcher.wearcontract.WatchRunClass
+import app.cue.launcher.wearcontract.WATCH_REPLAY_LOOKBACK_MILLIS
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -64,7 +66,6 @@ class StackModelTest {
                     item(4, "Extra"),
                 ),
             ),
-            generatedAt = now,
         )
 
         assertEquals(listOf(0, 1, 2, 3), card.iconButtons.map { it.index })
@@ -76,10 +77,7 @@ class StackModelTest {
 
     @Test
     fun `a text-only card is its one item`() {
-        val card = cardOf(
-            entry("text").copy(layout = WatchLayout.TEXT_ONLY, items = listOf(item(0, "Open"))),
-            generatedAt = now,
-        )
+        val card = cardOf(entry("text").copy(layout = WatchLayout.TEXT_ONLY, items = listOf(item(0, "Open"))))
 
         assertEquals(0, card.bodyButton?.index)
         assertTrue(card.iconButtons.isEmpty())
@@ -107,7 +105,6 @@ class StackModelTest {
                 ),
                 haLive = true,
             ),
-            generatedAt = now,
         )
         val live = WatchHaCardState(
             scenarioId = "gate",
@@ -123,7 +120,128 @@ class StackModelTest {
         assertTrue(shown.buttons[0].active)
         assertEquals(card.buttons[1], shown.buttons[1])
         assertEquals(card, card.withLive(null))
-        assertEquals(listOf(card), listOf(card).withLive(LiveStates(at = 0L, cards = emptyList())))
+        assertEquals(listOf(card), listOf(card).withLive(LiveShown(emptyList(), setOf("gate")), following = true))
+    }
+
+    @Test
+    fun `until the first answer a card a state shows on waits for it, and the rest stay as they are`() {
+        val gate = cardOf(entry("gate").copy(text = "Gate –", haLive = true))
+        val plain = cardOf(entry("plain"))
+
+        val waiting = listOf(gate, plain).withLive(null, following = true)
+
+        assertTrue(waiting[0].livePending)
+        assertTrue(waiting[0].text!!.holdsLiveState())
+        assertSame(plain, waiting[1])
+        assertEquals(listOf(gate, plain), listOf(gate, plain).withLive(null, following = false)) {
+            "nobody is asked, the screen off or no phone: the dash, as the phone sent it"
+        }
+        fun answeredFor(asked: String) = listOf(gate).withLive(LiveShown(emptyList(), setOf(asked)), following = true)
+        assertFalse(answeredFor("gate").single().livePending) {
+            "an answer without the card leaves its dash"
+        }
+        assertTrue(answeredFor("other").single().livePending) {
+            "a card that was off screen when the phone was asked waits for the next answer"
+        }
+    }
+
+    // Compose skips a card equal to the one it drew, so an answer recomposes only the cards it changed.
+    @Test
+    fun `an answer that changes one card leaves the others equal to what was drawn`() {
+        val cards = listOf("gate", "boiler").map { id ->
+            cardOf(entry(id).copy(items = listOf(item(0, id).copy(itemKey = "$id-0")), haLive = true))
+        }
+        fun answer(gate: String) = LiveShown(
+            listOf(
+                WatchHaCardState("gate", items = listOf(WatchHaItemState(0, "gate-0", state = gate))),
+                WatchHaCardState("boiler", "54 °C", items = listOf(WatchHaItemState(0, "boiler-0", state = "heat"))),
+            ),
+            setOf("gate", "boiler"),
+        )
+
+        val first = cards.withLive(answer("closed"), following = true)
+        val again = cards.withLive(answer("closed"), following = true)
+        val opened = cards.withLive(answer("open"), following = true)
+
+        assertEquals(first, again)
+        assertEquals(first[1], opened[1])
+        assertEquals("open", opened[0].buttons.single().state)
+        assertFalse(first[0] == opened[0])
+    }
+
+    // A new content of the same scenarios is equal card for card, so the list recomposes nothing.
+    @Test
+    fun `a card holds nothing of when its content was made`() {
+        val first = content(entry("a"), entry("b", order = 1))
+        val again = first.copy(generatedAt = now + hour, horizonEnd = now + 49 * hour)
+
+        assertEquals(stackAt(first, now), stackAt(again, now))
+    }
+
+    @Test
+    fun `a content measured afresh that shows the same is not stored again`() {
+        val stored = content(entry("a"), entry("b", order = 1, from = now - hour, until = now + hour))
+        val again = stored.copy(generatedAt = now + 60_000L, horizonEnd = stored.horizonEnd + 60_000L)
+
+        assertTrue(showsTheSame(stored, again, now))
+        assertFalse(showsTheSame(stored, again.copy(entries = again.entries.dropLast(1)), now))
+        assertFalse(showsTheSame(stored, again.copy(entries = listOf(entry("a").copy(text = "x"), entry("b"))), now))
+        assertFalse(showsTheSame(stored, again.copy(horizonEnd = stored.horizonEnd - 1), now)) {
+            "a horizon that moved back is the phone's clock going back: stored"
+        }
+        assertTrue(showsTheSame(stored, again, now + 12 * hour))
+        assertFalse(showsTheSame(stored, again, now + 12 * hour + 1)) {
+            "a stored horizon less than a day and a half ahead is renewed"
+        }
+    }
+
+    // The phone's refresh comes once the last put's horizon lies a day and a half ahead less the
+    // margin, by the phone's clock (horizonRefreshDue).
+    @Test
+    fun `the phone's horizon refresh is stored whatever the watch's clock says`() {
+        val stored = content(entry("a"))
+        val refreshedAt = now + 12 * hour + 30 * 60_000L
+        val refresh = stored.copy(generatedAt = refreshedAt, horizonEnd = refreshedAt + 48 * hour)
+
+        listOf(0L, 30 * 60_000L, 3 * hour, 12 * hour).forEach { behind ->
+            assertFalse(showsTheSame(stored, refresh, refreshedAt - behind)) { "a watch clock $behind ms behind" }
+        }
+        assertTrue(showsTheSame(stored, stored.copy(horizonEnd = stored.horizonEnd + 12 * hour - 1), now)) {
+            "a horizon moved on by less than a refresh, read early, is kept"
+        }
+    }
+
+    // As the phone makes it: a state that holds throughout starts at the replay's start and ends at
+    // the horizon, both moved with each projection.
+    @Test
+    fun `a state that holds throughout, measured afresh, is not stored again`() {
+        fun throughout(at: Long) = WatchContent(
+            generatedAt = at,
+            horizonEnd = at + 48 * hour,
+            entries = listOf(entry("a", from = at - WATCH_REPLAY_LOOKBACK_MILLIS, until = at + 48 * hour)),
+        )
+        val later = now + 10 * 60_000L
+
+        assertTrue(showsTheSame(throughout(now), throughout(later), later))
+        assertFalse(showsTheSame(throughout(now), throughout(later).copy(protocolVersion = 0), later))
+    }
+
+    @Test
+    fun `the skeleton's outline holds the templates shown now, in queue order, and nothing else`() {
+        val content = content(
+            entry("later", order = 0, from = now + hour, until = now + 2 * hour),
+            entry("four", order = 2).copy(layout = WatchLayout.FOUR_ICONS, text = "secret"),
+            entry("text", order = 1, from = now - hour, until = now + hour).copy(layout = WatchLayout.TEXT_ONLY),
+            entry("long", order = 3, from = now - hour, until = now + 72 * hour)
+                .copy(layout = WatchLayout.TEXT_TWO_ICONS),
+        )
+        val outline = outlineOf(content)
+
+        assertFalse(outline.contains("secret") || outline.contains("four"))
+        assertEquals(stackAt(content, now).map { it.layout }, layoutsAt(outline, now))
+        assertEquals(stackAt(content, now + 90 * 60_000L).map { it.layout }, layoutsAt(outline, now + 90 * 60_000L))
+        assertEquals(stackAt(content, now + 49 * hour).map { it.layout }, layoutsAt(outline, now + 49 * hour))
+        assertEquals(listOf(WatchLayout.ICON_TEXT), layoutsAt("NOT_A_LAYOUT 0 -\nICON_TEXT 0 -\ngarbage", now))
     }
 
     @Test

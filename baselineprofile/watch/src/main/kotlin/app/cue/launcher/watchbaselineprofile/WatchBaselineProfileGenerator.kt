@@ -43,6 +43,7 @@ class WatchBaselineProfileGenerator {
         pressHome()
         startActivityAndWait(stackIntent())
         device.awaitStack()
+        device.awaitLiveState()
         device.scrollStack()
         device.scrollStack()
         startActivityAndWait(stackIntent())

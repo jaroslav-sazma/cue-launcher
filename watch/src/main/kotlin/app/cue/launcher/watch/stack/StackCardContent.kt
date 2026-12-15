@@ -8,12 +8,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -40,9 +39,9 @@ internal fun CardContent(card: StackCard, onTap: (StackCard, StackButton) -> Uni
             card.iconButtons.chunked(CELLS_PER_ROW).forEach { row -> CellRow(card, row, onTap) }
         }
         else -> Column(verticalArrangement = Arrangement.spacedBy(Tokens.Watch.rowGap)) {
-            card.text?.let { TitleText(it) }
-            card.text2?.let { SecondText(it) }
-            card.bodyButton?.let { body -> body.state?.let { StateText(it, body.active) } }
+            card.text?.let { TitleText(it, card.livePending) }
+            card.text2?.let { SecondText(it, card.livePending) }
+            card.bodyButton?.let { body -> ItemState(card, body) }
         }
     }
 }
@@ -55,8 +54,12 @@ private fun TemplateTexts(card: StackCard) {
     Layout(
         content = {
             Column {
-                card.text?.let { TitleText(it, maxLines = if (card.text2 == null) TEXT_ALONE_LINES else TEXT_LINES) }
-                card.text2?.let { SecondText(it, maxLines = if (card.text == null) TEXT_ALONE_LINES else TEXT_LINES) }
+                card.text?.let {
+                    TitleText(it, card.livePending, maxLines = if (card.text2 == null) TEXT_ALONE_LINES else TEXT_LINES)
+                }
+                card.text2?.let {
+                    SecondText(it, card.livePending, maxLines = if (card.text == null) TEXT_ALONE_LINES else TEXT_LINES)
+                }
             }
         },
         modifier = Modifier
@@ -71,10 +74,12 @@ private fun TemplateTexts(card: StackCard) {
     }
 }
 
+// Until the phone's first answer, a text with a live state's dash is a placeholder of its own size.
 @Composable
-private fun TitleText(text: String, maxLines: Int = Int.MAX_VALUE) {
+private fun TitleText(text: String, livePending: Boolean, maxLines: Int = Int.MAX_VALUE) {
     Text(
         text = text,
+        modifier = if (livePending && text.holdsLiveState()) Modifier.loading() else Modifier,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurface,
         maxLines = maxLines,
@@ -83,9 +88,10 @@ private fun TitleText(text: String, maxLines: Int = Int.MAX_VALUE) {
 }
 
 @Composable
-private fun SecondText(text: String, maxLines: Int = Int.MAX_VALUE) {
+private fun SecondText(text: String, livePending: Boolean, maxLines: Int = Int.MAX_VALUE) {
     Text(
         text = text,
+        modifier = if (livePending && text.holdsLiveState()) Modifier.loading() else Modifier,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = maxLines,
@@ -105,9 +111,8 @@ private fun CellRow(card: StackCard, buttons: List<StackButton>, onTap: (StackCa
 // and under it a line of Home Assistant state, all centred in a cell of fixed height.
 @Composable
 private fun Cell(card: StackCard, button: StackButton, onTap: (StackCard, StackButton) -> Unit, modifier: Modifier) {
-    val context = LocalContext.current
     val size = cellGlyphSize(button)
-    val glyph = remember(button.glyphs, size) { GlyphVectors.firstOf(context, button.glyphs, size) }
+    val glyph by rememberGlyph(button.glyphs, size)
     // A step above the card it sits on, as the lone button stands a step above the screen. Rounded
     // less than a lone button: its label and state run nearly to its sides, where a stadium's ends
     // would cut into the last line.
@@ -122,26 +127,29 @@ private fun Cell(card: StackCard, button: StackButton, onTap: (StackCard, StackB
         contentPadding = PaddingValues(horizontal = Tokens.Watch.cellPadding),
     ) {
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            glyph?.let {
-                Icon(
-                    imageVector = it,
-                    contentDescription = if (button.label == null) card.title else null,
-                    tint = if (button.enabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                )
+            when (val drawn = glyph) {
+                GlyphVectors.Glyph.Pending -> GlyphPlaceholder(size)
+                is GlyphVectors.Glyph.Ready -> drawn.vector?.let {
+                    Icon(
+                        imageVector = it,
+                        contentDescription = if (button.label == null) card.title else null,
+                        tint = if (button.enabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                    )
+                }
             }
             button.label?.let {
                 Text(
                     text = it,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().then(
+                        if (card.livePending && it.holdsLiveState()) Modifier.loading() else Modifier,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            button.state?.let {
-                StateText(it, button.active, Modifier.fillMaxWidth(), MaterialTheme.typography.bodyExtraSmall)
-            }
+            ItemState(card, button, Modifier.fillMaxWidth(), MaterialTheme.typography.bodyExtraSmall)
         }
     }
 }

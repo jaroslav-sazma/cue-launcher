@@ -1,0 +1,30 @@
+# Merged with the generated profile (src/release/generated): what no journey reaches. The widget's
+# render and the Data Layer listener each start a process of their own, with the codec, the content
+# store, the glyph tracing, Glance and Remote Compose under them.
+HSPLapp/cue/launcher/watch/widget/**->**(**)**
+Lapp/cue/launcher/watch/widget/**;
+HSPLapp/cue/launcher/watch/datalayer/**->**(**)**
+Lapp/cue/launcher/watch/datalayer/**;
+HSPLapp/cue/launcher/watch/glyph/**->**(**)**
+Lapp/cue/launcher/watch/glyph/**;
+HSPLapp/cue/launcher/watch/stack/HostScheduleKt**->**(**)**
+HSPLapp/cue/launcher/watch/stack/HostWindow**->**(**)**
+HSPLapp/cue/launcher/watch/stack/WidgetPlan**->**(**)**
+HSPLapp/cue/launcher/watch/stack/PlannedCard**->**(**)**
+HSPLapp/cue/launcher/watch/stack/StackModelKt**->**(**)**
+Lapp/cue/launcher/watch/stack/HostScheduleKt;
+Lapp/cue/launcher/watch/stack/HostWindow;
+Lapp/cue/launcher/watch/stack/WidgetPlan;
+Lapp/cue/launcher/watch/stack/PlannedCard;
+HSPLapp/cue/launcher/wearcontract/**->**(**)**
+Lapp/cue/launcher/wearcontract/**;
+HSPLkotlinx/serialization/**->**(**)**
+Lkotlinx/serialization/**;
+HSPLandroidx/glance/**->**(**)**
+Landroidx/glance/**;
+HSPLandroidx/compose/remote/**->**(**)**
+Landroidx/compose/remote/**;
+HSPLandroidx/wear/compose/remote/**->**(**)**
+Landroidx/wear/compose/remote/**;
+HSPLcom/google/android/gms/wearable/WearableListenerService**->**(**)**
+Lcom/google/android/gms/wearable/WearableListenerService**;

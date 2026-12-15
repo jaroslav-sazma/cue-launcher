@@ -13,34 +13,39 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.withContext
 
 // The stack as it stands, again whenever the phone sends a content and whenever an entry's validity
 // starts or ends. Collected only while the screen is started: the wait for the next boundary is
-// this flow's own and ends with the collection. select picks what of the content to show.
+// this flow's own and ends with the collection. select picks what of the content to show. It never
+// waits for a glyph: a cell draws a placeholder until its own is traced (rememberGlyph).
 @OptIn(ExperimentalCoroutinesApi::class)
 fun stackCards(
     store: WatchContentStore,
-    context: Context,
     select: (WatchContent?) -> WatchContent? = { it },
 ): Flow<List<StackCard>> =
     store.contents().transformLatest { stored ->
         val content = select(stored)
         while (true) {
             val now = System.currentTimeMillis()
-            val cards = stackAt(content, now)
-            // Traced off the main thread at the size the list draws each one, so the screen finds
-            // every glyph ready.
-            cards.flatMap { it.drawnGlyphs() }.forEach { (glyphs, size) -> GlyphVectors.firstOf(context, glyphs, size) }
-            emit(cards)
+            emit(stackAt(content, now))
             val next = nextChangeAfter(content, now) ?: break
             delay(next - now)
         }
     }.flowOn(Dispatchers.Default)
 
-fun traceLiveGlyphs(context: Context, reply: WatchHaReply) {
+// The stored stack's glyphs, traced from the top down at the size the list draws each one, while the
+// phone is asked and the launch animation runs, so most cells find theirs ready. The content is read,
+// and parsed when the process holds none, on the tracing thread itself, at its background priority.
+suspend fun traceStackGlyphs(store: WatchContentStore, context: Context) {
+    val cards = withContext(GlyphVectors.tracing) { stackAt(store.contentNow(), System.currentTimeMillis()) }
+    cards.flatMap { it.drawnGlyphs() }.forEach { (glyphs, size) -> GlyphVectors.traced(context, glyphs, size) }
+}
+
+suspend fun traceLiveGlyphs(context: Context, reply: WatchHaReply) {
     reply.cards.flatMap { it.items }.filter { it.glyphs.isNotEmpty() }.forEach { item ->
-        GlyphVectors.firstOf(context, item.glyphs, Tokens.Watch.glyph)
-        GlyphVectors.firstOf(context, item.glyphs, Tokens.Watch.glyphSmall)
+        GlyphVectors.traced(context, item.glyphs, Tokens.Watch.glyph)
+        GlyphVectors.traced(context, item.glyphs, Tokens.Watch.glyphSmall)
     }
 }
 

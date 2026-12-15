@@ -2,6 +2,7 @@ package app.cue.launcher.watch.datalayer
 
 import app.cue.launcher.watch.BuildConfig
 import app.cue.launcher.watch.WatchApplication
+import app.cue.launcher.watch.widget.drawnPhoneAway
 import app.cue.launcher.wearcontract.HelloRequest
 import app.cue.launcher.wearcontract.WearCapabilities
 import app.cue.launcher.wearcontract.WearCodec
@@ -58,10 +59,14 @@ class WatchListenerService : WearableListenerService() {
         }
     }
 
-    // The phone came into range or left it: the widget swaps its scenarios for the notice, or back.
+    // The phone came into range or left it: the widget's renders take that from here (PhoneLink), and
+    // the widget swaps its scenarios for the notice, or back, only when that is not what it drew.
     // Capabilities do not resolve between the emulators, so this is seen on real devices only.
     override fun onCapabilityChanged(capabilityInfo: CapabilityInfo) {
         if (capabilityInfo.name != WearCapabilities.PHONE) return
+        val away = capabilityInfo.nodes.isEmpty()
+        graph.phoneLink.reached(!away)
+        if (drawnPhoneAway(this) == away) return
         runBlocking { withTimeoutOrNull(STEP_BUDGET_MS) { redrawWidget(this@WatchListenerService) } }
     }
 

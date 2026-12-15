@@ -77,6 +77,13 @@ android {
         includeInBundle = true
     }
 
+    // The glyph font (designsystem's mdi.ttf, 1.3 MB) is read through a typeface each process opens
+    // anew, the widget's renders included; stored, it is mapped as it lies in the APK rather than
+    // inflated into memory first.
+    androidResources {
+        noCompress += "ttf"
+    }
+
     lint {
         abortOnError = true
         error += setOf(
@@ -94,9 +101,27 @@ android {
 
 // As in :app and :tv: the profile is produced on demand with `./gradlew :watch:generateBaselineProfile`
 // and committed, so it reaches the APK even for someone who never runs the benchmark.
+// src/main/baselineProfiles adds by hand what no journey reaches — the widget's render, the Data
+// Layer listener and what they run on.
 baselineProfile {
     automaticGenerationDuringBuild = false
     saveInSrc = true
+}
+
+// The journeys run against the benchmark builds' made-up phone, whose classes no release app has, so
+// they leave the generated profiles once copied. Trap: the plugin's own filter {} (1.5.0) leaves the
+// startup profile as it is, and merges that into the baseline profile it saves.
+// Locals only, as the configuration cache cannot store a reference to the script.
+tasks.matching { it.name == "copyReleaseBaselineProfileIntoSrc" }.configureEach {
+    val benchmarkRule = Regex("Lapp/cue/launcher/watch/(benchmark/|DebugHooks[;$]|BenchmarkSeedReceiver[;$])")
+    val profiles = listOf("baseline-prof.txt", "startup-prof.txt")
+        .map { layout.projectDirectory.file("src/release/generated/baselineProfiles/$it").asFile }
+    doLast {
+        profiles.filter { it.exists() }.forEach { profile ->
+            val kept = profile.readLines().filterNot { benchmarkRule.containsMatchIn(it) }
+            profile.writeText(kept.joinToString("\n", postfix = "\n"))
+        }
+    }
 }
 
 // WatchFaceTokensContractTest reads the face's design straight from the repository.

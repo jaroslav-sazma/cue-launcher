@@ -7,6 +7,7 @@ import app.cue.launcher.data.scenario.ConditionMatch
 import app.cue.launcher.data.scenario.EndEvent
 import app.cue.launcher.data.scenario.Scenario
 import app.cue.launcher.data.scenario.TriggerPayload
+import app.cue.launcher.wearcontract.WATCH_REPLAY_LOOKBACK_MILLIS
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -15,8 +16,9 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 
 // A week and a day: every weekly edge is met once behind now and once past the horizon, so a run
-// that started before now keeps its start, and one that ends after the horizon keeps its end.
-internal const val WATCH_LOOKAROUND_MILLIS = 8 * 24 * 3_600_000L
+// that started before now keeps its start, and one that ends after the horizon keeps its end. The
+// protocol's own constant, as the shown form on both sides takes a start there for the replay's.
+internal const val WATCH_LOOKAROUND_MILLIS = WATCH_REPLAY_LOOKBACK_MILLIS
 
 internal class WatchClock(
     val now: Long,

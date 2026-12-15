@@ -172,14 +172,16 @@ GPS. Denying the permission on the watch only stops remembering the place from t
 else works. A button whose other actions need the phone's screen still asks you to do it in Cue: on
 the phone.
 
-While the watch app is open and shows a scenario with a Home Assistant state — a value in its text,
-or a button that follows its entity — it asks the phone for those states every 3 seconds, and every
-second for a few seconds after you tap such a scenario. The question names only the scenarios and
-the fingerprints of their buttons. The phone reads the states from your Home Assistant, as it does
-for its own tiles, and answers with them: each state, the name of the icon it draws, whether it is
-active, and the scenario's texts and labels with the values filled in. The watch keeps the answer in
-memory only, shows it for at most 10 seconds and forgets it when you leave the app; the watch app
-never contacts Home Assistant itself, and while it is closed nothing is asked.
+While the watch app is open, the watch's screen is on and a scenario on the screen shows a Home
+Assistant state — a value in its text, or a button that follows its entity — the app asks the phone
+for the states of the scenarios on the screen every 3 seconds, less often while they stay the same
+(every 6, then every 12 seconds), and every second for 10 seconds after you tap such a scenario. The
+question names only the scenarios and the fingerprints of their buttons. The phone reads the states
+from your Home Assistant, as it does for its own tiles, and answers with them: each state, the name
+of the icon it draws, whether it is active, and the scenario's texts and labels with the values
+filled in. The watch keeps the answer in memory only, shows it for at most 19 seconds after it
+arrives, and forgets it when the screen goes off or you leave the app; the watch app never contacts
+Home Assistant itself, and while it is closed or its screen is off nothing is asked.
 
 The watch face the watch app brings, Cue: Watch, is a package of images and text with no code at
 all: Wear OS draws it and fills in the time, the date, the battery level, the step count, the heart

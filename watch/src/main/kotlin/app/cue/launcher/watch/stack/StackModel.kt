@@ -8,14 +8,16 @@ import app.cue.launcher.wearcontract.WatchLayout
 import app.cue.launcher.wearcontract.WatchOpenHint
 import app.cue.launcher.wearcontract.WatchRunClass
 import app.cue.launcher.wearcontract.WatchSemantic
+import app.cue.launcher.wearcontract.keepsStoredHorizon
+import app.cue.launcher.wearcontract.showsSameAs
 
 // Immutable, though it holds lists the Compose compiler cannot see into: the stack's items are
 // compared by value, so the copies a Home Assistant answer makes every few seconds skip their
-// recomposition while nothing in them changed.
+// recomposition while nothing in them changed, and so does every card a new content left as it was.
+// For that it holds nothing of the content as a whole, such as when the phone made it.
 @Immutable
 data class StackCard(
     val scenarioId: String,
-    val generatedAt: Long,
     val title: String,
     val layout: WatchLayout,
     val text: String?,
@@ -25,6 +27,10 @@ data class StackCard(
 
     // A Home Assistant state shows on it, which the app asks the phone for while it shows the card.
     val haLive: Boolean = false,
+
+    // The phone is being asked for those states and has not answered yet: what holds the content's
+    // dash in their place is a placeholder.
+    val livePending: Boolean = false,
 ) {
     // text_only has no buttons of its own: its one item is the whole card, as on the phone's tile.
     val bodyButton: StackButton? get() = if (layout == WatchLayout.TEXT_ONLY) buttons.firstOrNull() else null
@@ -53,7 +59,7 @@ fun stackAt(content: WatchContent?, now: Long): List<StackCard> {
     return content.entries
         .filter { it.isShownAt(now, content.horizonEnd) }
         .sortedBy { it.order }
-        .map { cardOf(it, content.generatedAt) }
+        .map(::cardOf)
 }
 
 // With no phone in range only a remembered place still works, in Maps on the watch: what is left are
@@ -84,9 +90,38 @@ fun nextChangeAfter(content: WatchContent?, now: Long): Long? {
         .minOrNull()
 }
 
-fun cardOf(entry: WatchContentEntry, generatedAt: Long): StackCard = StackCard(
+// The phone measures afresh at every request, so the same scenarios come back with a new time of
+// making, a horizon moved on and a state that holds throughout shifted with it (showsSameAs). While
+// the stored horizon still lies a day and a half ahead, past everything the widget's document and
+// the app's list read, and the new one moved it on by less than the phone's refresh
+// (keepsStoredHorizon), such a content changes nothing and is not stored.
+fun showsTheSame(stored: WatchContent, incoming: WatchContent, now: Long): Boolean =
+    stored.showsSameAs(incoming) && keepsStoredHorizon(stored.horizonEnd, now, incoming.horizonEnd)
+
+// The stack's outline for the skeleton: each entry's template and the time it shows in, a line each
+// in queue order, and nothing of what it says.
+fun outlineOf(content: WatchContent): String = content.entries
+    .sortedBy { it.order }
+    .joinToString("\n") { entry ->
+        val until = entry.validUntil?.coerceAtMost(content.horizonEnd)
+        "${entry.layout.name} ${entry.validFrom} ${until ?: OPEN_END}"
+    }
+
+// An outline that cannot be read draws fewer cards, never fails.
+fun layoutsAt(outline: String, now: Long): List<WatchLayout> = outline.lineSequence()
+    .mapNotNull { line ->
+        val (layout, from, until) = line.split(' ').takeIf { it.size == OUTLINE_FIELDS } ?: return@mapNotNull null
+        val shown = (from.toLongOrNull() ?: return@mapNotNull null) <= now &&
+            (until == OPEN_END || (until.toLongOrNull() ?: return@mapNotNull null) > now)
+        WatchLayout.entries.firstOrNull { it.name == layout }?.takeIf { shown }
+    }
+    .toList()
+
+private const val OPEN_END = "-"
+private const val OUTLINE_FIELDS = 3
+
+fun cardOf(entry: WatchContentEntry): StackCard = StackCard(
     scenarioId = entry.scenarioId,
-    generatedAt = generatedAt,
     title = entry.name,
     layout = entry.layout,
     text = entry.text?.takeIf { it.isNotBlank() },

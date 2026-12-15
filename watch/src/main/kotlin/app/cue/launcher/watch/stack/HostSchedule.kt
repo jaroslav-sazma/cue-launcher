@@ -12,13 +12,16 @@ import java.time.temporal.ChronoUnit
 // one that reads only the minute of the day is repainted once a minute, and the host's date fields
 // read 0 (measured on Wear OS 7.1). So the host counts the minutes since the render on its own local
 // clock, which wraps after a day: a document is exact for the day after its render, and what lies
-// further waits for the next render, which every content the phone sends brings. Past that day the
-// count starts over, and nothing in the document can tell the second day from the first: a window
-// that passed shows again at the same time of day, one open at its end hides until its start comes
-// round again, and one valid now that ends beyond the day never ends. That last stays open on
-// purpose: any end within the day would hide a card still valid in the day that is exact. Nothing
-// wakes the watch for the wrap; the app's start asks for a render once the last is half a day old
-// (RedrawStaleWidget).
+// further waits for the next render. A content that comes renders it when it changes what the widget
+// draws, holds a start or an end past the document's day, or finds the last render half a day old
+// (widgetBehind), and the phone's first step past half a day since its last put sends one
+// (horizonRefreshDue).
+// Past that day the count starts over, and nothing in the document can tell the second day from the
+// first: a window that passed shows again at the same time of day, one open at its end hides until
+// its start comes round again, and one valid now that ends beyond the day never ends. That last
+// stays open on purpose: any end within the day would hide a card still valid in the day that is
+// exact. Nothing wakes the watch for the wrap; the app's start also asks for a render once the last
+// is half a day old (RedrawStaleWidget).
 data class HostWindow(val from: Int?, val until: Int?) {
 
     val isOpen: Boolean get() = from == null && until == null
@@ -74,7 +77,7 @@ fun planWidget(
     val planned = content.entries
         .mapNotNull { entry ->
             windowOf(entry.validFrom, entry.validUntil?.coerceAtMost(content.horizonEnd), now, render, zone)
-                ?.let { window -> PlannedCard(cardOf(entry, content.generatedAt), window, entry.order) }
+                ?.let { window -> PlannedCard(cardOf(entry), window, entry.order) }
         }
         .sortedWith(START_ORDER)
         .take(MAX_COUNTED)

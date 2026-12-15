@@ -2,6 +2,7 @@ package app.cue.launcher.watch.datalayer
 
 import android.app.Application
 import android.util.Log
+import app.cue.launcher.watch.DebugHooks
 import app.cue.launcher.wearcontract.PeerCompatibility
 import app.cue.launcher.wearcontract.WatchHaCard
 import app.cue.launcher.wearcontract.WatchHaReply
@@ -30,7 +31,8 @@ class PhoneHaStates internal constructor(
     @Inject
     constructor(application: Application) : this(
         request = { nodeId, payload ->
-            Wearable.getMessageClient(application).sendRequest(nodeId, WearPaths.HA_STATES, payload).await()
+            DebugHooks.phoneAnswer(application, WearPaths.HA_STATES, payload)
+                ?: Wearable.getMessageClient(application).sendRequest(nodeId, WearPaths.HA_STATES, payload).await()
         },
     )
 

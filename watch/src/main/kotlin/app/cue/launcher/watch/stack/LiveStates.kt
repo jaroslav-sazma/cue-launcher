@@ -4,14 +4,20 @@ import app.cue.launcher.wearcontract.WatchHaCard
 import app.cue.launcher.wearcontract.WatchHaCardState
 import app.cue.launcher.wearcontract.WatchHaLimits
 
-// What the phone last answered for the cards on screen, and when, by the watch's elapsed realtime:
-// dropped once it is LIVE_MAX_AGE_MILLIS old, so a card never shows a state the phone read long ago.
-class LiveStates(val at: Long, cards: List<WatchHaCardState>) {
+// What the phone last answered for the cards asked for (asked, by scenario), kept until expiresAt by
+// the watch's elapsed realtime and emptied then, so a card never shows a state the phone read long
+// before it was due to be asked again (LiveFollow). Held as null until the phone first answered or
+// failed to since the screen started. Each answer is a new instance, which restarts its age; the
+// screen follows only what it shows (LiveShown), so an answer that repeats the last one recomposes
+// nothing.
+class LiveStates(val cards: List<WatchHaCardState>, val asked: Set<String>, val expiresAt: Long) {
 
-    private val byScenario = cards.associateBy(WatchHaCardState::scenarioId)
+    fun shown(): LiveShown = LiveShown(cards, asked)
 
-    fun of(scenarioId: String): WatchHaCardState? = byScenario[scenarioId]
+    fun expired(): LiveStates = LiveStates(emptyList(), asked, expiresAt)
 }
+
+data class LiveShown(val cards: List<WatchHaCardState>, val asked: Set<String>)
 
 // Only the cards a state shows on, each with the keys of its items, which the phone checks against
 // its own: an item it has changed since is not answered.
@@ -22,8 +28,27 @@ fun liveRequest(cards: List<StackCard>): List<WatchHaCard> = cards
         WatchHaCard(card.scenarioId, card.buttons.mapNotNull(StackButton::key).take(WatchHaLimits.MAX_ITEMS))
     }
 
-fun List<StackCard>.withLive(states: LiveStates?): List<StackCard> =
-    if (states == null) this else map { it.withLive(states.of(it.scenarioId)) }
+// While the phone is followed (following), a card a state shows on holds a placeholder where the
+// content has its dash until the phone was asked for it; a card the answer leaves out keeps the
+// dash, and so does every card while nothing is followed: the screen off, or no phone.
+fun List<StackCard>.withLive(live: LiveShown?, following: Boolean): List<StackCard> {
+    val byScenario = live?.cards?.associateBy(WatchHaCardState::scenarioId).orEmpty()
+    return map { card ->
+        val state = byScenario[card.scenarioId]
+        val awaited = following && card.haLive && (live == null || card.scenarioId !in live.asked)
+        when {
+            state != null -> card.withLive(state)
+            awaited -> card.copy(livePending = true)
+            else -> card
+        }
+    }
+}
+
+// The dash the phone puts in a text or a label in place of a state it shows live (the engine's
+// WATCH_LIVE_PLACEHOLDER).
+fun String.holdsLiveState(): Boolean = contains(LIVE_DASH)
+
+private const val LIVE_DASH = "–"
 
 // Without an answer for it the card stays as the content has it: the neutral glyph and a dash for
 // a state in its texts.
@@ -47,9 +72,16 @@ fun StackCard.withLive(live: WatchHaCardState?): StackCard {
 
 const val LIVE_INTERVAL_MILLIS = 3_000L
 
+// While the answers stay the same, the wait doubles up to this.
+const val LIVE_LONGEST_INTERVAL_MILLIS = 12_000L
+
 // After a tap on a card a state shows on, the state follows closely for a while.
 const val LIVE_FAST_INTERVAL_MILLIS = 1_000L
 const val LIVE_FAST_MILLIS = 10_000L
 const val LIVE_MIN_GAP_MILLIS = 600L
 
+// A card that scrolls into view is asked for once the list has held still this long.
+const val LIVE_SETTLE_MILLIS = 300L
+
+// An answer lasts this long at the shortest wait, and as much longer as the wait has grown.
 const val LIVE_MAX_AGE_MILLIS = 10_000L

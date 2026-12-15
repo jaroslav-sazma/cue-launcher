@@ -22,7 +22,8 @@ class WatchSeen(settings: SettingsRepository) :
     )
 
 // The last content put, so a process woken for an event does not put the same content again, with
-// what it was made of, so a notification that changed none of it builds nothing.
+// what it was made of, so a notification that changed none of it builds nothing, and what the widget
+// draws of it, so the next put is urgent only when that changed.
 @SingleIn(AppScope::class)
 @Inject
 class WatchPutFile(private val application: Application) : WatchPutMemory {
@@ -31,13 +32,19 @@ class WatchPutFile(private val application: Application) : WatchPutMemory {
 
     override fun last(): WatchPut? {
         val hash = preferences.getString(KEY_HASH, null) ?: return null
-        return WatchPut(hash, preferences.getLong(KEY_AT, 0L), preferences.getString(KEY_INPUTS, null))
+        return WatchPut(
+            hash = hash,
+            at = preferences.getLong(KEY_AT, 0L),
+            inputs = preferences.getString(KEY_INPUTS, null),
+            drawn = preferences.getString(KEY_DRAWN, null),
+        )
     }
 
     override fun remember(put: WatchPut) {
         preferences.edit {
             putString(KEY_HASH, put.hash).putLong(KEY_AT, put.at)
             if (put.inputs == null) remove(KEY_INPUTS) else putString(KEY_INPUTS, put.inputs)
+            if (put.drawn == null) remove(KEY_DRAWN) else putString(KEY_DRAWN, put.drawn)
         }
     }
 
@@ -50,6 +57,7 @@ class WatchPutFile(private val application: Application) : WatchPutMemory {
         const val KEY_HASH = "hash"
         const val KEY_AT = "at"
         const val KEY_INPUTS = "inputs"
+        const val KEY_DRAWN = "drawn"
     }
 }
 

@@ -22,7 +22,12 @@ class TapRunner(
     private val link: PhoneLink,
 ) {
 
-    suspend fun routeOf(tap: WatchTap): TapRoute = routeOf(store.content(), tap)
+    // The route, and the tap stamped with when the phone made the content it was drawn from.
+    suspend fun routed(tap: WatchTap): Pair<WatchTap, TapRoute> {
+        val content = store.content()
+        val stamped = content?.let { tap.copy(generatedAt = it.generatedAt) } ?: tap
+        return stamped to routeOf(content, stamped)
+    }
 
     // The question a confirmation asks, also when the phone asked for it on content the watch had not
     // seen protected yet.

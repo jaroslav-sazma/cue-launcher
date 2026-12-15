@@ -30,6 +30,31 @@ internal fun StateText(
     )
 }
 
+// The state's line while the phone's first answer is awaited (StackCard.livePending): an empty text
+// is one line of its style tall.
+@Composable
+internal fun StatePlaceholder(
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.labelSmall,
+) {
+    Text(text = "", modifier = modifier.loading(), style = style, maxLines = 1)
+}
+
+// The state where it is known, the placeholder while it is awaited, nothing for an item without one.
+@Composable
+internal fun ItemState(
+    card: StackCard,
+    button: StackButton,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.labelSmall,
+) {
+    val state = button.state
+    when {
+        state != null -> StateText(state, button.active, modifier, style)
+        card.livePending && button.key != null -> StatePlaceholder(modifier, style)
+    }
+}
+
 @Composable
 internal fun haStateText(state: String): String =
     HA_STATE_NAMES[state.trim().lowercase()]?.let { stringResource(it) } ?: state

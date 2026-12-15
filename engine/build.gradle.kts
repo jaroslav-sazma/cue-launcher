@@ -42,6 +42,9 @@ dependencies {
     // api: Flow and the JSON types sit in the engine's and the model's public signatures.
     api(libs.kotlinx.coroutines.core)
     api(libs.kotlinx.serialization.json)
+    // The watch's replay reaches back as far as the protocol's shown form takes it to (WatchReplay.kt):
+    // one constant, inlined, so nothing of :wearcontract is needed at run time, nor by the TV.
+    compileOnly(project(":wearcontract"))
     // The Compose compiler insists on the runtime being on the classpath of every compilation, though
     // nothing here is composable and nothing of it is needed at run time.
     listOf("compileOnly", "testFixturesCompileOnly", "testCompileOnly").forEach { configuration ->

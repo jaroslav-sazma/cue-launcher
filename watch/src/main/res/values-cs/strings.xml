@@ -10,6 +10,8 @@
     <string name="phone_not_connected_text">Cue: ukazuje, co pošle telefon. Měj ho poblíž a připojený k těmhle hodinkám.</string>
     <string name="phone_missing_title">Cue: v telefonu chybí</string>
     <string name="phone_missing_text">Nainstaluj Cue: React &amp; Act do telefonu, se kterým jsou hodinky spárované.</string>
+    <string name="phone_silent_title">Telefon neodpovídá</string>
+    <string name="phone_silent_text">Telefon je v dosahu, ale Cue: v něm neodpověděl. Zkus to za chvíli znovu.</string>
     <string name="phone_outdated_title">Aktualizuj Cue: v telefonu</string>
     <string name="phone_outdated_text">Telefon má starší verzi než hodinky.</string>
     <string name="watch_outdated_title">Aktualizuj Cue: v hodinkách</string>
@@ -21,6 +23,8 @@
     <string name="phone_unreachable">Telefon není dostupný</string>
     <string name="store_missing">Chybí Obchod Play</string>
     <string name="stack_empty">Teď nic neběží</string>
+    <string name="stack_loading">Načítám scénáře</string>
+    <string name="stack_last_known">Telefon neodpovídá · poslední známé</string>
     <string name="widget_phone_away">Telefon není v dosahu</string>
     <string name="widget_more_description">Další scénáře: %1$s</string>
     <string name="ha_state_on">Zapnuto</string>

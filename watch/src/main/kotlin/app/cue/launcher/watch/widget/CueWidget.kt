@@ -6,7 +6,11 @@ import android.util.Log
 import androidx.compose.remote.creation.compose.layout.RemoteBox
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
 import androidx.compose.remote.creation.compose.modifier.background
+import androidx.compose.remote.creation.compose.modifier.clearAndSetSemantics
+import androidx.compose.remote.creation.compose.modifier.clickable
+import androidx.compose.remote.creation.compose.modifier.contentDescription
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
+import androidx.compose.remote.creation.compose.modifier.semantics
 import androidx.glance.wear.GlanceWearWidget
 import androidx.glance.wear.WearWidgetData
 import androidx.glance.wear.WearWidgetDocument
@@ -23,13 +27,16 @@ import app.cue.launcher.watch.stack.planWidget
 import app.cue.launcher.watch.stack.stackAt
 import app.cue.launcher.watch.tap.WatchOpener
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 // The one widget of the carousel. Each render is one short step: the stored content, what was learnt
-// about the phone's app, and a single query whether a phone is in range at all. The document then
+// about the phone's app, and whether a phone is in range at all, which the process knows from the
+// phone's capability or asks in a single query beside reading the content. The document then
 // switches between the entries by the host's clock, so nothing here runs again until the phone
-// sends something new, the phone's reach changes or the app starts with the last render half a day
-// old (RedrawStaleWidget).
+// sends something that changes what it draws, the phone's reach changes it or the last render is half
+// a day old when the phone sends something or the app starts (RedrawStaleWidget).
 class CueWidget : GlanceWearWidget() {
 
     // The document is captured here rather than by Glance, so that its size is known: past the budget
@@ -39,12 +46,15 @@ class CueWidget : GlanceWearWidget() {
     override suspend fun provideWidgetData(context: Context, params: WearWidgetParams): WearWidgetData {
         val graph = (context.applicationContext as WatchApplication).graph
         val now = System.currentTimeMillis()
-        val inRange = graph.phoneLink.phoneInRange()
+        val (inRange, content) = coroutineScope {
+            val reach = async { graph.phoneLink.phoneInRange() }
+            val content = graph.contentStore.content()
+            reach.await() to content
+        }
         val status = withContext(Dispatchers.IO) {
-            recordRender(context, now)
+            recordRender(context, now, phoneAway = inRange == false)
             graph.peerStatus.status()
         }
-        val content = graph.contentStore.content()
         val compact = params.containerType == ContainerInfo.CONTAINER_TYPE_SMALL
         val size = if (compact) WidgetSize.COMPACT else WidgetSize.LARGE
         val texts = WidgetTexts(context)
@@ -73,17 +83,33 @@ class CueWidget : GlanceWearWidget() {
         }
     }
 
+    // Trap: the host lays the content out inside the container's padding (WearWidgetContainer in
+    // glance-wear), so a target in the content leaves a rim of some 8 dp around it that opens
+    // nothing. The background fills the whole container unpadded, under the content, which holds no
+    // target of its own, so the player hands a tap anywhere on the widget down to the one target
+    // there, which also says what the shown tile says.
     private fun document(context: Context, face: WidgetFace, size: WidgetSize, texts: WidgetTexts) =
         WearWidgetDocument(
             background = {
                 RemoteMaterialTheme(colorScheme = dynamicRemoteColorScheme(CueColorScheme)) {
                     val surface = RemoteMaterialTheme.colorScheme.surfaceContainer
-                    RemoteBox(modifier = RemoteModifier.fillMaxSize().background(surface))
+                    val description = faceDescription(face, texts)
+                    RemoteBox(
+                        modifier = RemoteModifier
+                            .fillMaxSize()
+                            .background(surface)
+                            .clickable(openAction())
+                            .semantics { contentDescription = description },
+                    )
                 }
             },
         ) {
+            // The texts of every candidate tile, the hidden ones too, would each be read out; the
+            // target alone speaks, with the shown tile's words.
             RemoteMaterialTheme(colorScheme = dynamicRemoteColorScheme(CueColorScheme)) {
-                WidgetBody(context, face, size, texts)
+                RemoteBox(modifier = RemoteModifier.fillMaxSize().clearAndSetSemantics {}) {
+                    WidgetBody(context, face, size, texts)
+                }
             }
         }
 

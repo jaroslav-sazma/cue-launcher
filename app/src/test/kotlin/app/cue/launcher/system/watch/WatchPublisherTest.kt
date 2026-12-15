@@ -22,12 +22,19 @@ import app.cue.launcher.engine.WatchWake
 import app.cue.launcher.engine.fallback
 import app.cue.launcher.engine.scenario
 import app.cue.launcher.engine.watchReplayStart
+import app.cue.launcher.wearcontract.WATCH_CLOCK_MARGIN_MILLIS
+import app.cue.launcher.wearcontract.WATCH_HORIZON_KEPT_MILLIS
+import app.cue.launcher.wearcontract.WATCH_HORIZON_REFRESH_MILLIS
+import app.cue.launcher.wearcontract.WATCH_REPLAY_LOOKBACK_MILLIS
 import app.cue.launcher.wearcontract.WatchContent
 import app.cue.launcher.wearcontract.WatchContentEntry
 import app.cue.launcher.wearcontract.WatchContentRead
 import app.cue.launcher.wearcontract.WatchLayout
 import app.cue.launcher.wearcontract.WearCodec
+import app.cue.launcher.wearcontract.keepsStoredHorizon
 import app.cue.launcher.wearcontract.readWatchContent
+import app.cue.launcher.wearcontract.showsSameAs
+import app.cue.launcher.wearcontract.shownHash
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -48,7 +55,8 @@ class WatchPublisherTest {
     private val sink = FakeSink()
     private val wakes = FakeWakes()
     private val memory = FakeMemory()
-    private val publisher = WatchPublisher(sources, sink, wakes, memory)
+    private var watchActive = false
+    private val publisher = WatchPublisher(sources, sink, wakes, memory, watchActive = { watchActive })
 
     @Test
     fun `a phone that never saw a watch reads nothing else and puts nothing`() = runTest {
@@ -90,20 +98,70 @@ class WatchPublisherTest {
     }
 
     @Test
-    fun `a content that only moved its horizon is put again after an hour, not urgently`() = runTest {
-        sources.scenarios = listOf(onWatch(scenario("car", conditions = listOf(Condition.BtConnected(CAR)))))
-        sources.state = SystemState(bluetooth = BluetoothState(setOf(CAR)))
+    fun `a content that only moved its horizon is put again, not urgently, only once the watch would take it`() =
+        runTest {
+            sources.scenarios = listOf(onWatch(scenario("car", conditions = listOf(Condition.BtConnected(CAR)))))
+            sources.state = SystemState(bluetooth = BluetoothState(setOf(CAR)))
+            val start = sources.now
 
+            publisher.publish(WatchTrigger.FOREGROUND)
+            val first = (readWatchContent(sink.puts.single().bytes) as WatchContentRead.Current).content
+            val due = first.horizonEnd - WATCH_HORIZON_KEPT_MILLIS + WATCH_CLOCK_MARGIN_MILLIS
+            listOf(start + 10 * 60_000, start + 3_600_000, due - 60_000).forEach { at ->
+                sources.now = at
+                publisher.publish(WatchTrigger.STEP)
+            }
+            assertEquals(1, sink.puts.size)
+            sources.now = due
+            publisher.publish(WatchTrigger.STEP)
+
+            assertEquals(listOf(true, false), sink.puts.map { it.urgent })
+            val last = (readWatchContent(sink.puts.last().bytes) as WatchContentRead.Current).content
+            assertEquals(sources.now + WATCH_HORIZON_MILLIS, last.entries.single().validUntil)
+            assertFalse(keepsStoredHorizon(first.horizonEnd, due))
+            assertFalse(keepsStoredHorizon(first.horizonEnd, due - 3 * 3_600_000L, last.horizonEnd)) {
+                "a watch whose clock is hours behind takes it all the same"
+            }
+            assertEquals(WATCH_HORIZON_MILLIS, WATCH_HORIZON_KEPT_MILLIS + WATCH_HORIZON_REFRESH_MILLIS) {
+                "the refresh, half a day after the put, moves the horizon on by a whole refresh"
+            }
+            assertTrue(first.showsSameAs(last))
+            assertEquals(last.shownHash(), memory.last()?.hash)
+        }
+
+    @Test
+    fun `a change only of a card's text is put without urgency, a change the widget draws urgently`() = runTest {
+        fun gate(text: String, name: String = "Gate") = onWatch(
+            scenario("gate", size = TileSize.GRID_2X2, conditions = emptyList(), content = gateContent(text)),
+        ).copy(name = name)
+        sources.scenarios = listOf(gate("Closed"))
         publisher.publish(WatchTrigger.FOREGROUND)
-        sources.now += 10 * 60_000
+
+        sources.scenarios = listOf(gate("Open"))
         publisher.publish(WatchTrigger.STEP)
-        sources.now += WatchPublisher.HORIZON_REFRESH_MILLIS
+        sources.scenarios = listOf(gate("Open", name = "Front gate"))
+        publisher.publish(WatchTrigger.STEP)
+        watchActive = true
+        sources.scenarios = listOf(gate("Closing", name = "Front gate"))
         publisher.publish(WatchTrigger.STEP)
 
-        assertEquals(listOf(true, false), sink.puts.map { it.urgent })
-        val last = (readWatchContent(sink.puts.last().bytes) as WatchContentRead.Current).content
-        assertEquals(sources.now + WATCH_HORIZON_MILLIS, last.entries.single().validUntil)
+        assertEquals(listOf(true, false, true, true), sink.puts.map { it.urgent })
     }
+
+    @Test
+    fun `the answer to the watch's request is put, when changed, without urgency, even with the watch active`() =
+        runTest {
+            watchActive = true
+            sources.scenarios = listOf(onWatch(fallback("static")))
+
+            val publication = publisher.publish(WatchTrigger.REQUEST)
+            val again = publisher.publish(WatchTrigger.REQUEST)
+
+            assertTrue(publication.put)
+            assertFalse(publication.urgent)
+            assertFalse(again.put)
+            assertEquals(listOf(false), sink.puts.map { it.urgent })
+        }
 
     @Test
     fun `a change of a signalled state is put at once`() = runTest {
@@ -349,6 +407,8 @@ class WatchPublisherTest {
 
         assertEquals(WatchPublisher.hashOf(throughout(now)), WatchPublisher.hashOf(throughout(later)))
         assertEquals(WatchPublisher.hashOf(window(now)), WatchPublisher.hashOf(window(later)))
+        assertEquals(now - WATCH_REPLAY_LOOKBACK_MILLIS, watchReplayStart(now))
+        assertEquals(throughout(later).shownHash(), WatchPublisher.hashOf(throughout(now)))
     }
 
     @Test
@@ -528,6 +588,42 @@ class WatchPublisherTest {
     }
 
     @Test
+    fun `the watch app's states are answered from one projection while nothing it is made of changed`() = runTest {
+        val gate = onWatch(
+            scenario(
+                "gate",
+                size = TileSize.GRID_2X2,
+                conditions = listOf(Condition.BtConnected(CAR)),
+                content = gateContent(),
+            ),
+        )
+        sources.scenarios = listOf(gate)
+        sources.state = SystemState(bluetooth = BluetoothState(setOf(CAR)))
+        suspend fun ask() = publisher.entriesNow(setOf("gate"), live = true).keys
+
+        assertEquals(setOf("gate"), ask())
+        sources.now += 10_000
+        sources.state = SystemState(bluetooth = BluetoothState(emptySet()))
+        assertEquals(setOf("gate"), ask())
+        assertEquals(1, sources.measured.size)
+
+        sources.activations = listOf(Activation(scenarioId = "gate", since = sources.now))
+        ask()
+        sources.dismissals = mapOf("gate" to sources.now)
+        ask()
+        sources.now += WatchPublisher.LIVE_ENTRIES_MILLIS
+        ask()
+        assertEquals(4, sources.measured.size)
+
+        publisher.publish(WatchTrigger.STEP)
+        ask()
+        assertEquals(6, sources.measured.size)
+        ask()
+        publisher.entriesNow(setOf("gate"))
+        assertEquals(7, sources.measured.size)
+    }
+
+    @Test
     fun `a wake whose permission was taken away is dropped by the next step`() = runTest {
         sources.scenarios = listOf(
             onWatch(scenario("quiet", conditions = listOf(Condition.RingerMode(RingerModeState.DND)))),
@@ -551,9 +647,9 @@ class WatchPublisherTest {
         allDay = false,
     )
 
-    private fun gateContent() = TileContent.Template(
+    private fun gateContent(text: String = "Gate") = TileContent.Template(
         TemplateLayout.TEXT_TWO_ICONS,
-        text = "Gate",
+        text = text,
         items = listOf(
             TemplateItem(
                 label = "Gate",

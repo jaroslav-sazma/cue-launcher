@@ -2,55 +2,107 @@ package app.cue.launcher.watch.home
 
 import app.cue.launcher.watch.stack.LIVE_FAST_INTERVAL_MILLIS
 import app.cue.launcher.watch.stack.LIVE_INTERVAL_MILLIS
+import app.cue.launcher.watch.stack.LIVE_LONGEST_INTERVAL_MILLIS
 import app.cue.launcher.watch.stack.LIVE_MAX_AGE_MILLIS
 import app.cue.launcher.watch.stack.LIVE_MIN_GAP_MILLIS
+import app.cue.launcher.watch.stack.LIVE_SETTLE_MILLIS
 import app.cue.launcher.watch.stack.LiveStates
 import app.cue.launcher.wearcontract.WatchHaCard
 import app.cue.launcher.wearcontract.WatchHaReply
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-// The states of the cards on screen, asked for every few seconds and, until fastUntil, every
-// second; a new fastUntil cuts the wait short. Collected while the screen is started only, so every
-// request ends with onStop. An answer is dropped once maxAge old, and nothing else replaces it.
-internal class LiveFollow(
-    private val clock: () -> Long,
-    private val interval: Long = LIVE_INTERVAL_MILLIS,
-    private val fastInterval: Long = LIVE_FAST_INTERVAL_MILLIS,
-    private val maxAge: Long = LIVE_MAX_AGE_MILLIS,
-    private val minGap: Long = LIVE_MIN_GAP_MILLIS,
-) {
+internal class LiveTiming(
+    val interval: Long = LIVE_INTERVAL_MILLIS,
+    val longest: Long = LIVE_LONGEST_INTERVAL_MILLIS,
+    val fast: Long = LIVE_FAST_INTERVAL_MILLIS,
+    val maxAge: Long = LIVE_MAX_AGE_MILLIS,
+    val minGap: Long = LIVE_MIN_GAP_MILLIS,
+    val settle: Long = LIVE_SETTLE_MILLIS,
+)
+
+// The states of the cards on screen (requests: none on screen asks nothing), asked for every few
+// seconds, the wait doubling up to the longest while the answers stay the same, and, until
+// fastUntil, every second. A tap (a new fastUntil), a card that scrolls into view or an answer that
+// changed brings the shortest wait back, and the first two cut the wait short. Collected while the
+// screen is started and on only, so every request ends with onStop or the screen going off. An
+// answer is emptied once it outlived its wait by maxAge less the shortest wait, and nothing else
+// replaces it; a first request that fails ends the wait for one all the same.
+internal class LiveFollow(private val clock: () -> Long, private val timing: LiveTiming = LiveTiming()) {
 
     suspend fun follow(
         read: suspend (List<WatchHaCard>) -> WatchHaReply?,
-        request: List<WatchHaCard>,
+        requests: Flow<List<WatchHaCard>>,
         live: MutableStateFlow<LiveStates?>,
         fastUntil: StateFlow<Long>,
     ) {
         coroutineScope {
-            launch {
-                live.collectLatest { states ->
-                    if (states != null) {
-                        delay(states.at + maxAge - clock())
-                        live.compareAndSet(states, null)
-                    }
-                }
-            }
+            val request = requests.distinctUntilChanged().stateIn(this)
+            launch { expire(live) }
+            var interval = timing.interval
+            var steady = true
             while (true) {
+                val asked = request.first { it.isNotEmpty() }
                 val askedAt = clock()
-                read(request)?.let { reply -> live.value = LiveStates(clock(), reply.cards) }
+                val fast = askedAt < fastUntil.value
+                interval = take(read(asked), asked, live, interval, backOff = steady && !fast)
+                steady = !fast
                 val seen = fastUntil.value
-                val wait = if (clock() < seen) fastInterval else interval
-                withTimeoutOrNull(wait) { fastUntil.first { it != seen } }
+                val wait = if (clock() < seen) timing.fast else interval
+                val woken = withTimeoutOrNull(wait) {
+                    merge(
+                        fastUntil.filter { it != seen }.map { Wake.TAP },
+                        request.filter { it != asked }.map { Wake.SCROLL },
+                    ).first()
+                }
+                if (woken != null) interval = timing.interval
+                if (woken == Wake.SCROLL) delay(timing.settle)
                 // A tap and its answer come within moments; the phone takes three requests a second at most.
-                delay(askedAt + minGap - clock())
+                delay(askedAt + timing.minGap - clock())
             }
         }
     }
+
+    // The next wait. Only an answer like the last, both asked at the usual pace, lengthens it.
+    private fun take(
+        reply: WatchHaReply?,
+        asked: List<WatchHaCard>,
+        live: MutableStateFlow<LiveStates?>,
+        interval: Long,
+        backOff: Boolean,
+    ): Long {
+        val ids = asked.mapTo(HashSet(), WatchHaCard::scenarioId)
+        if (reply == null) {
+            live.compareAndSet(null, LiveStates(emptyList(), ids, clock()))
+            return interval
+        }
+        val last = live.value
+        val same = last != null && last.cards == reply.cards && last.asked == ids
+        val next = if (same && backOff) (interval * 2).coerceAtMost(timing.longest) else timing.interval
+        live.value = LiveStates(reply.cards, ids, clock() + next + timing.maxAge - timing.interval)
+        return next
+    }
+
+    private suspend fun expire(live: MutableStateFlow<LiveStates?>) {
+        live.collectLatest { states ->
+            if (states != null && states.cards.isNotEmpty()) {
+                delay(states.expiresAt - clock())
+                live.compareAndSet(states, states.expired())
+            }
+        }
+    }
+
+    private enum class Wake { TAP, SCROLL }
 }

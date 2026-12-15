@@ -21,9 +21,13 @@ import app.cue.launcher.engine.watchScenarios
 import app.cue.launcher.engine.watchStateNeeds
 import app.cue.launcher.engine.watchWakes
 import app.cue.launcher.system.CalendarRepository
+import app.cue.launcher.wearcontract.PeerCompatibility
 import app.cue.launcher.wearcontract.WatchContent
-import app.cue.launcher.wearcontract.WearCodec
+import app.cue.launcher.wearcontract.WatchContentRequest
 import app.cue.launcher.wearcontract.WearPaths
+import app.cue.launcher.wearcontract.answersUnchanged
+import app.cue.launcher.wearcontract.compatibilityWith
+import app.cue.launcher.wearcontract.watchContentAnswer
 import com.google.android.gms.wearable.PutDataRequest
 import com.google.android.gms.wearable.Wearable
 import dev.zacsweers.metro.AppScope
@@ -103,8 +107,15 @@ class WatchMirror(
 
     private val reach = WatchReachMemory(SystemClock::elapsedRealtime)
 
-    private val publisher =
-        WatchPublisher(sources, WatchDataChannel(application, peers, reach), wakes, memory) { Log.i(WATCH_TAG, it) }
+    private val activity = WatchActivity(SystemClock::elapsedRealtime)
+
+    private val publisher = WatchPublisher(
+        sources = sources,
+        sink = WatchDataChannel(application, peers, reach),
+        wakes = wakes,
+        memory = memory,
+        watchActive = activity::active,
+    ) { Log.i(WATCH_TAG, it) }
 
     private val publishing = Mutex()
 
@@ -112,7 +123,7 @@ class WatchMirror(
         scope = processScope,
         clock = SystemClock::elapsedRealtime,
         ruledOut = { seen.ruledOut },
-        publish = { trigger -> publish(trigger).urgent },
+        publish = { trigger -> publish(trigger).put },
     )
 
     private val probes = WatchProbes(SystemClock::elapsedRealtime)
@@ -142,6 +153,7 @@ class WatchMirror(
         } finally {
             reachable.value = null
             reach.forget()
+            activity.forget()
         }
     }
 
@@ -166,12 +178,19 @@ class WatchMirror(
         }
     }
 
-    // The watch's list screen asks for a fresh content; it gets one even when nothing is to be put.
-    suspend fun answerRequest(): ByteArray {
+    // The watch's list screen asks for a fresh content; it gets one even when nothing is to be put, or
+    // that it is the one the watch holds (watchContentAnswer). A compatible request arms the wakes as a
+    // hello does, unless the hello it follows just did, so a watch would not need the hello first.
+    suspend fun answerRequest(request: WatchContentRequest?): ByteArray {
         seen.mark()
+        activity.asked()
+        val compatible = request != null && compatibilityWith(request.protocolVersion) == PeerCompatibility.COMPATIBLE
+        if (compatible && !activity.helloRecent()) heardFromWatch()
         val now = clock.nowMillis()
         val content = publish(WatchTrigger.REQUEST).content ?: WatchContent(generatedAt = now, horizonEnd = now)
-        return WearCodec.encode(WatchContent.serializer(), content)
+        return watchContentAnswer(request, content).also { answer ->
+            if (answersUnchanged(answer, request?.shown)) Log.i(WATCH_TAG, "Content request answered: unchanged")
+        }
     }
 
     // The entry a tap on the watch names, as the watch would show it now; null when it does not show,
@@ -180,6 +199,7 @@ class WatchMirror(
 
     suspend fun entriesNow(scenarioIds: Set<String>): Map<String, Pair<Scenario, WatchEntry>> {
         seen.mark()
+        activity.asked()
         return guarded { publisher.entriesNow(scenarioIds) }.orEmpty()
     }
 
@@ -187,13 +207,20 @@ class WatchMirror(
     // when that cannot be told.
     suspend fun liveEntriesNow(scenarioIds: Set<String>): Map<String, Pair<Scenario, WatchEntry>> {
         seen.mark()
+        activity.asked()
         return guarded { publisher.entriesNow(scenarioIds, live = true) }.orEmpty()
     }
 
     // The watch's own hello, which its content request follows: only the wakes are armed here.
     suspend fun watchHello(compatible: Boolean) {
         seen.mark()
+        activity.asked()
         if (!compatible) return
+        activity.hello()
+        heardFromWatch()
+    }
+
+    private suspend fun heardFromWatch() {
         reachable.value = true
         reach.heard(true)
         arm(true)

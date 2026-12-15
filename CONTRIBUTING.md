@@ -236,7 +236,9 @@ README under [On a TV](README.md#on-a-tv).
 The watch launcher is `:watch`, a third APK under the same applicationId, for Wear OS 7 and newer.
 It evaluates nothing: the phone launcher does, and the watch shows what the phone sends it over the
 Wear Data Layer and sends back what is tapped there. The protocol between the two — its paths, its
-version and its messages — lives in `:wearcontract`, plain Kotlin on the JVM like `:engine`; when
+version and its messages — lives in `:wearcontract`, plain Kotlin on the JVM like `:engine`, which
+takes one constant from it, how far the watch's replay reaches back, at compile time alone
+(`compileOnly`, the constant inlined), so the TV launcher never carries it; when
 `WearProtocol.VERSION` goes up and why the hello never changes is under
 [When the build changes](#when-the-build-changes). The Data Layer itself comes from Google Play
 services' `play-services-wearable`, the one Play services library the project links, under the
@@ -272,7 +274,7 @@ project's `test` runs along with every module's.
 | `designsystem/` | the design system core shared by the phone, TV and watch launchers: tokens, contrast engine, type, motion, MDI glyphs, theme |
 | `engine/` | the scenario engine, model and format (see [Modules](#modules)), in the packages they had in the phone launcher: `engine` (the vault reader in `engine/safe/`), the model with the TV scenes' `Scene` and the format — `ScenarioFormat`, its reader, the validator and the length caps, the whole-configuration envelope — in `data.scenario`, and the few `data.calendar` and `data.ha` types it reads, the bridge's `X25519`, `Hkdf` and `ChaCha20Poly1305` in `system.bridge`, the license texts' `reflowLicense` in `system.licenses` (new with the TV launcher — the phone had it in `feature.settings`), and over them, in `system.tvmanage`, the wire of the TV configuration protocol both launchers speak — handshake, records, frames and the pairing code's `PairingOffer`; the phone launcher uses all of it, the TV launcher the model, the format and the evaluation rules for its scenes. The Compose compiler runs over it with `app/compose-stability.conf`, so the model's classes stay as stable in the phone launcher's composables as they were inside it |
 | `tv/` | the TV launcher (see [Modules](#modules)); it follows `:app`'s Metro conventions — the singletons live in `di/TvGraph`, which `TvApplication` holds as `CueApplication` holds `AppGraph`, the home screen gets its sources as one unscoped `TvHomeServices`, and WorkManager builds the News worker through `TvWorkerFactory`, so the worker's class name is the job's stored key; `TvTokens` holds only the TV layer of the design system, `AccentRoles` derives the accent family from the accent each profile picks, and `TvTokensContractTest` keeps both to the design's `tokens.json` — the derived family by feeding the design's accent through the derivation, and the few values the owner overrode by its list of overrides; `continuewatching/` reads Watch Next behind `ContinueWatchingSource` for the Continue row, adds the YouTube videos the helper reports (`YoutubeProgress`, `YoutubeContinue`) and keeps those and the titles hidden from the row in a Room database of its own (schema in `tv/schemas/`), `adb/` is the minimal adb client the background switches reach the TV's own adbd with, its key in the Keystore, `helper/` the helper of YouTube resume detection that runs under the shell's uid, with the provider it reports to, its boot path and the binder link to it, `homeservice/` the home switch's accessibility service and its decisions (`HomeGuard`), `apps/` lists the TV apps and holds the dock's order rules and the Apps grid's column rules, `settings/` is the per-profile store with the Streaming Availability key sealed under a Keystore key and the TV's `LicenseNotice` list, `news/` is the News data — the Streaming Availability client, the Room cache with the titles hidden from it (schema in `tv/schemas/`), the daily WorkManager refresh and the rules, applied at read, for which titles the row shows and in which genre, `system/` the system screens the header opens (search, Google TV's profile chooser, settings) in their order of fallbacks and the minute ticks, `scenes/` the scenes — `SceneStore` keeps the documents as files read through the shared format, `SceneRules` picks the scene in force with the engine's rules over the clock and the switch by hand stored in the settings, `TvScenes` works it out while the screen collects it, and `HomeRows` with its siblings turns the winner's look into the dock, the rows, the genre and the accent — `manage/` the management from a phone — `ManageServer` and `ManageConnection` the listener and one connection of `docs/tv-config-protocol.md` over the wire shared in `:engine`, `TvConfig` the configuration a phone reads and writes, `PinGate` the parent PIN of a child's profile and `TvManage` what ties them to the screen — `notifications/` the notification listener behind the header's bell (`ShadeLink` binds it only while the screen is started) with the access screens it tries in order, and `home/` is the screen: header, hero, Continue row, dock, News row with its detail, Apps grid, the Discover page, the rows' filter cards with the filter panel (`HomeFilters`, the News row's genres derived in `NewsFeed`) and the options, profile, settings and notification panels, with `TvHomeState` moving focus between them and keeping the anchor focus returns to from the header; the glass blurs live through Haze on the header, the dock's tray and the side panels only (`home/Glass.kt`, the backdrop and the scrolling content as its two sources), and `TvAppearance` turns it opaque and every move into a jump when the animator duration scale is zero, Android TV having no reduce-transparency switch; its baseline profile is generated into `tv/src/release/generated/baselineProfiles/` by `:baselineprofile:tv` |
-| `watch/` | the watch launcher (see [Modules](#modules)): `datalayer/` holds the Data Layer listener, `PhoneLink`, which finds the phone and its app, and `PhoneTaps`, which sends it the taps, and `PhoneHaStates`, which asks it for the Home Assistant states, `tap/` where a tap goes and its dialogs (`TapSession`, `TapHost`), `place/` remembering the place on the watch (`PlaceActivity`, `PlaceSession`, `WatchLocator`), `home/` the app's screen and its following of the live states (`LiveFollow`), `stack/` the entries as both draw them and the app's list of them, `widget/` the Cue: widget, a Glance Wear document whose card the host switches by its clock and whose tap opens the app, `glyph/` the MDI glyphs as vectors; `src/debug` holds the widget's preview exporter and the in-range hook, `src/releaseHooks` the release build's twin of that hook and `src/benchmark` the benchmark builds' one with the seed of the baseline profile's journeys; the singletons live in `di/WatchGraph`; its baseline profile is generated into `watch/src/release/generated/baselineProfiles/` by `:baselineprofile:watch` |
+| `watch/` | the watch launcher (see [Modules](#modules)): `datalayer/` holds the Data Layer listener, `PhoneLink`, which finds the phone and its app, and `PhoneTaps`, which sends it the taps, and `PhoneHaStates`, which asks it for the Home Assistant states, `tap/` where a tap goes and its dialogs (`TapSession`, `TapHost`), `place/` remembering the place on the watch (`PlaceActivity`, `PlaceSession`, `WatchLocator`), `home/` the app's screen — what it stands on across a recreation (`HomeModel`), the start that takes the phone's answer only after the launch animation (`StartGate`, `startPlanOf`), what each answer shows (`HomeScreen`), the following of the stack and of the live states (`HomeFollow`, `LiveFollow`) and of the screen going off (`ScreenOn`), `stack/` the entries as both draw them and the app's list of them, `widget/` the Cue: widget, a Glance Wear document whose card the host switches by its clock and whose tap opens the app, `glyph/` the MDI glyphs as vectors, looked up in the index's bytes (`GlyphIndex`); `src/debug` holds the widget's preview exporter and the in-range hook, `src/releaseHooks` the release build's twin of that hook and `src/benchmark` the benchmark builds' one, which fakes the phone (`benchmark/BenchmarkPhone`), with the seed of the baseline profile's journeys, both left out of the generated profile; `src/main/baselineProfiles/` adds by hand what no journey reaches, the widget's render and the Data Layer listener; the singletons live in `di/WatchGraph`; its baseline profile is generated into `watch/src/release/generated/baselineProfiles/` by `:baselineprofile:watch` |
 | `watchface/` | the watch face `:watch` pushes as its default, Cue: Watch (see [The watch face](#the-watch-face)); `design/` is its design as data (the scene, the PNGs, the Cue Sans fonts, the reference renders and the scripts that rebuild the icons and compare screenshots); its keys are under [Release build](#release-build) |
 | `wearcontract/` | the protocol between the phone and the watch over the Data Layer — paths, version, messages and their codec — plain Kotlin on the JVM; beside it the search for a place's fix both sides run (`PlaceFix.kt`), as the phone holds the watch's fix to its cut-off |
 | `README.md` | the user documentation |
@@ -341,7 +343,7 @@ each module's `src/test/`. The log tag is what `adb logcat -s <tag>` follows.
 | Watch, phone side | `system/watch/`, `feature/settings/watch/`; the rules in `:engine` (`WatchSupport.kt`, `WatchQueue.kt`) | `WatchPublisher`, `WatchMirror`, `WatchLinkService`, `WatchWakes` | `WatchQueueTest`, `WatchSupportTest`, `WatchPublisherTest`, `WatchHaStatesTest` | `CueWatch`, `CueWatchPeers` |
 | Phone↔watch protocol | `:wearcontract` | `WearProtocol`, `WearPaths`, `WatchContent` | `WatchContentTest` | — |
 | Remembering the place | `:wearcontract`'s `PlaceFix.kt`, `system/PlaceReader.kt`, `feature/home/PlaceSearchBanner.kt`, the watch's `place/` | `FixSearch`, `searchFix`, `PlaceReader`, `WatchLocator`, `PlaceSession` | `PlaceFixTest`, `PlaceSessionTest` | `CueWatchPlace` |
-| Watch app | `:watch` — `datalayer/`, `widget/`, `stack/`, `tap/`, `place/`, `home/` | `WatchListenerService`, `CueWidget`, `TapSession`, `PlaceActivity`, `LiveFollow` | `HostScheduleTest`, `StackModelTest`, `LiveFollowTest` | `CueWatchLink`, `CueWatchTap`, `CueWatchHa`, `CueWatchPlace`, `CueWidget` |
+| Watch app | `:watch` — `datalayer/`, `widget/`, `stack/`, `tap/`, `place/`, `home/`; the content's comparisons in `:wearcontract`'s `WatchShown.kt` | `WatchListenerService`, `CueWidget`, `TapSession`, `PlaceActivity`, `StartGate`, `HomeModel`, `LiveFollow` | `HostScheduleTest`, `StackModelTest`, `StartGateTest`, `LiveFollowTest`, `PhoneTapsTest`, `GlyphIndexTest`, `WatchShownTest` | `CueWatchLink`, `CueWatchTap`, `CueWatchHa`, `CueWatchPlace`, `CueWidget` |
 | Watch face | `watchface/design/`, `build-logic/src/main/kotlin/app/cue/conventions/watchface/` | `:watchface:generateWatchFace` | the tests of `build-logic/` | — |
 | TV home screen | `home/`, `apps/`, `notifications/`, `settings/` | `HomeActivity`, `TvHome`, `TvHomeState` | `DerivationMemoTest`, `TvTokensContractTest` | `CueTvHome`, `CueTvApps`, `CueTvNotifications`, `StrictMode` |
 | Continue watching and YouTube | `continuewatching/`, `helper/`, `adb/` | `WatchNextSource`, `YoutubeContinue`, `HelperTracker`, `AdbLink` | `HelperTrackerOracleTest`, `ContinueMigrationTest`, `HelperClassesTest` | `CueTvWatchNext`, `CueTvYoutube`, `CueTvHelper`, `CueTvHelperLink`, `CueTvHelperBoot`, `CueTvAdb` |
@@ -385,6 +387,7 @@ section says it has to do. Those that bind a port run outside the sandbox.
 | `build/tv-seed/stress.sh`, `suite.sh`, `cpu.sh`, `cold.sh` | the TV's stress set and its measurements | [TV performance](#tv-performance) |
 | `build/watch-perf/app.sh`, `widget.sh` with `framestats.py` | the watch app's cold starts and scrolling, and what the Cue: widget costs the carousel | [Watch performance](#watch-performance) |
 | `build/watch-perf/launch.sh`, `back-redraw.sh` | the launch animation from the widget and the way back to the face, each with a widget render around it | [Watch performance](#watch-performance) |
+| `build/watch-skeleton/suite.sh` with `setup.sh`, `opens.sh`, `scroll.sh`, `idle.sh`, `report.py`; `summary.py`; `taps.sh` | the openings from the widget with the made-up phone's delay, traced or not, the scroll with live Home Assistant states and the stack left open with them, the medians over runs of one label, and taps all over the widget | [Watch performance](#watch-performance) |
 | `build/tv-manage/client.py` | a development client of the TV configuration protocol, run in `build/cuevault-venv` | [TV management from a phone](#tv-management-from-a-phone) |
 | `build/cuevault-venv` | the venv of the vault format's reference script | [The vault format and its recovery script](#the-vault-format-and-its-recovery-script) |
 
@@ -434,23 +437,41 @@ reads leave out for a watch-only scenario (`watchStateNeeds`) — the calendar o
 `watchCalendarRange`, and the tiles the user closed on the phone (`WatchDismissals`): the engine
 forgets a closed tile with its activation, but the replay would play a set time again, so the moment
 of each close is kept for nine days and ends the clock-fired run that showed then. The content is
-`WatchContent` of `:wearcontract`, put as the data of one DataItem at `/cue/content`, urgently and
-only when it differs from the last put — the hash leaves out when it was made, a start at the
-replay's own start (`watchReplayStart`) and an end at the horizon, which move with every projection,
-while a start that only passed stays as it is — and otherwise once an hour without urgency, so the
-watch's horizon moves on. Over 90 KB the entries at the end of the queue are left out, as a DataItem
-holds 100 KB. With the hash the phone keeps a fingerprint of what the content was made of apart from
-the measured states — the watch scenarios, their activations, the closes, the saved place — and a
-notification that leaves it unchanged builds nothing; a failed put forgets it. The fingerprint is
-made only once a notification asks for it, by a wake, and while the memory holds one, so a phone
-whose watch scenarios no notification feeds never makes it. A Bluetooth or Do Not Disturb wake
-(`WatchTrigger.WAKE`) that finds the fingerprint and the measured states of the last wake of its
-process, within a minute and with that wake's content still the last put, builds nothing: a device's
-connect sends three or four broadcasts, which reach the receiver one after another. The calendar's
-wake (`CALENDAR`) always builds, as no measured state shows its change. The content is put even with
-the watch away: the Data Layer delivers the latest item on reconnect, and the times in it keep it
-honest. A tap comes back as `WatchTap`, the scenario and the item's index, never an action: the
-phone runs what its own scenario holds there (`WatchTaps`, below).
+`WatchContent` of `:wearcontract`, put as the data of one DataItem at `/cue/content` only when it
+differs from the last put — the hash is `shownHash` of `:wearcontract`, the watch's own notion of
+the same content, which leaves out when it was made, a start at the replay's own start
+(`watchReplayStart`, whose reach `:engine` takes from `:wearcontract`'s
+`WATCH_REPLAY_LOOKBACK_MILLIS`) and an end at the horizon, which move with every projection, while a
+start that only passed stays as it is — and otherwise, without urgency, only once the watch would
+take it: the watch keeps a content that shows the same while its horizon lies a day and a half ahead
+and the new one moves it on by less than half a day (`keepsStoredHorizon`), so the phone puts it
+again once the last put's horizon lies less than a day and a half ahead, half an hour less for a
+watch clock a little behind (`horizonRefreshDue`) — about half a day after the put, of a projection
+48 hours long, so the put moves the horizon on by more than half a day and a watch whose clock is
+further behind takes it all the same. Such a put also redraws a widget whose last render is half a
+day old, well before the document's day wraps (see [The watch widget](#the-watch-widget)). A put is
+urgent only when the widget would draw something else (`WatchUrgency`: `widgetSignature` over the
+whole plan, and of the entries starting within 30 minutes what they show, against what the phone
+kept of the last put in `watch_mirror.xml` — `drawnPart`, its names, glyphs and windows, no text —
+both read at the new content's moment), or when the watch asked anything — a hello, a content, a
+tap, Home Assistant states — within the last minute (`WatchActivity`), as its app is then probably
+open; never for the answer to the watch's request, which carries the content already, and never
+after a wake that found no watch. Everything else the Data Layer delivers with its next sync, and
+the watch app asks for the content as it opens and each time its screen comes back on while it stays
+started (`FollowScreenOn` in `HomeFollow.kt`). Over 90 KB the entries at the end of the queue are
+left out, as a DataItem holds 100 KB. With the hash the phone keeps a fingerprint of what the
+content was made of apart from the measured states — the watch scenarios, their activations, the
+closes, the saved place — and a notification that leaves it unchanged builds nothing; a failed put
+forgets it. The fingerprint is made only once a notification asks for it, by a wake, and while the
+memory holds one, so a phone whose watch scenarios no notification feeds never makes it. A Bluetooth
+or Do Not Disturb wake (`WatchTrigger.WAKE`) that finds the fingerprint and the measured states of
+the last wake of its process, within a minute and with that wake's content still the last put,
+builds nothing: a device's connect sends three or four broadcasts, which reach the receiver one
+after another. The calendar's wake (`CALENDAR`) always builds, as no measured state shows its
+change. The content is put even with the watch away: the Data Layer delivers the latest item on
+reconnect, and the times in it keep it honest. A tap comes back as `WatchTap`, the scenario and the
+item's index, never an action: the phone runs what its own scenario holds there (`WatchTaps`,
+below).
 
 `WatchMirror` runs the publisher. Inside `ForegroundSession.run()` it follows the scenarios, the
 activations of the watch scenarios and those holding a place, the closes, the signalled states and
@@ -462,42 +483,70 @@ capability with `FILTER_REACHABLE` first, then a hello to every connected node �
 that does not come leaves the wakes as they are. In the background every step that may change the
 watch's content ends with a publication, within the step's own lifetime: the notification listener's
 posts, removals and replay, for a watch scenario only, through `WatchRequestQueue`, which makes one
-publication of a burst and lets an urgent put for an update of a notification already shown follow
-another only after ten seconds — a new notification, a removal, a Do Not Disturb change and the
-replay go at once and take a waiting update along — the waiting one going at once when the listener
-is released, the Home Assistant, Bluetooth-disconnect, alarm and Do Not Disturb-mode receivers, the
-bridge window, whose close puts in `runBlocking`, within three seconds, which fits a put's own
-deadline of two, before the service's `onDestroy` returns (leaving content that measures Bluetooth,
-whose profile proxies answer on the main thread it blocks, to the next step), and the watch's wakes.
-Every step stops at the stored `watchSeen` while no watch was ever seen: `WatchSeen` is read once
-per process and held in memory, so a phone without a watch reads its settings once and launches
-nothing more. `WatchWakes` arms the wakes of the table, with what is armed kept in
+publication of a burst and lets a put, urgent or not, for an update of a notification already shown
+follow another only after ten seconds — a new notification, a removal, a Do Not Disturb change and
+the replay go at once and take a waiting update along — the waiting one going at once when the
+listener is released, the Home Assistant, Bluetooth-disconnect, alarm and Do Not Disturb-mode
+receivers, the bridge window, whose close puts in `runBlocking`, within three seconds, which fits a
+put's own deadline of two, before the service's `onDestroy` returns (leaving content that measures
+Bluetooth, whose profile proxies answer on the main thread it blocks, to the next step), and the
+watch's wakes. Every step stops at the stored `watchSeen` while no watch was ever seen: `WatchSeen`
+is read once per process and held in memory, so a phone without a watch reads its settings once and
+launches nothing more. `WatchWakes` arms the wakes of the table, with what is armed kept in
 `shared_prefs/watch_wakes.xml`: from the home screen's hello when a watch answers it, from a watch's
-own hello and from `CAPABILITY_CHANGED` of `cue_watch`, which on the emulator pair never comes, as
-capabilities do not sync there. It disarms them when the home screen finds no watch with Cue:, when
-a wake finds none reachable — asked while the content is made, and acted on before the put, which
-then goes without urgency; the answer is kept in memory for a minute (`WatchReachMemory`), and the
-watch's own hello or capability replaces it, while an answer to a question asked before the memory
-last changed gives way to it, so a slow "gone" never overrules a hello that came meanwhile — when a
-publication finds the last scenario that needed one gone, when the permission is gone, and when the
-capability goes. **Remove watch** on the Watch screen (`WatchRemoval`) undoes all of it in one step,
-under the publisher's lock so that no publication puts the content back: it deletes the watch-only
-scenarios and makes the shared ones phone-only through `ScenarioRepository` — the latter with an
-`UPDATE` (`update`), which skips a scenario deleted meanwhile where a save's upsert would bring it
-back, and, like every write of a scenario, keeps its activation and so its tile — switches every
-wake off with `WatchWakes.disarmAll()`, the Bluetooth receiver before its record, clears
-`watch_mirror.xml` and `watch_dismissals.xml`, deletes `/cue/content` with `deleteDataItems`, and
-clears `watchSeen` last — `WatchSeen.forget()`, which ignores a `true` heard from before it until
-the stored flag reads `false`. Every step can run again, so a removal that fails halfway leaves the
-watch seen and the button there to retry it. `WatchSeen` reads, marks and forgets under one lock, so
-memory and disk agree whichever of a hello and a removal comes first, and writes a mark only while
-the watch is not known yet, as the watch app's requests mark it every few seconds.
-`WatchLinkService` answers `/cue/content/request` from the watch with a freshly measured content.
-The watch stores what it gets in `files/watch_content.json`, written whole through `AtomicFile`,
-from `onDataChanged`, deletes it when the phone deletes the DataItem, and, as its app starts, from
-the Data Layer's own copy and a request to the phone; a content of another protocol version is never
-stored, and one older than the stored one only when the stored one lies more than five minutes past
-the watch's clock, as after the phone's clock went back.
+own hello, from its content request as from a hello unless a hello armed them within the minute
+before — so a watch would not need to say hello first, though it still does — and from
+`CAPABILITY_CHANGED` of `cue_watch`, which on the emulator pair never comes, as capabilities do not
+sync there. It disarms them when the home screen finds no watch with Cue:, when a wake finds none
+reachable — asked while the content is made, and acted on before the put, which then goes without
+urgency; the answer is kept in memory for a minute (`WatchReachMemory`), and the watch's own hello
+or capability replaces it, while an answer to a question asked before the memory last changed gives
+way to it, so a slow "gone" never overrules a hello that came meanwhile — when a publication finds
+the last scenario that needed one gone, when the permission is gone, and when the capability goes.
+**Remove watch** on the Watch screen (`WatchRemoval`) undoes all of it in one step, under the
+publisher's lock so that no publication puts the content back: it deletes the watch-only scenarios
+and makes the shared ones phone-only through `ScenarioRepository` — the latter with an `UPDATE`
+(`update`), which skips a scenario deleted meanwhile where a save's upsert would bring it back, and,
+like every write of a scenario, keeps its activation and so its tile — switches every wake off with
+`WatchWakes.disarmAll()`, the Bluetooth receiver before its record, clears `watch_mirror.xml` and
+`watch_dismissals.xml`, deletes `/cue/content` with `deleteDataItems`, and clears `watchSeen` last —
+`WatchSeen.forget()`, which ignores a `true` heard from before it until the stored flag reads
+`false`. Every step can run again, so a removal that fails halfway leaves the watch seen and the
+button there to retry it. `WatchSeen` reads, marks and forgets under one lock, so memory and disk
+agree whichever of a hello and a removal comes first, and writes a mark only while the watch is not
+known yet, as the watch app's requests mark it every few seconds. `WatchLinkService` answers
+`/cue/content/request` from the watch with a freshly measured content, put on the Data Layer too,
+without urgency, when it differs from the last put. The request (`WatchContentRequest`) names in
+`shown` the `shownHash` of the content the watch will hold once it takes the Data Layer's copy,
+while that one's horizon still lies a day and a half ahead (`heldShownHashOf` in
+`WatchContentStore.kt`); when the fresh content's hash is the same, the answer is a
+`WatchContentUnchanged` in its place (`watchContentAnswer`), which is no `WatchContent` and which
+the watch takes as its stored content being current (`answersUnchanged` in `PhoneLink`). Both are
+optional additions, so `WearProtocol.VERSION` stays: a watch that sends no `shown` gets the content,
+and a phone that does not know the field sends it. The watch stores what it gets in
+`files/watch_content.json`, written whole through `AtomicFile`, from `onDataChanged`, deletes it
+when the phone deletes the DataItem, and, as its app starts, from the Data Layer's own copy and a
+request to the phone, taken only once the app's launch animation is over (see
+[Watch performance](#watch-performance)); a content of another protocol version is never stored, one
+older than the stored one only when the stored one lies more than five minutes past the watch's
+clock, as after the phone's clock went back, and one that shows the same as the stored one — the
+same content with only a later time of making and horizon, and a state that holds throughout
+starting at the replay's start and ending at the horizon, both moved with them (`shownForm` in
+`:wearcontract`, the phone's own hash of a content to come to the same), while the stored horizon
+still lies a day and a half ahead and the new one moved it on by less than half a day
+(`showsTheSame`) — not at all, so the content the phone measures afresh at every opening redraws
+neither the list nor the widget. The bytes are written as they came, and the widget is redrawn only
+when what it draws changed (`widgetSignature` in `:wearcontract`: each entry that can hold within
+the day ahead, with its order, name, semantic, first glyphs, place to walk to and window), when what
+was learnt about the phone's app changed, and, for any content that comes, kept or stored, when the
+last render is half a day old or the content held draws a start or an end past the day after the
+last render's minute, which that document cannot hold (`widgetBehind` in `widget/WidgetRenders.kt`).
+The process keeps the content it read or stored decoded (`WatchContentStore`), so the widget's
+renders, the list and the taps parse the file once per process at most. Beside it the watch keeps
+`files/watch_stack_outline.txt`, each entry's template and validity, written only once the content
+is, which the app's first frame reads for its skeleton; a content stored by a build that kept no
+outline gets one from the next store, under the file's lock, and until then the first frame shows
+the generic search for the phone rather than read the content on the main thread.
 
 #### The emulator pair
 
@@ -523,59 +572,68 @@ adb -s <watch serial> shell am broadcast -a com.google.android.wearable.app.DEBU
 
 The Cue: widget is a launcher's tile for the watch app: a Glance Wear document that the carousel's
 host plays, showing the first card's glyph and the scenario's name with a drawn **+N**, and opening
-the app at its first card through one `PendingIntent` that fills the whole document (`StackLaunch`;
-`MainActivity` is `singleTop`, so an open app scrolls back to the top). `provideWidgetData` is its
-only code that runs: one short step that reads the stored content, what was learnt about the phone's
-app (`PeerStatusStore`, from the hellos and the contents) and, with one query, whether a phone is in
-range; only an empty answer shows *Phone not in range*, a query that fails or times out keeps the
-scenarios. The host never asks for a render when the widget comes into view, so the document carries
-the day after the render (`planWidget` in `stack/HostSchedule.kt`): the eight soonest timed entries
-that can still be first, in queue order, then the first entry that holds throughout, which shows
-between them and is never left out; each is a card made visible by an expression of the host's own
-clock, and the windows of everything in that day make the **+N** count. `provideWidgetData` captures
-the document itself, through Glance's restricted `captureRawContent`, to log its size and drop the
-latest starts past 160 KB; a card costs a few kilobytes, and the host refuses 400 KB. The clock the
-document reads is the host's minute of the day and nothing else (`hostElapsed` in `HostClock.kt`):
-the host repaints a document that reads its epoch second or its second of the hour every second, and
-the whole carousel with it, the widget's neighbours included, while one that reads the minute of the
-day is repainted once a minute and one that reads no clock never — measured on the Wear OS 7.1
-emulator, 30 frames of the system UI in 30 seconds with the widget anywhere in the carousel, against
-none (see [Watch performance](#watch-performance)). A stack whose entries all hold throughout reads
-no clock at all. The host's date fields read 0 and its UTC offset too, so the document counts the
-minutes since the render's minute on the watch's local clock, which wraps after a day: an entry
-shows in exactly the whole minutes inside its validity, from the first whole minute at or after its
-start to the minute its end falls in, and a start a day or more after the render waits for the next
-render, as does an end that far, which counts as none; every content the phone sends renders the
-widget again. Past a day without a render the count starts over and the document cannot tell: a
-window that passed shows again at the same time of day, one open at its end hides until its start
-comes round, and an entry valid at the render that ends beyond the day never ends — any end within
-the day would hide it while it is still valid in the day that is exact. No entry point may wake the
-watch for the wrap, so the widget can repeat or drop timed cards until the phone sends something or
-the app is opened: the app's start (`RedrawStaleWidget` in `widget/WidgetRenders.kt`, a
-`LifecycleStartEffect` of `MainActivity`'s content) asks for a render once the last one, which every
-render stamps, is 12 hours old, and the render goes as the app stops (a trap below). As both sides
-count by the clock on the wall, a time zone change after the render moves every boundary by the
-hours the clock moved until the next render, and a change to daylight saving time moves none. When
-the clock goes back, the host's count drops back by the repeated hour with it, so while that hour
-repeats any card can show early, hide early or show once more — not only one whose boundary lies in
-that hour, and also when the render falls in that hour itself; once the hour is over every window is
-exact again. A render in the hour's first pass can put a start or an end in the second pass before
-its own minute: such a start takes the minute after the render, and an end the clock puts before the
-start, which would drop a card that is valid, moves to where the repeated hour ends.
-`HostScheduleTest` holds the switch to the whole minute, across midnight, a change of daylight
-saving time, a render inside the repeated hour and the wrap of the day. The widget and the app's
-list share `StackCard`, the model of an entry, and the MDI glyphs traced into vectors
-(`GlyphVectors`), since a widget cannot use a font; the composables are their own, Remote Compose in
-the widget and Wear Material 3 in the app. The app's cards keep their tile's fixed template
-(`StackCardContent.kt`): every cell is `Tokens.Watch.cellHeight` tall whatever it holds, the texts
-above a row of two are as tall as the row, centred while they fit and from the top when they do not,
-so a large font size cuts their last line rather than the title, and a cell's label and Home
-Assistant state take a line each, so a change of type or size there is checked on a 41 mm emulator
-at Wear's largest font size, 1.24, from a content written by hand as below, and a glyph keeps the
-size `cellGlyphSize` traces it at ahead. The widget draws no texts and no buttons, so nothing in it
-can go stale between the phone's pushes but the card the host's clock picks.
+the app at its first card through one `PendingIntent` on the document's background, which fills the
+whole container (`StackLaunch`; `MainActivity` is `singleTop`, so an open app scrolls back to the
+top). `provideWidgetData` is its only code that runs: one short step that reads the stored content,
+what was learnt about the phone's app (`PeerStatusStore`, from the hellos and the contents) and
+whether a phone is in range: what the `cue_phone` capability last said in this process
+(`WatchListenerService` hands it to `PhoneLink`, and asks for a render only when the widget drew the
+other), or, with nothing heard, one query beside reading the content; only an empty answer shows
+*Phone not in range*, a query that fails or times out keeps the scenarios. The host never asks for a
+render when the widget comes into view, so the document carries the day after the render
+(`planWidget` in `stack/HostSchedule.kt`): the eight soonest timed entries that can still be first,
+in queue order, then the first entry that holds throughout, which shows between them and is never
+left out; each is a card made visible by an expression of the host's own clock, and the windows of
+everything in that day make the **+N** count. `provideWidgetData` captures the document itself,
+through Glance's restricted `captureRawContent`, to log its size and drop the latest starts past 160
+KB; a card costs a few kilobytes, and the host refuses 400 KB. The clock the document reads is the
+host's minute of the day and nothing else (`hostElapsed` in `HostClock.kt`): the host repaints a
+document that reads its epoch second or its second of the hour every second, and the whole carousel
+with it, the widget's neighbours included, while one that reads the minute of the day is repainted
+once a minute and one that reads no clock never — measured on the Wear OS 7.1 emulator, 30 frames of
+the system UI in 30 seconds with the widget anywhere in the carousel, against none (see
+[Watch performance](#watch-performance)). A stack whose entries all hold throughout reads no clock
+at all. The host's date fields read 0 and its UTC offset too, so the document counts the minutes
+since the render's minute on the watch's local clock, which wraps after a day: an entry shows in
+exactly the whole minutes inside its validity, from the first whole minute at or after its start to
+the minute its end falls in, and a start a day or more after the render waits for the next render,
+as does an end that far, which counts as none; a content the phone sends renders the widget again
+when it changes what the widget draws, and any content, kept or stored, does once the last render,
+which every render stamps, is 12 hours old, or when the content held draws a start or an end past
+the day after the last render's minute (`widgetBehind`). The phone sends one at least that often
+while anything runs there: its first step past about half a day since its last put puts the horizon
+moved on (`horizonRefreshDue`, see
+[The phone side and the projection](#the-phone-side-and-the-projection)), so a render comes well
+before the document's day wraps. Past a day without a render the count starts over and the document
+cannot tell: a window that passed shows again at the same time of day, one open at its end hides
+until its start comes round, and an entry valid at the render that ends beyond the day never ends —
+any end within the day would hide it while it is still valid in the day that is exact. No entry
+point may wake the watch for the wrap, so with a phone that ran nothing for that long — switched off
+or away — the widget can repeat or drop timed cards until the phone sends something or the app is
+opened: the app's start (`RedrawStaleWidget` in `widget/WidgetRenders.kt`, a `LifecycleStartEffect`
+of `MainActivity`'s content) asks for a render once the last one is 12 hours old, and the render
+goes as the app stops (a trap below). As both sides count by the clock on the wall, a time zone
+change after the render moves every boundary by the hours the clock moved until the next render, and
+a change to daylight saving time moves none. When the clock goes back, the host's count drops back
+by the repeated hour with it, so while that hour repeats any card can show early, hide early or show
+once more — not only one whose boundary lies in that hour, and also when the render falls in that
+hour itself; once the hour is over every window is exact again. A render in the hour's first pass
+can put a start or an end in the second pass before its own minute: such a start takes the minute
+after the render, and an end the clock puts before the start, which would drop a card that is valid,
+moves to where the repeated hour ends. `HostScheduleTest` holds the switch to the whole minute,
+across midnight, a change of daylight saving time, a render inside the repeated hour and the wrap of
+the day. The widget and the app's list share `StackCard`, the model of an entry, and the MDI glyphs
+traced into vectors (`GlyphVectors`), since a widget cannot use a font; the composables are their
+own, Remote Compose in the widget and Wear Material 3 in the app. The app's cards keep their tile's
+fixed template (`StackCardContent.kt`): every cell is `Tokens.Watch.cellHeight` tall whatever it
+holds, the texts above a row of two are as tall as the row, centred while they fit and from the top
+when they do not, so a large font size cuts their last line rather than the title, and a cell's
+label and Home Assistant state take a line each, so a change of type or size there is checked on a
+41 mm emulator at Wear's largest font size, 1.24, from a content written by hand as below, and a
+glyph keeps the size `cellGlyphSize` traces it at ahead. The widget draws no texts and no buttons,
+so nothing in it can go stale between the phone's pushes but the card the host's clock picks.
 
-Seven traps of the widget. Developer options or an emulator put glance-wear on the pull path, where
+Eight traps of the widget. Developer options or an emulator put glance-wear on the pull path, where
 the host renders a widget at most once in 20 seconds, so a second push within that time shows only
 at its end. The carousel's own containers are smaller than the screen — on a 45 mm watch 187 × 112
 dp for the large one, 187 × 72 dp for the small one and 165 × 114 dp for the one the tile picker
@@ -605,15 +663,28 @@ call never come, or the `onStop` if it comes first. A render that waited goes at
 one put off is also written down (`redraw_pending` in the `watch_widget` preferences), so one that a
 process took with it when it died goes at the next start's release. A render right after the
 animation, or on Back to the face, leaves nothing stuck; `build/watch-perf/launch.sh` and
-`back-redraw.sh` check it (see [Watch performance](#watch-performance)). Two debug-only hooks help:
-a file `files/debug_phone_in_range` makes the widget and the app take a phone as present, for an
-emulator paired with none, and `WidgetPreviewReceiver` renders the real widget from the stored
-content at the picker's preview sizes, the source of the three `cue_widget_preview_*` images in
+`back-redraw.sh` check it (see [Watch performance](#watch-performance)). Last, the host lays the
+document's content out inside the container's padding, some 8 dp, and only the background slot of
+`WearWidgetDocument` fills the container unpadded (`WearWidgetContainer` in glance-wear 1.0
+alpha24), so a target in the content leaves a rim around it that opens nothing. The one `clickable`
+therefore sits on the background, under the content, whose tiles carry no target and are only
+switched by visibility, and the Remote Compose player hands a tap anywhere on the widget down to it.
+It also carries the shown tile's description, an expression of the host's clock like the tiles' own
+visibility (`faceDescription`), and the content is cleared from accessibility
+(`clearAndSetSemantics`), as the host would otherwise list the texts of every candidate tile, the
+hidden ones included. `build/watch-skeleton/taps.sh` taps the rim on every side and in a corner, the
+name, the glyph, the **+N** and the empty space, three times each: on the 45 mm emulator all 30 taps
+opened the app in the large container and all 30 in the small one, and the system UI's accessibility
+tree holds one node, the target, with the shown tile's words. Two debug-only hooks help: a file
+`files/debug_phone_in_range` makes the widget and the app take a phone as present, for an emulator
+paired with none, and `WidgetPreviewReceiver` renders the real widget from the stored content at the
+picker's preview sizes, the source of the three `cue_widget_preview_*` images in
 `res/drawable-nodpi`; write a content with three or so scenarios holding, so the previews show a
 name and a count, render them and copy them over.
 
 ```bash
 adb -s <watch serial> shell run-as app.cue.launcher.debug touch files/debug_phone_in_range
+adb -s <watch serial> shell am force-stop app.cue.launcher.debug   # a running process keeps the content it read, and would never see the file change
 adb -s <watch serial> shell run-as app.cue.launcher.debug sh -c "'cat > files/watch_content.json'" < content.json
 adb -s <watch serial> shell am broadcast -n app.cue.launcher.debug/app.cue.launcher.watch.WidgetPreviewReceiver --ez redraw true   # draw the written content
 adb -s <watch serial> shell am broadcast -n app.cue.launcher.debug/app.cue.launcher.watch.WidgetPreviewReceiver   # render the previews
@@ -753,34 +824,58 @@ adb -s <watch serial> shell cmd package query-activities -a android.intent.actio
 
 #### Live Home Assistant states
 
-While the watch app is started and a card it shows is `haLive`, it follows the Home Assistant states
-on it with short requests, never a connection: `LiveFollow` (`watch/home/`), launched from a
-`LifecycleStartEffect` and so cancelled with `onStop`, sends a `WatchHaRequest` on `/cue/ha/states`
-through `PhoneHaStates` every 3 seconds, every second for 10 seconds after a tap on such a card and
-after the phone's answer to it (`LIVE_FAST_MILLIS`; a tap on any other card leaves the pace alone),
-and never closer than 600 ms. The request names only the cards and their items' keys (`liveRequest`,
-at most 16 × 4, `WatchHaLimits`), never an entity. On the phone `WatchLinkService` answers it within
-the binding, under a budget of 2.5 seconds inside the watch's wait of three: `WatchHaStates` admits
-three requests in any second (`WatchHaPace`), as the transport can bunch the fast window's, and
-answers nothing past it, builds the named entries afresh (`WatchMirror.liveEntriesNow`) of only the
-scenarios that may show a state, measuring only what those read and reading the calendar for them at
-most every 30 seconds, or taking the one a publication has just read, so only scenarios that show on
-the watch now count, takes the entities from its own scenarios (`watchLiveEntities` in
-`WatchLive.kt`, which leaves out a value the event's payload supplied, as the phone's `haStateRefs`
-does, and a button's script or scene, which holds no state worth showing — a card with nothing else
-is not `haLive` and asks nothing), reads them once through `HaStateReader.read(force = true)` — the
-tiles' own gateway, addresses and home-network rule — together with the icon table
-(`HaIconReader.tableWithin`: the stored one, or one read within a second, a read cut off counting as
-failed for a minute so that the next requests do not start it again), and answers each item whose
-key it still has with the glyphs its state draws on the phone's tile, the state itself, whether the
-tile accents it, and the texts and labels with the states filled in (`watchLiveEntry`). Its log has
-counts and milliseconds, never an entity or a state. The watch drops an answer 10 seconds old
-(`LIVE_MAX_AGE_MILLIS`), and without one shows the card as pushed: the neutral glyph, no state and
-`–` in the texts. `WatchHaStatesTest`, `WatchLiveTest`, `LiveFollowTest` and `StackModelTest` pin
-the two sides, `WatchLinkManifestTest` the path. To watch it work, give a scenario on the watch a
-Home Assistant item against the mock: its log shows a `GET /api/states/<entity>` every 3 seconds
-while the app is in front and none once it is left, the phone's `CueWatch` log counts each answer
-and its milliseconds, and the watch's `CueWatchHa` logs a request that got none.
+While the watch app is started, its screen is on and a card on screen is `haLive`, it follows the
+Home Assistant states on it with short requests, never a connection: `LiveFollow` (`watch/home/`,
+started by `FollowLive` in `HomeFollow.kt`), launched from a `LifecycleStartEffect` and waiting
+inside it for the launch animation's end (`MainActivity`'s `entered`), cancelled with `onStop` and
+when the screen goes off, sends a `WatchHaRequest` on `/cue/ha/states` through `PhoneHaStates` for
+the cards on screen alone — the stack's column reports their keys as it scrolls (`StackScreen`'s
+`onVisible`), and with none on screen nothing is asked — 3 seconds after the last answer, twice as
+long after each answer like the last up to 12 seconds, every second for 10 seconds after a tap on
+such a card and after the phone's answer to it (`LIVE_FAST_MILLIS`; a tap on any other card leaves
+the pace alone), and never closer than 600 ms; a tap, an answer that changed or a card scrolling
+into view brings the 3 seconds back, and the last two ask at once, a card that scrolls in once the
+list has held still for 300 ms. Trap: an app that targets Wear OS 6 or later is not stopped when the
+watch goes ambient — Wear OS 7.1 keeps it resumed and shows it dimmed — and says so only as
+`ACTION_SCREEN_OFF`, so `rememberScreenOn` in `home/ScreenOn.kt` registers a receiver of the screen
+going off and on while the screen is started; the answer is dropped with the screen off, so the
+dimmed cards show the content's `–` and neutral glyph, never a state as if current, and the first
+request goes as the screen comes on. The request names only the cards and their items' keys
+(`liveRequest`, at most 16 × 4, `WatchHaLimits`), never an entity. On the phone `WatchLinkService`
+answers it within the binding, under a budget of 2.5 seconds inside the watch's wait of three:
+`WatchHaStates` admits three requests in any second (`WatchHaPace`), as the transport can bunch the
+fast window's, and answers nothing past it, builds the named entries afresh
+(`WatchMirror.liveEntriesNow`) of only the scenarios that may show a state, measuring only what
+those read and reading the calendar for them at most every 30 seconds, or taking the one a
+publication has just read, so only scenarios that show on the watch now count — and keeps that
+projection for 20 seconds while the scenarios, their activations and closes it was made of stay the
+same (`inputsOf`) and no publication came since (`liveKept` in `WatchPublisher`), so the requests
+every few seconds measure and replay once in 20 seconds, its log saying when it was made afresh —
+takes the entities from its own scenarios (`watchLiveEntities` in `WatchLive.kt`, which leaves out a
+value the event's payload supplied, as the phone's `haStateRefs` does, and a button's script or
+scene, which holds no state worth showing — a card with nothing else is not `haLive` and asks
+nothing), reads them once through `HaStateReader.read(force = true)` — the tiles' own gateway,
+addresses and home-network rule — together with the icon table (`HaIconReader.tableWithin`: the
+stored one, or one read within a second, a read cut off counting as failed for a minute so that the
+next requests do not start it again), and answers each item whose key it still has with the glyphs
+its state draws on the phone's tile, the state itself, whether the tile accents it, and the texts
+and labels with the states filled in (`watchLiveEntry`). Its log has counts and milliseconds, never
+an entity or a state. The watch empties an answer 10 seconds old at the shortest wait and as much
+later as the wait has grown, 7 seconds past the next request's due time (`LIVE_MAX_AGE_MILLIS`), and
+without one shows the card as pushed: the neutral glyph, no state and `–` in the texts. Until the
+first answer that asked for a card since the start, or the first request that fails, each keyed item
+of a `haLive` card holds Wear's placeholder for its state line, and a text or label with the dash
+one in its place (`StackCard.livePending`). Every answer restarts the age, but the screen follows
+only what it shows (`LiveShown`), so an answer that repeats the last one recomposes no card, and one
+that changes a card recomposes that card alone, as an unchanged `StackCard` compares equal; a glyph
+the answer changes is traced anew, the old one staying until the new one is ready (`rememberGlyph`,
+as `produceState` keeps its value across a change of its keys). `WatchHaStatesTest`,
+`WatchLiveTest`, `LiveFollowTest` and `StackModelTest` pin the two sides, `WatchLinkManifestTest`
+the path. To watch it work, give a scenario on the watch a Home Assistant item against the mock: its
+log shows a `GET /api/states/<entity>` after 3, 6 and then every 12 seconds while the app is in
+front and the state stays, none once it is left or with `adb shell input keyevent KEYCODE_SLEEP`,
+and one at once after `KEYCODE_WAKEUP`; the phone's `CueWatch` log counts each answer, its cards and
+its milliseconds, and the watch's `CueWatchHa` logs a request that got none.
 
 #### Watch performance
 
@@ -841,6 +936,105 @@ all stayed whole, the render that waited going some 40 ms after the animation, a
 while a render waited (`run-as <package> kill`) had it go at the next opening.
 `build/watch-perf/back-redraw.sh <serial> <package>` opens the app from the widget, goes Back to the
 face with a render 0 to 0.6 s after it, and reports any window left scaled; none was.
+
+The app's start stays out of the launch animation's way. The system UI draws the zoom from the
+widget into the app, some 600 ms, on the watch's few cores; whatever the app does meanwhile competes
+with it, and a list that changes under the zoom makes it stutter. So the first frame is the
+skeleton: the templates of the last stack, from `files/watch_stack_outline.txt`, a few bytes read on
+the main thread (`WatchContentStore.shapeNow`), drawn as Wear's cards with placeholders where the
+texts, glyphs and cells will be and nothing of what they say (`SkeletonCard` in
+`stack/StackSkeleton.kt`). Until the animation is over — `onEnterAnimationComplete`, or
+`HOLD_MAX_MILLIS` after the start, which sets `MainActivity`'s `entered` — the placeholders are
+painted plain (`Modifier.loading` in `stack/Loading.kt`) and the cards go without the list's
+`SurfaceTransformation`; both come once it is over. Two traps there: while any of Wear's placeholder
+modifiers is in the composition, `AppScaffold`'s animation loop asks for a frame at every vsync,
+shimmering or not, so a placeholder also leaves the composition as soon as what it stood for is
+known rather than wiping off; and on the first frame each transformed card is drawn through a layer
+of its own, which on the emulator cost the RenderThread more than the rest of the skeleton and
+pushed a warm opening's first frame from about 500 to 900 ms after the start. The phone is asked at
+once, `PhoneLink.ask` on `Dispatchers.Default` — the probe, the Data Layer's copy and a fresh
+content — so its round trip overlaps the animation, but `StartGate` hands the answer to
+`PhoneLink.take`, which stores it and asks for the widget's render, and lets the list read the store
+(`HomeModel.released`, in `HomeFollow.kt`) only once `entered` is true. The screen then changes
+once: to the phone's stack, or, when the phone has not answered within `LATE_AFTER_MILLIS` (2 s) of
+the start, to the stored stack under *Phone not answering · last known*, and to the answer when it
+comes. A phone in range that lets the hello time out — the hellos go to every candidate at once —
+leaves the stack marked so, with *Try again* at the bottom edge, and with nothing stored a page that
+says the phone is not answering; only a phone that refused the hello is offered the install. With no
+phone in range the skeleton stays while the remembered places that open here are read, so that
+screen too changes once. Each start decides what the screen keeps (`startPlanOf`): a start, cold or
+warm, asks the phone anew from the skeleton, never showing the cards from before unmarked as if
+current, unless a connected phone's answer was taken less than a minute ago
+(`PhoneLink.recentAnswer`), as when the app comes back from its place screen or is opened again
+within the minute; that answer is taken as current and nothing is asked. Trap: a recreation — a font
+size or the language changed — runs no launch animation and may never get
+`onEnterAnimationComplete`, so its first start is entered at once, and what the screen stands on
+lives in `HomeModel`, the activity's `ViewModel`, so it shows what it showed, without the skeleton,
+and asks nothing anew while a connected phone's answer is less than a minute old; later, it asks
+again and keeps what it shows until the answer, marked as last known when the answer is late, rather
+than show an answer hours old unmarked. Trap: an app that targets Wear OS 6 or later stays started
+while the watch is dimmed, and the phone puts a change the widget would not draw without urgency
+unless the watch asked anything within the last minute, so a card's text could change unseen while
+the app waits dimmed; as the screen comes back on with a connected phone, `FollowScreenOn`
+(`HomeFollow.kt`, a `LifecycleStartEffect` over `rememberScreenOn`) sends one content request naming
+the stored content (`PhoneLink.refresh`), nearly always answered `WatchContentUnchanged`, and stores
+a changed answer at once, as no launch animation runs then. A content that shows the same as the
+stored one is not stored (see
+[The phone side and the projection](#the-phone-side-and-the-projection)), so nearly every opening's
+answer changes nothing on screen and renders no widget. Glyphs are traced from the start on
+`GlyphVectors.tracing`, a thread of its own at background priority, the stored stack's from the top
+down (`traceStackGlyphs`, which reads the content on that thread too), and a cell whose glyph is not
+traced yet draws a placeholder of its size (`rememberGlyph`), so the list never waits for the glyph
+index or the font; the 165 KB index is searched as its bytes lie (`GlyphIndex`) rather than parsed
+into a map, and the 1.3 MB font is stored uncompressed in the APK (`noCompress` in
+`watch/build.gradle.kts`; the release build's resource shrinking drops the designsystem's other
+font), so a process maps it rather than inflating it first. The Home Assistant states keep the same
+rule, see [Live Home Assistant states](#live-home-assistant-states). `StartGateTest` holds the gate,
+the two seconds, the screen each answer gives and the start's plans. One thing can still run in the
+app during the animation: the phone answers the hello by putting its content anew, and a put that
+arrives within the animation is stored by `WatchListenerService`, off the main thread and with
+nothing on screen following it.
+
+`build/watch-skeleton/suite.sh <serial> <label> <apk>` compares `benchmarkRelease` APKs on an
+emulator slowed to something nearer a watch: a second, read-only `Pixel_Watch_4_41mm` started beside
+the emulator pair with `emulator -avd Pixel_Watch_4_41mm -read-only -cores 4 -port 5558 -no-window`,
+whose qemu process `taskpolicy -b -p <pid>` keeps on the Mac's efficiency cores (`-B` lets it go, as
+the baseline profile's generation wants). It installs and compiles each APK fresh, puts the widget
+on carousel page 0 and opens the app from it six times cold for each delay of the made-up phone —
+300 ms, 1.5 s and never — and six times warm, the process alive after Back, reading the system UI's
+frames over the zoom from `dumpsys gfxinfo`, whose *Janky frames* is FrameTimeline's, and the
+*Displayed* and *Fully drawn* lines; then eleven openings under atrace, which `report.py` reduces to
+the CPU of the app's main thread, RenderThread and other threads inside the animation, the frames
+each draws there and the shader compilations among them; then `scroll.sh`'s flicks with the states
+changing as they come, and `idle.sh` keeps the stack open 30 s with them. The *before* below is
+Watch 1.0.3's code with the made-up phone alone added, the *after* this start with its baseline
+profile; each cell holds the medians, or their range, of two runs of the suite, the times counted
+from the system's start of the activity, which on the slowed emulator comes about a second before
+the app's own `onStart` in a cold start.
+
+| Measure, slowed 41 mm emulator | Before | After |
+|---|---|---|
+| System UI's janky frames over the zoom (FrameTimeline), cold / warm | 13–15 / 14, of 36–39 | 14–15 / 15, of 36–38 |
+| Traced openings whose screen changed during the zoom | 13 of 22 | 0 of 22 |
+| Traced openings whose first frame showed before the zoom ended | 21 of 22, an empty one | 15 of 22, the skeleton |
+| App's first frame (*Displayed*), cold / warm | 970 / 530 ms | 980 / 650 ms |
+| App inside the zoom, cold: main thread, RenderThread (shader compiles of it), frames | 144–171, 247–281 (69–142) ms, 6 | 135–161, 315–346 (157–169) ms, 2–5 |
+| App inside the zoom, warm: main thread, RenderThread (shader compiles of it), frames | 69, 315 (182) ms, 13 | 45, 404 (231) ms, 12 |
+| The phone's stack on screen, the phone answering in 300 ms, cold / warm | never confirmed: the stored stack at 1.3 / 0.6 s, as if current | 1.7 / 1.4 s |
+| The phone answering in 1.5 s, or never, cold | the stored stack at 1.25 s, as if current | the stored stack marked as last known at 3.0–3.1 s, then the answer if one comes |
+| Scroll, 16 flicks with the states changing: main thread CPU, janky frames | 680–960 ms, 44–53 % | 720–990 ms, 48–50 % |
+| Stack open 30 s with the states changing: frames, main thread CPU | 10–12, 97–142 ms | 10–12, 85–94 ms |
+
+Read it with the emulator in mind. Its GL compiles every shader anew in each new EGL context — at
+every cold start, and at every warm one, as the app's context goes when it leaves the screen — where
+a watch keeps them in its shader cache after the first time; so a first frame that draws more than
+the old empty one costs the emulator some hundred milliseconds of `shader_compile` that a watch pays
+once, which is the RenderThread's growth above and why the skeleton's first frame misses the zoom
+more often there. The system UI's janky frames over the zoom stay at the slowed emulator's floor
+whatever the app does, so they cannot tell whether the quieter start helps a watch's zoom; that is
+for a watch to show, traced the same way. What the emulator does show is the order: no opening's
+screen changes under the zoom any more, the app draws fewer frames and its main thread does less
+inside it, and the stack on screen is the phone's or says it is not.
 
 ### The watch face
 
@@ -2022,19 +2216,48 @@ front. Without a phone the stack would show nothing, so the measured build seeds
 the measured build can: the baseline profile plugin derives `nonMinifiedRelease` and
 `benchmarkRelease` from `release` and copies `src/release` into them, so the release build's twin of
 `DebugHooks` lives in `src/releaseHooks`, which the build script adds to `release` alone, and the
-two derived builds get `src/benchmark` instead — a `DebugHooks` that takes a phone as present once
-`files/benchmark_phone_in_range` exists, and `BenchmarkSeedReceiver`, exported behind
-`android.permission.DUMP` like the debug build's receivers, which writes that file and stores a
-content of every layout through `WatchContentStore`. The journeys send it with `am broadcast`, stop
-the process again so that a cold start stays cold, start the app through the widget's intent, wait
-for the first card, scroll the stack down and back up twice and open it from the widget once more
-while it shows; the benchmark measures the cold start to the stack, with the *Fully drawn* that
-`ReportDrawnWhen` in `WatchHome` reports once the stack is read. The phone's traps hold here too:
-the measured APK is `app.cue.launcher` signed with the debug key, so a release build has to leave
-the watch first, and the leftover of an interrupted run is `app.cue.launcher.watchbaselineprofile`.
-On the emulator, macrobenchmark's capture of each iteration takes about half a minute, and its
-`FrameTimingMetric` found no frames of the watch app, so the stack's scrolling is measured by
-`build/watch-perf/app.sh` instead, see [Watch performance](#watch-performance).
+two derived builds get `src/benchmark` instead — a `DebugHooks` that, once
+`files/benchmark_phone_in_range` exists, makes up only the phone's answers — the Data Layer's own
+calls all run, the node list falls back to a made-up phone, and its hello, its content and its Home
+Assistant states come from the hook — so the profile covers the real start path, and
+`BenchmarkSeedReceiver`, exported behind `android.permission.DUMP` like the debug build's receivers,
+which writes that file and stores a content of every layout, three of its cards with Home Assistant
+states, through `WatchContentStore`. The made-up phone answers the hello and the content after the
+delay the seed was given in milliseconds (`--el delay 1500`; 300 without it, never with -1), half
+each, and the states after 120 ms, one card's text and another's light changing as they come. The
+journeys send the seed with `am broadcast`, stop the process again so that a cold start stays cold,
+start the app through the widget's intent, wait for the first card, which follows the skeleton once
+the launch animation is over and the phone has answered, and in the second journey for its Home
+Assistant state, scroll the stack down and back up twice and open it from the widget once more while
+it shows; the benchmark measures the cold start to the stack, with the *Fully drawn* that
+`ReportDrawnWhen` in `WatchHome` reports once the skeleton has given way. The phone's traps hold
+here too: the measured APK is `app.cue.launcher` signed with the debug key, so a release build has
+to leave the watch first, and the leftover of an interrupted run is
+`app.cue.launcher.watchbaselineprofile`. On the emulator, macrobenchmark's capture of each iteration
+takes about half a minute, and its `FrameTimingMetric` found no frames of the watch app, so the
+stack's scrolling is measured by `build/watch-perf/app.sh` instead, see
+[Watch performance](#watch-performance). The made-up phone lives in `src/benchmark`'s
+`app.cue.launcher.watch.benchmark` package, with `DebugHooks` and `BenchmarkSeedReceiver` only
+delegating to it, so that the build leaves the three out of both generated files by name once
+`copyReleaseBaselineProfileIntoSrc` has written them (`benchmarkRule` in `watch/build.gradle.kts`);
+a class added there that a release build has too would be left out with them. Trap: the plugin's own
+`filter {}` (1.5.0) filters the baseline profile it merges but not the startup profile, which it
+then merges into the baseline profile it saves, so the benchmark's classes came back through it. No
+journey reaches the widget's render or the Data Layer listener, each of which starts a process of
+its own, so `watch/src/main/baselineProfiles/` adds them by hand with wildcard rules — the widget,
+the Data Layer, the glyphs, the codec, Glance and Remote Compose — which AGP merges with the
+generated profile into the APK. To check what a watch compiles, install a `benchmarkRelease` APK and
+run the commands below: `dumpsys package dexopt` then shows `status=speed-profile` rather than
+`verify`, and the dumped profile in `/data/misc/profman/` carries R8's names, which
+`watch/build/outputs/mapping/benchmarkRelease/mapping.txt` translates; uninstall `app.cue.launcher`
+afterwards.
+
+```bash
+adb -s <watch serial> shell am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE -n app.cue.launcher/androidx.profileinstaller.ProfileInstallReceiver
+adb -s <watch serial> shell cmd package compile -m speed-profile -f app.cue.launcher
+adb -s <watch serial> shell dumpsys package dexopt | grep -A3 '\[app.cue.launcher\]'
+adb -s <watch serial> shell cmd package dump-profiles --dump-classes-and-methods app.cue.launcher   # into /data/misc/profman/app.cue.launcher-primary.prof.txt
+```
 
 An emulator is treated as an untrusted device, so absolute timings from it mean nothing — only
 before/after comparisons do. Two things in the report mislead on first reading: whichever of the two

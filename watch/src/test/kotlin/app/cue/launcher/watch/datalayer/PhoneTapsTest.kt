@@ -18,16 +18,24 @@ class PhoneTapsTest {
 
     private class FakeChannel(
         val phone: suspend () -> String? = { "phone" },
+        var remembered: String? = null,
         val answer: suspend (String) -> ByteArray = { error("no answer set") },
+        val answerOf: suspend (node: String, path: String) -> ByteArray = { _, path -> answer(path) },
     ) : TapChannel {
         val requests = mutableListOf<String>()
+        val nodes = mutableListOf<String>()
         val opened = mutableListOf<String>()
 
-        override suspend fun phoneNode(): String? = phone()
+        override suspend fun phoneNode(fresh: Boolean): String? = remembered.takeUnless { fresh } ?: phone()
+
+        override fun forget(nodeId: String) {
+            if (remembered == nodeId) remembered = null
+        }
 
         override suspend fun request(nodeId: String, path: String, payload: ByteArray): ByteArray {
             requests += path
-            return answer(path)
+            nodes += nodeId
+            return answerOf(nodeId, path)
         }
 
         override suspend fun openOnPhone(nodeId: String, uri: String) {
@@ -65,6 +73,26 @@ class PhoneTapsTest {
 
         assertEquals(TapResult.Failed(TapFailure.PHONE_AWAY), taps(refusing).run(tap))
     }
+
+    @Test
+    fun `the remembered phone is asked without a lookup, and one gone is looked up once and replaced`() =
+        runBlocking {
+            val ok = reply(WatchTapResult.OK)
+            val remembered = FakeChannel(phone = { error("no lookup expected") }, remembered = "old", answer = { ok })
+            assertEquals(TapResult.Done, taps(remembered).run(tap))
+            assertEquals(listOf("old"), remembered.nodes)
+
+            val moved = FakeChannel(phone = { "new" }, remembered = "old", answerOf = { node, _ ->
+                if (node == "old") error("TARGET_NODE_NOT_CONNECTED") else ok
+            })
+            assertEquals(TapResult.Done, taps(moved).run(tap))
+            assertEquals(listOf("old", "new"), moved.nodes)
+            assertEquals(null, moved.remembered)
+
+            val same = FakeChannel(phone = { "old" }, remembered = "old", answer = { error("NOT_CONNECTED") })
+            assertEquals(TapResult.Failed(TapFailure.PHONE_AWAY), taps(same).run(tap))
+            assertEquals(listOf("old"), same.nodes) { "the same phone is not asked twice" }
+        }
 
     @Test
     fun `an answer that comes too late says the action may still have run`() = runBlocking {

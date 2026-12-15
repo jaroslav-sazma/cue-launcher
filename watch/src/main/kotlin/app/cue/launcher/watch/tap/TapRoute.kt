@@ -31,9 +31,10 @@ sealed interface TapRoute {
     data object RememberPlace : TapRoute
 }
 
-// The button's item as it was drawn, key included, which the phone checks against its own.
+// The button's item as it was drawn, key included, which the phone checks against its own; the
+// content's time of making is stamped on it as the tap is routed (TapRunner.routed).
 fun StackCard.tapOn(button: StackButton): WatchTap =
-    WatchTap(scenarioId = scenarioId, itemIndex = button.index, generatedAt = generatedAt, itemKey = button.key)
+    WatchTap(scenarioId = scenarioId, itemIndex = button.index, generatedAt = 0L, itemKey = button.key)
 
 fun routeOf(content: WatchContent?, tap: WatchTap): TapRoute {
     val entry = content?.entries?.firstOrNull { entry -> entry.scenarioId == tap.scenarioId }

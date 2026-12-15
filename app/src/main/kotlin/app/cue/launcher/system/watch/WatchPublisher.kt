@@ -9,6 +9,7 @@ import app.cue.launcher.engine.StateAspect
 import app.cue.launcher.engine.StateNeeds
 import app.cue.launcher.engine.SystemState
 import app.cue.launcher.engine.WatchEntry
+import app.cue.launcher.engine.WatchProjection
 import app.cue.launcher.engine.WatchWake
 import app.cue.launcher.engine.latestSavedPlace
 import app.cue.launcher.engine.savedPlaceOf
@@ -16,12 +17,13 @@ import app.cue.launcher.engine.watchBluetoothDevices
 import app.cue.launcher.engine.watchCalendarRange
 import app.cue.launcher.engine.watchLiveEntities
 import app.cue.launcher.engine.watchProjection
-import app.cue.launcher.engine.watchReplayStart
 import app.cue.launcher.engine.watchScenarios
 import app.cue.launcher.engine.watchStateNeeds
 import app.cue.launcher.engine.watchWakes
 import app.cue.launcher.wearcontract.WatchContent
 import app.cue.launcher.wearcontract.WearCodec
+import app.cue.launcher.wearcontract.horizonRefreshDue
+import app.cue.launcher.wearcontract.shownHash
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import java.security.MessageDigest
@@ -75,11 +77,14 @@ interface WatchPutMemory {
 }
 
 // inputs is what the content was made of, apart from the states measured for it; null when unknown.
-data class WatchPut(val hash: String, val at: Long, val inputs: String? = null)
+// drawn is what the widget can draw of it (drawnPart), encoded; null when unknown.
+data class WatchPut(val hash: String, val at: Long, val inputs: String? = null, val drawn: String? = null)
 
-// urgent tells whether it was put urgently; reachable what a wake learnt of the watch, if it asked.
+// put tells whether it was put at all, urgent whether urgently; reachable what a wake learnt of the
+// watch, if it asked.
 data class WatchPublication(
     val content: WatchContent? = null,
+    val put: Boolean = false,
     val urgent: Boolean = false,
     val reachable: Boolean? = null,
 )
@@ -117,13 +122,18 @@ enum class WatchTrigger {
 class WatchEncoded(val content: WatchContent, val bytes: ByteArray)
 
 // The phone evaluates, the watch only shows: one DataItem, put again only when what it holds
-// changed. A projection that differs from the last put only by a horizon that moved on is put once
-// an hour, not urgently, so the watch's horizon keeps up without a put on every event.
+// changed. A projection that differs from the last put only by a horizon that moved on is put again,
+// not urgently, only once the watch would take it (horizonRefreshDue), so the watch's horizon keeps
+// up without a put on every event. A put is urgent only when the widget draws something else of the
+// plan, or something else within WatchUrgency.DETAIL_MILLIS, or when the watch asked anything within the
+// last minute (watchActive), its app probably open; the rest the Data Layer delivers with its next
+// sync, and the app asks for the content as it opens anyway.
 class WatchPublisher(
     private val sources: WatchSources,
     private val sink: WatchSink,
     private val wakes: WatchWakeSwitches,
     private val memory: WatchPutMemory,
+    private val watchActive: () -> Boolean = { false },
     private val log: (String) -> Unit = {},
 ) {
 
@@ -133,6 +143,11 @@ class WatchPublisher(
     private var lastWake: WakeMark? = null
 
     private val liveCalendar = RecentCalendar { now -> sources.calendar(watchCalendarRange(now)) }
+
+    // The projection the last requests for Home Assistant states were answered from, kept for
+    // LIVE_ENTRIES_MILLIS while what it was made of stays (inputsOf) and no publication came since.
+    @Volatile
+    private var liveKept: LiveKept? = null
 
     // content is null when nothing was read: no watch was ever seen, no scenario is meant for one and
     // none was sent before, a notification changed nothing the content is made of, a wake measured
@@ -177,6 +192,7 @@ class WatchPublisher(
                 log("Wake left: it measured what the last one did")
                 return@coroutineScope NOTHING
             }
+            liveKept = null
             val calendar = if (readsCalendar(made.shown)) liveCalendar.fresh(now) else null
             val projection = watchProjection(
                 made.shown, activations, now, sources.zone(), measured, calendar, dismissed = dismissed,
@@ -184,9 +200,10 @@ class WatchPublisher(
             val encoded = capped(watchContentOf(projection, latestSavedPlace(activations, now)), log = log)
             val reachable = asking?.await()
             if (reachable == false) wakes.arm(WatchArming())
-            val put = put(encoded, last, inputs, wake = reachable != false)
+            // The answer to the watch's request carries the content already.
+            val put = put(encoded, last, inputs, mayHurry = trigger != WatchTrigger.REQUEST && reachable != false)
             lastWake = put.hash?.let { hash -> wake?.copy(hash = hash) }
-            WatchPublication(encoded.content, put.urgent, reachable)
+            WatchPublication(encoded.content, put.put, put.urgent, reachable)
         }
     }
 
@@ -219,24 +236,23 @@ class WatchPublisher(
     // The entries of the scenarios a tap or the watch app names, as the watch would show them now, each
     // with its scenario: made of those scenarios alone, in one projection measuring only what they
     // need; a scenario that does not show now has none. Nothing is put. live keeps only the scenarios
-    // that may show a Home Assistant state, for the watch app's requests every few seconds, and reads
-    // the calendar at most every LIVE_CALENDAR_MILLIS for them.
+    // that may show a Home Assistant state, for the watch app's requests every few seconds, reads the
+    // calendar at most every LIVE_CALENDAR_MILLIS for them, and keeps the projection (liveKept).
     suspend fun entriesNow(scenarioIds: Set<String>, live: Boolean = false): Map<String, Pair<Scenario, WatchEntry>> {
         val shown = watchScenarios(sources.scenarios())
             .filter { it.id in scenarioIds && (!live || mayShowLive(it)) }
         if (shown.isEmpty()) return emptyMap()
         val now = sources.now()
         val activations = sources.activations()
-        val calendar = when {
-            !readsCalendar(shown) -> null
-            live -> liveCalendar.read(now)
-            else -> liveCalendar.fresh(now)
-        }
-        val measured = measured(watchStateNeeds(shown))
         val dismissed = sources.dismissals(now)
-        val projection = watchProjection(
-            shown, activations, now, sources.zone(), measured, calendar, dismissed = dismissed,
-        )
+        val key = if (live) inputsOf(shown, activations, dismissed, now) else null
+        val projection = liveKept?.takeIf { it.key == key && now - it.at in 0 until LIVE_ENTRIES_MILLIS }?.projection
+            ?: project(shown, activations, dismissed, now, live).also { made ->
+                if (key != null) {
+                    liveKept = LiveKept(key, now, made)
+                    log("Entries for Home Assistant states made afresh")
+                }
+            }
         val byId = shown.associateBy(Scenario::id)
         return projection.entries
             .filter { it.isValidAt(now) }
@@ -245,32 +261,50 @@ class WatchPublisher(
             .toMap()
     }
 
+    private suspend fun project(
+        shown: List<Scenario>,
+        activations: List<Activation>,
+        dismissed: Map<String, Long>,
+        now: Long,
+        live: Boolean,
+    ): WatchProjection {
+        val calendar = when {
+            !readsCalendar(shown) -> null
+            live -> liveCalendar.read(now)
+            else -> liveCalendar.fresh(now)
+        }
+        val measured = measured(watchStateNeeds(shown))
+        return watchProjection(shown, activations, now, sources.zone(), measured, calendar, dismissed = dismissed)
+    }
+
     private suspend fun measured(needs: StateNeeds): SystemState =
         if (needs.aspects.isEmpty()) SystemState() else sources.measure(needs)
 
     // A content the watch already holds keeps the last put and only learns what it was made of; a
     // failed put forgets that, so the next notification builds again. hash is the content's, null
     // when the watch may not hold it.
-    private suspend fun put(encoded: WatchEncoded, last: WatchPut?, inputs: String?, wake: Boolean): Put {
+    private suspend fun put(encoded: WatchEncoded, last: WatchPut?, inputs: String?, mayHurry: Boolean): Put {
         val content = encoded.content
         val hash = hashOf(content)
         val changed = hash != last?.hash
-        if (last != null && !changed && content.generatedAt - last.at < HORIZON_REFRESH_MILLIS) {
+        if (last != null && !changed && !refreshDue(last, content)) {
             if (last.inputs != inputs) memory.remember(last.copy(inputs = inputs))
-            return Put(urgent = false, hash = hash)
+            return Put(put = false, urgent = false, hash = hash)
         }
-        val urgent = changed && wake
+        val urgent = changed && mayHurry && (watchActive() || WatchUrgency.drawsAnew(content, last))
         val accepted = sink.put(encoded.bytes, urgent)
         when {
-            accepted -> memory.remember(WatchPut(hash, content.generatedAt, inputs))
+            accepted -> memory.remember(WatchPut(hash, content.generatedAt, inputs, WatchUrgency.encodedDrawn(content)))
             last?.inputs != null -> memory.remember(last.copy(inputs = null))
         }
-        return Put(urgent = accepted && urgent, hash = hash.takeIf { accepted })
+        return Put(put = accepted, urgent = accepted && urgent, hash = hash.takeIf { accepted })
     }
 
     private class Made(val shown: List<Scenario>, val needs: StateNeeds, val last: WatchPut?)
 
-    private class Put(val urgent: Boolean, val hash: String?)
+    private class Put(val put: Boolean, val urgent: Boolean, val hash: String?)
+
+    private class LiveKept(val key: String, val at: Long, val projection: WatchProjection)
 
     // A wake that finds the inputs and the measured states of the last one, within a minute and with
     // its content still the one put, has nothing new to put.
@@ -297,8 +331,6 @@ class WatchPublisher(
     }
 
     companion object {
-        const val HORIZON_REFRESH_MILLIS = 3_600_000L
-
         // A DataItem holds 100 KB at most.
         const val MAX_CONTENT_BYTES = 90_000
 
@@ -306,29 +338,18 @@ class WatchPublisher(
 
         const val LIVE_CALENDAR_MILLIS = 30_000L
 
+        const val LIVE_ENTRIES_MILLIS = 20_000L
+
         private val NOTHING = WatchPublication()
 
         private val EMPTY_HASH = hashOf(WatchContent(generatedAt = 0L, horizonEnd = 0L))
 
-        // Without the moment it was made, with a start at the replay's own and an end at the horizon
-        // taken as those: a state that holds throughout starts a week back and ends at the horizon, so
-        // both move with every projection, yet the watch shows the same. A start that only passed
-        // now stays what it is.
-        fun hashOf(content: WatchContent): String {
-            val replayStart = watchReplayStart(content.generatedAt)
-            val stable = WatchContent(
-                protocolVersion = content.protocolVersion,
-                generatedAt = 0L,
-                horizonEnd = 0L,
-                entries = content.entries.map { entry ->
-                    entry.copy(
-                        validFrom = if (entry.validFrom == replayStart) REPLAY_START else entry.validFrom,
-                        validUntil = if (entry.validUntil == content.horizonEnd) HORIZON else entry.validUntil,
-                    )
-                },
-            )
-            return sha256(WearCodec.encode(WatchContent.serializer(), stable))
-        }
+        // The watch's own notion of the same content, so the two sides agree on what is unchanged.
+        fun hashOf(content: WatchContent): String = content.shownHash()
+
+        // The last put's horizon, as far ahead of it as this content's is of this one.
+        internal fun refreshDue(last: WatchPut, content: WatchContent): Boolean =
+            horizonRefreshDue(last.at + (content.horizonEnd - content.generatedAt), content.generatedAt)
 
         // The entries come in the queue's order, so the ones dropped are the last the watch would show.
         fun capped(content: WatchContent, limit: Int = MAX_CONTENT_BYTES, log: (String) -> Unit = {}): WatchEncoded {
@@ -382,8 +403,5 @@ class WatchPublisher(
 
         private fun sha256(bytes: ByteArray): String =
             MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-
-        private const val HORIZON = -1L
-        private const val REPLAY_START = -2L
     }
 }

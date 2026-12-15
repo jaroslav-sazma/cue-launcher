@@ -102,6 +102,14 @@ class WatchContentTest {
     }
 
     @Test
+    fun `a content of another protocol that parses whole is a mismatch too`() {
+        val version = WearProtocol.VERSION - 1
+        val older = WearCodec.encode(WatchContent.serializer(), content.copy(protocolVersion = version))
+
+        assertEquals(WatchContentRead.Mismatch(PeerCompatibility.PEER_OUTDATED), readWatchContent(older))
+    }
+
+    @Test
     fun `a payload that is not a content is unreadable`() {
         listOf("", "{}", "[]", """{"protocolVersion":1}""", """{"protocolVersion":1,"generatedAt":"x"}""")
             .forEach { payload ->
@@ -128,6 +136,37 @@ class WatchContentTest {
         assertEquals(tap, WearCodec.decode(WatchTap.serializer(), WearCodec.encode(WatchTap.serializer(), tap)))
         val requestBytes = WearCodec.encode(WatchContentRequest.serializer(), request)
         assertEquals(request, WearCodec.decode(WatchContentRequest.serializer(), requestBytes))
+    }
+
+    @Test
+    fun `a request naming the content the phone would send is answered unchanged, any other with the content`() {
+        val held = content.shownHash()
+        val moved = content.copy(generatedAt = 1_100L, horizonEnd = 2_100L)
+
+        val unchanged = watchContentAnswer(WatchContentRequest(shown = held), moved)
+        assertTrue(answersUnchanged(unchanged, held))
+        assertFalse(answersUnchanged(unchanged, "other"))
+        assertFalse(answersUnchanged(unchanged, null))
+        assertEquals(WatchContentRead.Unreadable, readWatchContent(unchanged))
+
+        val renamed = content.copy(entries = content.entries.map { it.copy(name = "Renamed") })
+        listOf(
+            watchContentAnswer(WatchContentRequest(shown = held), renamed) to renamed,
+            watchContentAnswer(WatchContentRequest(), moved) to moved,
+            watchContentAnswer(null, moved) to moved,
+        ).forEach { (answer, sent) ->
+            assertFalse(answersUnchanged(answer, held))
+            assertEquals(WatchContentRead.Current(sent), readWatchContent(answer))
+        }
+    }
+
+    @Test
+    fun `an older watch's request reads without the content it holds, and a newer field is ignored`() {
+        val older = WearCodec.decode(WatchContentRequest.serializer(), """{"protocolVersion":1}""".encodeToByteArray())
+        val newer = """{"protocolVersion":1,"shown":"abc","later":true}""".encodeToByteArray()
+
+        assertEquals(WatchContentRequest(), older)
+        assertEquals(WatchContentRequest(shown = "abc"), WearCodec.decode(WatchContentRequest.serializer(), newer))
     }
 
     @Test

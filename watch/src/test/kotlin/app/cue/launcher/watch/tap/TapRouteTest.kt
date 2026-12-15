@@ -123,7 +123,7 @@ class TapRouteTest {
         val card = stackAt(content, now = 1L).single()
 
         assertEquals(
-            WatchTap(scenarioId = "door", itemIndex = 1, generatedAt = 1L, itemKey = "k1"),
+            WatchTap(scenarioId = "door", itemIndex = 1, generatedAt = 0L, itemKey = "k1"),
             card.tapOn(card.buttons[1]),
         )
     }

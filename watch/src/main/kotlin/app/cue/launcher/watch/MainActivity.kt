@@ -8,7 +8,9 @@ import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import app.cue.launcher.watch.home.HomeModel
 import app.cue.launcher.watch.home.WatchHome
 import app.cue.launcher.watch.stack.LIVE_FAST_MILLIS
 import app.cue.launcher.watch.stack.StackRequest
@@ -28,13 +30,26 @@ class MainActivity : ComponentActivity() {
     // that shows one and after the phone's answer to it.
     private val fastUntil = MutableStateFlow(0L)
 
+    // Whether the launch animation of this start is over: the screen takes the phone's answer, asks
+    // for Home Assistant states and lets its placeholders shimmer only then (StartGate).
+    private val entered = MutableStateFlow(false)
+
     private val handler = Handler(Looper.getMainLooper())
     private var holdingRedraws = false
-    private val releaseLate = Runnable { releaseRedraws("hold's limit") }
+    private val releaseLate = Runnable { enter("hold's limit") }
+
+    // Trap: a recreation — the font size or the language changed — runs no launch animation, and
+    // onEnterAnimationComplete may never come; its first start is entered at once.
+    private var restored = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val model = ViewModelProvider(this)[HomeModel::class.java]
+        restored = model.attach()
         val graph = (application as WatchApplication).graph
+        // Read for the first frame, which the launch animation shows: only the templates, never the
+        // content, which is read once the phone's answer has been taken.
+        model.prepare { graph.contentStore.shapeNow(System.currentTimeMillis()) }
         val taps = TapSession(graph.tapRunner, this, lifecycleScope)
         // Back, the swipe included, closes the app onto the watch face rather than the carousel the
         // widget opened it from. The dialogs are windows of their own and keep their back. Trap: the
@@ -48,7 +63,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             WatchTheme {
                 RedrawStaleWidget()
-                WatchHome(graph.phoneLink, graph.contentStore, graph.haStates, requests, fastUntil) { card, button ->
+                val (link, store) = graph.phoneLink to graph.contentStore
+                WatchHome(model, link, store, graph.haStates, requests, fastUntil, entered) { card, button ->
                     taps.start(card.tapOn(button)) {
                         if (card.haLive) fastUntil.value = SystemClock.elapsedRealtime() + LIVE_FAST_MILLIS
                     }
@@ -60,6 +76,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (restored) {
+            restored = false
+            entered.value = true
+            return
+        }
+        entered.value = false
         holdingRedraws = true
         WidgetRedraws.hold(this)
         handler.postDelayed(releaseLate, WidgetRedraws.HOLD_MAX_MILLIS)
@@ -67,7 +89,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onEnterAnimationComplete() {
         super.onEnterAnimationComplete()
-        releaseRedraws("animation's end")
+        enter("animation's end")
+    }
+
+    private fun enter(reason: String) {
+        entered.value = true
+        releaseRedraws(reason)
     }
 
     override fun onStop() {

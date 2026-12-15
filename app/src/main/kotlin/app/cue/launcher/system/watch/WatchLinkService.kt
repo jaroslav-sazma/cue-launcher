@@ -4,6 +4,7 @@ import app.cue.launcher.BuildConfig
 import app.cue.launcher.CueApplication
 import app.cue.launcher.wearcontract.HelloRequest
 import app.cue.launcher.wearcontract.PeerCompatibility
+import app.cue.launcher.wearcontract.WatchContentRequest
 import app.cue.launcher.wearcontract.WatchHaReply
 import app.cue.launcher.wearcontract.WatchHaRequest
 import app.cue.launcher.wearcontract.WatchOpenReply
@@ -29,11 +30,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 // lists, or when the watch app's capability comes or goes, and unbound about 1.5 s later; a phone
 // without a watch never wakes for it. Each is one short step, done before the callback returns or
 // before the task it returns completes, so nothing of it outlives the binding: a hello marks the
-// watch seen and arms the wakes its scenarios need, a content request is answered with a freshly
-// measured content, a tap runs the item it names and answers with the result, a place the watch read
-// is saved for the item that remembers it, a request for a link answers with a token, a request for
-// Home Assistant states reads them once, a capability arms or disarms the wakes. The callbacks come
-// on the service's own thread, never the main one, which Bluetooth's measurement needs free.
+// watch seen and arms the wakes its scenarios need, a content request arms them too and is answered
+// with a freshly measured content, or that it is the one the watch holds, a tap runs the item it
+// names and answers with the result, a place the watch read is saved for the item that remembers
+// it, a request for a link answers with a token, a request for Home Assistant states reads them
+// once, a capability arms or disarms the wakes. The callbacks come on the service's own thread,
+// never the main one, which Bluetooth's measurement needs free.
 class WatchLinkService : WearableListenerService() {
 
     private val graph get() = (applicationContext as? CueApplication)?.graph
@@ -43,7 +45,7 @@ class WatchLinkService : WearableListenerService() {
             ?.also { helloFrom(request) }
             ?.let(Tasks::forResult)
 
-        WearPaths.CONTENT_REQUEST -> content()
+        WearPaths.CONTENT_REQUEST -> content(request)
 
         WearPaths.TAP -> tap(request)
 
@@ -117,12 +119,15 @@ class WatchLinkService : WearableListenerService() {
         runBlocking { withTimeoutOrNull(HELLO_BUDGET_MS) { graph.watchMirror.watchHello(compatible) } }
     }
 
-    private fun content(): Task<ByteArray>? {
+    // A payload that is no request of this protocol is answered with the content, as before the
+    // request carried anything.
+    private fun content(request: ByteArray): Task<ByteArray>? {
         val graph = graph ?: return null
+        val ask = WearCodec.decode(WatchContentRequest.serializer(), request)
         val answer = TaskCompletionSource<ByteArray>()
         graph.processScope.launch {
             try {
-                val content = withTimeoutOrNull(STEP_BUDGET_MS) { graph.watchMirror.answerRequest() }
+                val content = withTimeoutOrNull(STEP_BUDGET_MS) { graph.watchMirror.answerRequest(ask) }
                 if (content != null) answer.trySetResult(content)
             } finally {
                 answer.trySetException(IllegalStateException("No content within $STEP_BUDGET_MS ms"))

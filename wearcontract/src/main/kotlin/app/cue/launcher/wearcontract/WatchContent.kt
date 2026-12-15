@@ -147,11 +147,36 @@ data class WatchProgressMark(
     val semantic: WatchSemantic = WatchSemantic.UNSPECIFIED,
 )
 
-// The watch's list screen asks for a freshly evaluated content; the answer is a WatchContent.
+// The watch's list screen asks for a freshly evaluated content; the answer is a WatchContent, or,
+// when shown is the shownHash of the content the phone would send, a WatchContentUnchanged. The
+// watch names the content it holds only while it would keep that one against a content that shows
+// the same (keepsStoredHorizon); a phone that does not know the field sends the content.
 @Serializable
 data class WatchContentRequest(
     val protocolVersion: Int = WearProtocol.VERSION,
+    val shown: String? = null,
 )
+
+// Not a WatchContent, which it lacks the fields of, so a watch that sent no shown never stores it.
+@Serializable
+data class WatchContentUnchanged(
+    val protocolVersion: Int = WearProtocol.VERSION,
+    val unchanged: String,
+)
+
+// The answer the phone gives a request: the content's bytes, or that it is the one the watch holds.
+fun watchContentAnswer(request: WatchContentRequest?, content: WatchContent): ByteArray {
+    val hash = request?.shown?.takeIf { it == content.shownHash() }
+    return if (hash != null) {
+        WearCodec.encode(WatchContentUnchanged.serializer(), WatchContentUnchanged(unchanged = hash))
+    } else {
+        WearCodec.encode(WatchContent.serializer(), content)
+    }
+}
+
+// Whether an answer says the content named in the request (shown) is still the phone's.
+fun answersUnchanged(answer: ByteArray, shown: String?): Boolean =
+    shown != null && WearCodec.decode(WatchContentUnchanged.serializer(), answer)?.unchanged == shown
 
 sealed interface WatchContentRead {
 
@@ -174,16 +199,21 @@ private const val CLOCK_TOLERANCE_MILLIS = 5 * 60_000L
 @Serializable
 private data class Versioned(val protocolVersion: Int)
 
-// The version is read on its own first, so a content of another version whose entries this one
-// cannot parse still says which side is behind.
+// Read as a content of this version first, the common case, and for its version alone only when that
+// fails, so a content of another version whose entries this one cannot parse still says which side
+// is behind.
 fun readWatchContent(bytes: ByteArray): WatchContentRead {
+    WearCodec.decode(WatchContent.serializer(), bytes)?.let { content ->
+        val compatibility = compatibilityWith(content.protocolVersion)
+        return if (compatibility == PeerCompatibility.COMPATIBLE) {
+            WatchContentRead.Current(content)
+        } else {
+            WatchContentRead.Mismatch(compatibility)
+        }
+    }
     val compatibility = WearCodec.decode(Versioned.serializer(), bytes)?.protocolVersion?.let(::compatibilityWith)
     return when (compatibility) {
-        null -> WatchContentRead.Unreadable
-        PeerCompatibility.COMPATIBLE -> WearCodec.decode(WatchContent.serializer(), bytes)
-            ?.let(WatchContentRead::Current)
-            ?: WatchContentRead.Unreadable
-
+        null, PeerCompatibility.COMPATIBLE -> WatchContentRead.Unreadable
         else -> WatchContentRead.Mismatch(compatibility)
     }
 }

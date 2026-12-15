@@ -3,6 +3,7 @@ package app.cue.launcher.watch.datalayer
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import androidx.concurrent.futures.await
 import androidx.core.net.toUri
@@ -17,6 +18,7 @@ import app.cue.launcher.wearcontract.WearCapabilities
 import app.cue.launcher.wearcontract.WearCodec
 import app.cue.launcher.wearcontract.WearPaths
 import app.cue.launcher.wearcontract.WearProtocol
+import app.cue.launcher.wearcontract.answersUnchanged
 import app.cue.launcher.wearcontract.compatibilityWith
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Node
@@ -25,6 +27,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -33,8 +38,9 @@ sealed interface PhoneState {
 
     data object NotConnected : PhoneState
 
-    // certain is false when a phone only let the hello time out: the app screen offers the install,
-    // but the widget keeps what it knew.
+    // certain is false when a phone only let the hello time out: it may run Cue: and be slow or
+    // asleep, so the app's screen says the phone is not answering and offers to try again, and the
+    // widget keeps what it knew. The install is offered only to a phone that refused the hello.
     data class AppMissing(val nodeId: String, val certain: Boolean = true) : PhoneState
 
     data class Mismatch(val nodeId: String, val compatibility: PeerCompatibility) : PhoneState
@@ -42,9 +48,11 @@ sealed interface PhoneState {
     data class Connected(val nodeId: String) : PhoneState
 }
 
+class PhoneAnswer(val state: PhoneState, val contents: List<ByteArray>)
+
 // Every call into Play services catches whatever it throws, ApiException or not: a failing Data
 // Layer must leave the phone unknown, never crash the app.
-@Suppress("TooGenericExceptionCaught")
+@Suppress("TooGenericExceptionCaught", "TooManyFunctions")
 @SingleIn(AppScope::class)
 @Inject
 class PhoneLink(
@@ -53,24 +61,82 @@ class PhoneLink(
     private val peerStatus: PeerStatusStore,
 ) {
 
-    // As the app comes to the front: first the content the Data Layer holds from the phone's last put,
-    // which came while nothing here ran, then a fresh one from a connected phone that speaks this
-    // protocol. Whatever is newer is stored and the widget asked to draw it, as it is when the hello
-    // told something new about the phone's app.
-    suspend fun refreshContent(state: PhoneState) {
-        val learnt = peerStatus.record(statusOf(state))
-        val caughtUp = catchUp()
-        val fresh = (state as? PhoneState.Connected)?.let { requestContent(it.nodeId) } == true
-        if (learnt || caughtUp || fresh) redrawWidget(application)
+    @Volatile
+    private var connected: Pair<PhoneState.Connected, Long>? = null
+
+    @Volatile
+    private var phone: String? = null
+
+    @Volatile
+    private var reach: Boolean? = null
+
+    // As the app comes to the front: the phone's state, then the content the Data Layer holds from
+    // the phone's last put, which came while nothing here ran, and a fresh one from a connected phone
+    // that speaks this protocol. Nothing is stored yet: the app's screen takes it (take) only once the
+    // launch animation is over (StartGate). The request names the content the store will hold once
+    // the caught-up one is taken, and a phone that still shows the same answers only that it does.
+    suspend fun ask(): PhoneAnswer = coroutineScope {
+        val caughtUp = async { caughtUp() }
+        val state = probe()
+        val fresh = (state as? PhoneState.Connected)?.let { connected ->
+            contentOf(connected.nodeId, store.heldShownHash(caughtUp.await(), System.currentTimeMillis()))
+        }
+        PhoneAnswer(state, caughtUp.await() + listOfNotNull(fresh))
     }
 
-    // Whether a phone is in range at all, for the widget's render: one query, no hello, so the phone
-    // is not woken. Which app it runs the widget takes from what was learnt before. Null when the
-    // Data Layer did not answer: that proves no phone gone, so the widget keeps the scenarios.
+    // Whatever is newer is stored and the widget asked to draw it when what it draws changed, as it is
+    // when the hello told something new about the phone's app; a content that shows the same as the
+    // stored one does neither (WatchContentStore).
+    suspend fun take(answer: PhoneAnswer): PhoneState {
+        val state = answer.state
+        connected = (state as? PhoneState.Connected)?.let { it to SystemClock.elapsedRealtime() }
+        phone = (state as? PhoneState.Connected)?.nodeId?.takeIf { it != DEBUG_NODE }
+        val learnt = peerStatus.record(statusOf(state))
+        var changed = false
+        answer.contents.forEach { changed = store.store(it) || changed }
+        if (learnt || changed) redrawWidget(application)
+        return state
+    }
+
+    // The screen came back on while the app stayed started (ScreenOn): the phone puts a change it
+    // thinks the widget would not draw without urgency, so a card's text may have changed meanwhile.
+    // One content request naming the stored content, nearly always answered that it is still the
+    // phone's; a changed one is stored at once, as no launch animation runs, and the list follows it.
+    suspend fun refresh(nodeId: String) {
+        val content = contentOf(nodeId, store.heldShownHash(emptyList(), System.currentTimeMillis())) ?: return
+        if (store.store(content)) redrawWidget(application)
+    }
+
+    // A connected phone's answer taken less than RECENT_MILLIS ago, which a start takes as current and
+    // asks nothing anew: the app came back from its own place screen or a moment away. The content
+    // the phone put meanwhile is stored by the listener as it comes.
+    fun recentAnswer(): PhoneState.Connected? = connected?.let { (state, at) ->
+        state.takeIf { SystemClock.elapsedRealtime() - at in 0 until RECENT_MILLIS }
+    }
+
+    // The phone the last answer came from, which a tap asks first (PhoneTaps), until a request to it
+    // fails.
+    internal fun rememberedPhone(): String? = phone
+
+    internal fun forgetPhone(nodeId: String) {
+        if (phone == nodeId) phone = null
+    }
+
+    // The phone's capability came or went (WatchListenerService): what the widget's next render takes.
+    fun reached(inRange: Boolean) {
+        reach = inRange
+        if (!inRange) phone = null
+    }
+
+    // Whether a phone is in range at all, for the widget's render: what the capability last said, or
+    // with nothing heard since the process started one query, no hello, so the phone is not woken.
+    // Which app it runs the widget takes from what was learnt before. Null when the Data Layer did
+    // not answer: that proves no phone gone, so the widget keeps the scenarios.
     suspend fun phoneInRange(): Boolean? = DebugHooks.phoneInRange(application)
+        ?: reach
         ?: withTimeoutOrNull(REACH_TIMEOUT_MS) {
             try {
-                phoneCandidates().isNotEmpty()
+                phoneCandidates().isNotEmpty().also { reach = it }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (failure: Exception) {
@@ -82,9 +148,9 @@ class PhoneLink(
     // After the phone refused a tap as made on content it has changed since: the content anew from a
     // phone in range, and the widget asked to draw it.
     suspend fun refreshAfterTap() {
-        val node = withTimeoutOrNull(REACH_TIMEOUT_MS) {
+        val node = phone ?: withTimeoutOrNull(REACH_TIMEOUT_MS) {
             try {
-                phoneCandidates().firstOrNull()
+                phoneCandidates().firstOrNull()?.id
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (failure: Exception) {
@@ -92,21 +158,15 @@ class PhoneLink(
                 null
             }
         } ?: return
-        if (requestContent(node.id)) redrawWidget(application)
+        val content = contentOf(node) ?: return
+        if (store.store(content)) redrawWidget(application)
     }
 
-    private fun statusOf(state: PhoneState): PeerStatus = when (state) {
-        is PhoneState.Connected -> PeerStatus.READY
-        is PhoneState.AppMissing -> if (state.certain) PeerStatus.APP_MISSING else PeerStatus.UNKNOWN
-        is PhoneState.Mismatch -> peerStatusOf(state.compatibility)
-        PhoneState.Checking, PhoneState.NotConnected -> PeerStatus.UNKNOWN
-    }
-
-    private suspend fun catchUp(): Boolean = try {
+    private suspend fun caughtUp(): List<ByteArray> = try {
         val uri = Uri.Builder().scheme(WEAR_SCHEME).path(WearPaths.CONTENT).build()
         val items = Wearable.getDataClient(application).getDataItems(uri).await()
         try {
-            items.mapNotNull { it.data }.map { store.store(it) }.any { it }
+            items.mapNotNull { it.data }
         } finally {
             items.release()
         }
@@ -114,30 +174,34 @@ class PhoneLink(
         throw cancellation
     } catch (failure: Exception) {
         Log.w(TAG, "The stored content could not be read", failure)
-        false
+        emptyList()
     }
 
-    private suspend fun requestContent(nodeId: String): Boolean = withTimeoutOrNull(CONTENT_TIMEOUT_MS) {
-        try {
-            val request = WearCodec.encode(WatchContentRequest.serializer(), WatchContentRequest())
-            val bytes = Wearable.getMessageClient(application)
-                .sendRequest(nodeId, WearPaths.CONTENT_REQUEST, request)
-                .await()
-            store.store(bytes)
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (failure: Exception) {
-            Log.i(TAG, "No content from the phone: ${failure.javaClass.simpleName}")
-            false
+    // Null as well when the phone answered that the content named (shown) is still its own.
+    private suspend fun contentOf(nodeId: String, shown: String? = null): ByteArray? {
+        val request = WearCodec.encode(WatchContentRequest.serializer(), WatchContentRequest(shown = shown))
+        val answer = withTimeoutOrNull(CONTENT_TIMEOUT_MS) {
+            try {
+                application.sendRequest(nodeId, WearPaths.CONTENT_REQUEST, request)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (failure: Exception) {
+                Log.i(TAG, "No content from the phone: ${failure.javaClass.simpleName}")
+                null
+            }
         }
-    } ?: false
+        val unchanged = answer != null && answersUnchanged(answer, shown)
+        if (unchanged) Log.i(TAG, "Content unchanged on the phone")
+        return answer.takeUnless { unchanged }
+    }
 
     // Capabilities first, then every connected node: on the emulator pair capabilities never
     // resolve, and only a hello answered proves Cue: is installed on the phone anyway.
     suspend fun probe(): PhoneState = try {
         if (DebugHooks.phoneInRange(application) == true) return PhoneState.Connected(DEBUG_NODE)
         val phones = phoneCandidates()
-        val hellos = phones.map { node -> node to hello(node) }
+        reach = phones.isNotEmpty()
+        val hellos = coroutineScope { phones.map { node -> async { node to hello(node) } }.awaitAll() }
         val answered = hellos.mapNotNull { (node, hello) -> (hello as? Hello.Answered)?.let { node to it.reply } }
         val compatible = answered.firstOrNull { (_, reply) ->
             compatibilityWith(reply.protocolVersion) == PeerCompatibility.COMPATIBLE
@@ -184,15 +248,15 @@ class PhoneLink(
             .await()
             .nodes
         val nodes = capable.ifEmpty { Wearable.getNodeClient(application).connectedNodes.await() }
+            .ifEmpty { DebugHooks.phoneNodes(application) }
         return nodes.sortedByDescending { it.isNearby }
     }
 
     private suspend fun hello(node: Node): Hello = withTimeoutOrNull(HELLO_TIMEOUT_MS) {
         val request = HelloRequest(versionCode = BuildConfig.VERSION_CODE.toLong())
         try {
-            val bytes = Wearable.getMessageClient(application)
-                .sendRequest(node.id, WearPaths.HELLO, WearCodec.encode(HelloRequest.serializer(), request))
-                .await()
+            val hello = WearCodec.encode(HelloRequest.serializer(), request)
+            val bytes = application.sendRequest(node.id, WearPaths.HELLO, hello)
             WearCodec.decode(HelloReply.serializer(), bytes)?.let(Hello::Answered) ?: Hello.Refused
         } catch (cancellation: CancellationException) {
             throw cancellation
@@ -216,7 +280,20 @@ class PhoneLink(
         const val REMOTE_TIMEOUT_MS = 10_000L
         const val CONTENT_TIMEOUT_MS = 10_000L
         const val REACH_TIMEOUT_MS = 2_000L
+        const val RECENT_MILLIS = 60_000L
         const val DEBUG_NODE = "debug"
         const val WEAR_SCHEME = "wear"
     }
 }
+
+private fun statusOf(state: PhoneState): PeerStatus = when (state) {
+    is PhoneState.Connected -> PeerStatus.READY
+    is PhoneState.AppMissing -> if (state.certain) PeerStatus.APP_MISSING else PeerStatus.UNKNOWN
+    is PhoneState.Mismatch -> peerStatusOf(state.compatibility)
+    PhoneState.Checking, PhoneState.NotConnected -> PeerStatus.UNKNOWN
+}
+
+// A benchmark build's made-up phone answers in place of the Data Layer (DebugHooks).
+private suspend fun Application.sendRequest(nodeId: String, path: String, payload: ByteArray): ByteArray =
+    DebugHooks.phoneAnswer(this, path, payload)
+        ?: Wearable.getMessageClient(this).sendRequest(nodeId, path, payload).await()
