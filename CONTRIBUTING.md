@@ -10,6 +10,7 @@ it or help with a release; what the launcher does and how to use it is in the [R
 - [Rules the code follows](#rules-the-code-follows)
 - [Project structure](#project-structure)
 - [Working on each part](#working-on-each-part)
+  - [Home Assistant icons on the phone](#home-assistant-icons-on-the-phone)
   - [The watch launcher](#the-watch-launcher)
   - [The watch face](#the-watch-face)
   - [The TV launcher](#the-tv-launcher)
@@ -397,6 +398,47 @@ section says it has to do. Those that bind a port run outside the sandbox.
 
 Each part below has its design notes, the traps of its emulator and the commands that try it out.
 Its paths are relative as under [Where is what](#where-is-what).
+
+### Home Assistant icons on the phone
+
+A Home Assistant button without an icon of its own draws the glyph Home Assistant's frontend would:
+`haStateGlyphs` in `:engine`'s `HaIconTable.kt` follows the frontend's order over the table that
+`frontend/get_icons` returns (`HaIconReader`, stored as `ha_icons.json` in `noBackupFilesDir`) and
+the entity's `device_class` and `icon` attributes. Those two are configuration, not state, so
+`HaIconAttributeStore` keeps them beside the table in `ha_icon_attributes.json` under the instance's
+digest, but only for the entities a reader names as icon entities: `HaStateReader.read` takes
+`iconEntities`, which the tiles pass through `observeTileStates` (the engine's `haGlyphRefs`) and
+`WatchHaStates` as the glyph entities of the cards it answers, while a condition's read, the event
+gate's included, passes none. The digest is taken before the read goes out and `remember` drops an
+answer read under another one; read under another instance or none, the file goes, removing the
+connection on the Home Assistant screen deletes it, and each write drops the entities no scenario
+draws a Home Assistant glyph for any more. A write goes to disk under `NonCancellable` before the
+readers see it. States are never stored. Whether a glyph can change with the state at all is one
+pure rule, `haGlyphFollowsState` in `HaGlyphRules.kt`: a domain that only runs (`STATELESS_DOMAINS`)
+or an `icon` attribute never does, a table that does not cover the domain or attributes not known
+yet may, and otherwise the whole lists of glyphs the table gives for every state it names, and for
+none, are compared, since the font may lack the first. A script is in `STATELESS_DOMAINS` although a
+running one draws `script-text-play` on the phone: it is drawn at once and changes when the state
+lands. `haItemGlyphFollowsState` adds that an icon the user or the event chose never follows.
+
+The tiles read through `HaStateSource.observeTileStates`, whose `HaTileStates` tells an entity still
+awaited in this collection (`pending`) from one Home Assistant answered without a state
+(`unavailable`, with `unavailable` or `unknown`), which `values` leaves out, so the texts resolve as
+before. `HaStateReader` marks pending every entity without a fresh answer while Home Assistant is
+set up, and empties the set when the read lands, fails or passes `PENDING_MILLIS` (3 s); a read that
+lands later still replaces the neutral glyph. The queue entry carries `haPending` and
+`haUnavailable`: a pending entity whose glyph follows the state draws `GlyphPlaceholder`
+(`feature/home/TemplateGlyphPlaceholder.kt`, sized and timed by `Tokens.GlyphPlaceholder`) inside
+the unchanged chip, an unavailable one the table's glyph for that state at
+`Tokens.Template.DISABLED_CONTENT_OPACITY`, as the frontend draws it in `--state-unavailable-color`,
+with *Unavailable* as the chip's state description, since grey alone tells TalkBack nothing, and a
+settled entity without either `mdi:home-assistant`. The placeholder carries the glyph's content
+description, so an icon-only chip keeps its name while it waits. The glyph's ink animates with the
+motion scheme's default effects, so an accent read after the glyph fades in. The builder's preview
+passes neither set and never waits. `HaGlyphRulesTest`, `HaStateReaderTest`,
+`HaIconAttributeStoreTest` and `TemplateContentTest` pin it. To see the placeholder on the emulator,
+start the mock in `build/mock-ha` with `STATES_DELAY=4000`, which holds every state read back four
+seconds.
 
 ### The watch launcher
 
@@ -859,13 +901,19 @@ addresses and home-network rule — together with the icon table (`HaIconReader.
 stored one, or one read within a second, a read cut off counting as failed for a minute so that the
 next requests do not start it again), and answers each item whose key it still has with the glyphs
 its state draws on the phone's tile, the state itself, whether the tile accents it, and the texts
-and labels with the states filled in (`watchLiveEntry`). Its log has counts and milliseconds, never
-an entity or a state. The watch empties an answer 10 seconds old at the shortest wait and as much
-later as the wait has grown, 7 seconds past the next request's due time (`LIVE_MAX_AGE_MILLIS`), and
-without one shows the card as pushed: the neutral glyph, no state and `–` in the texts. Until the
-first answer that asked for a card since the start, or the first request that fails, each keyed item
-of a `haLive` card holds Wear's placeholder for its state line, and a text or label with the dash
-one in its place (`StackCard.livePending`). Every answer restarts the age, but the screen follows
+and labels with the states filled in (`watchLiveEntry`). It waits for the read 2 seconds at most: a
+slower Home Assistant is answered with what reads of the last 30 seconds left
+(`HaStateReader.known`) and an entity without one goes without a state, while the read itself goes
+on in the process scope for 8 seconds at most, so the next request answers with its states, and a
+request that comes while it is on waits for it rather than starting another. Its log has counts and
+milliseconds, never an entity or a state, and says when the read was still on. The watch empties an
+answer 10 seconds old at the shortest wait and as much later as the wait has grown, 7 seconds past
+the next request's due time (`LIVE_MAX_AGE_MILLIS`), and without one shows the card as pushed: the
+neutral glyph, no state and `–` in the texts. Until an answer that asked for a card, a request for
+it that failed, or 3 seconds after the first request for it went (`LIVE_PENDING_MILLIS`), whichever
+comes first, each keyed item of a `haLive` card holds Wear's placeholder for its state line, and a
+text or label with the dash one in its place (`StackCard.livePending`); an answer that comes later
+still takes the neutral glyph's place. Every answer restarts the age, but the screen follows
 only what it shows (`LiveShown`), so an answer that repeats the last one recomposes no card, and one
 that changes a card recomposes that card alone, as an unchanged `StackCard` compares equal; a glyph
 the answer changes is traced anew, the old one staying until the new one is ready (`rememberGlyph`,
@@ -876,6 +924,24 @@ log shows a `GET /api/states/<entity>` after 3, 6 and then every 12 seconds whil
 front and the state stays, none once it is left or with `adb shell input keyevent KEYCODE_SLEEP`,
 and one at once after `KEYCODE_WAKEUP`; the phone's `CueWatch` log counts each answer, its cards and
 its milliseconds, and the watch's `CueWatchHa` logs a request that got none.
+
+A glyph no state changes reaches the watch for real: the publisher hands `watchProjection` the table
+and attributes it reads from disk alone (`WatchSources.haIcons`, through `HaIconReader.stored` and
+`HaIconAttributeStore.stored`), never from the instance, and `watchItem` pushes the glyph of a
+scene, a button or an entity with an `icon` attribute, while one that follows the state
+(`haItemGlyphFollowsState`) keeps the neutral glyph and, for an entity followed live, carries
+`glyphFromState`. The watch app draws `GlyphPlaceholder`, with the glyph's content description, in
+its place while the card is `livePending` (`glyphPending`); the widget draws the pushed glyphs as
+they are. An item whose entity's state the watch shows under it carries `showsState`, and only such
+an item holds a placeholder for its state line (`statePending`), so a scene's or a script's label
+does not jump when the answer comes; a content from a phone that does not send the field leaves it
+null, and the watch then holds the line for every item with an `itemKey`, as before. So that the
+next content has them, `WatchHaStates` asks the table for the domains of every Home Assistant glyph
+on the cards it answers, not only the followed ones, and hands those glyph entities to the read as
+the ones whose attributes are kept. An answer for an entity without a state names it (`unavailable`
+or `unknown`) with the table's glyph for it and `unavailable`, which the cell and the lone button
+draw at `Tokens.Watch.UNAVAILABLE_GLYPH_OPACITY`; a followed glyph whose state was not read is
+answered with none, so the neutral one stays.
 
 #### Watch performance
 

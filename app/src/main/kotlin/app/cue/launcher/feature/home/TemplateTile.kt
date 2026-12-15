@@ -1,6 +1,8 @@
 package app.cue.launcher.feature.home
 
 import android.graphics.Rect
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +51,7 @@ import app.cue.launcher.designsystem.LocalCueColors
 import app.cue.launcher.designsystem.LocalTintedIcons
 import app.cue.launcher.designsystem.TileSurface
 import app.cue.launcher.designsystem.Tokens
+import app.cue.launcher.designsystem.effectsDefaultSpec
 import app.cue.launcher.designsystem.toTextStyle
 import app.cue.launcher.designsystem.labelsVisibleAt
 import app.cue.launcher.engine.progressTrack
@@ -66,6 +69,11 @@ fun TemplateTileContent(
     payload: TriggerPayload = TriggerPayload.EMPTY,
     accented: Set<String> = emptySet(),
     haGlyphs: Map<String, List<String>> = emptyMap(),
+
+    // Only the home screen's tiles wait for a state or grey an entity without one; the builder's
+    // preview reads none.
+    haPending: Set<String> = emptySet(),
+    haUnavailable: Set<String> = emptySet(),
     onReply: (() -> Unit)? = null,
 
     // The builder's preview asks no Mac, so there a Lock Mac icon looks ready to lock.
@@ -80,7 +88,7 @@ fun TemplateTileContent(
     }
 
     val labelled = template.items.any { it.label != null } && iconLabelsFit()
-    val row = TemplateRowState(payload.semantic, accented, haGlyphs, macLocked, labelled)
+    val row = TemplateRowState(payload.semantic, accented, haGlyphs, haPending, haUnavailable, macLocked, labelled)
     Column(
         modifier = modifier.fillMaxSize(),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -153,6 +161,8 @@ private data class TemplateRowState(
     val semantic: SemanticStyle,
     val accented: Set<String>,
     val haGlyphs: Map<String, List<String>>,
+    val haPending: Set<String>,
+    val haUnavailable: Set<String>,
     val macLocked: Boolean?,
     val labelled: Boolean,
 )
@@ -183,9 +193,11 @@ private fun TemplateActionRow(
                     // An item without a label keeps nothing back for one: its glyph has the chip to
                     // itself and sits in the middle of it.
                     caption = item.label?.takeIf { state.labelled },
-                    glyphTint = templateIconTint(item, state.semantic, state.accented),
+                    glyphTint = templateIconTint(item, state.semantic, state.accented, state.haUnavailable),
                     captionTint = templateInk(state.semantic),
                     stateGlyphs = tileStateGlyphs(item, state.haGlyphs, state.macLocked),
+                    glyphPending = templateGlyphPending(item, state.haPending),
+                    unavailable = templateIconUnavailable(item, state.haUnavailable),
                     macLocked = state.macLocked,
                 )
             }
@@ -216,16 +228,18 @@ private fun iconLabelsFit(): Boolean = labelsVisibleAt(LocalDensity.current.font
 
 // Each icon answers for itself: the accent marks the one Home Assistant entity behind it that is
 // on, or a vault button's unlocked vault, and everything else keeps the colour the tile's
-// notification asked for.
+// notification asked for. An entity Home Assistant has no state for is greyed, as Home Assistant
+// draws it in its unavailable colour.
 @Composable
 internal fun templateIconTint(
     item: TemplateItem,
     semantic: SemanticStyle,
     accented: Set<String>,
-): Color = if (templateIconAccented(item, accented, vaultShownUnlocked(item))) {
-    LocalCueColors.current.accent
-} else {
-    templateInk(semantic)
+    unavailable: Set<String> = emptySet(),
+): Color = when {
+    templateIconUnavailable(item, unavailable) -> templateInk(semantic).disabledUnless(false)
+    templateIconAccented(item, accented, vaultShownUnlocked(item)) -> LocalCueColors.current.accent
+    else -> templateInk(semantic)
 }
 
 // The accent is for the glyph alone; a caption keeps the colour of every other action's.
@@ -246,6 +260,13 @@ fun TemplateItemIcon(
     glyphTint: Color = LocalCueColors.current.textPrimary,
     captionTint: Color = LocalCueColors.current.textPrimary,
     stateGlyphs: List<String> = emptyList(),
+
+    // The glyph waits for the state that picks it: a placeholder stands in its place, the chip as it
+    // is and its tap still live.
+    glyphPending: Boolean = false,
+
+    // Home Assistant has no state for the entity: glyphTint greys it, and this says so to TalkBack.
+    unavailable: Boolean = false,
     contentDescription: String? = item.label,
 
     onLongClick: (() -> Unit)? = null,
@@ -254,11 +275,15 @@ fun TemplateItemIcon(
     macLocked: Boolean? = false,
 ) {
     val enabled = templateItemEnabled(item, macLocked)
-    val glyphInk = glyphTint.disabledUnless(enabled)
+    val iconInk = glyphTint.disabledUnless(enabled)
+    // An accent that comes with a state read after the glyph was drawn fades in rather than flashes.
+    val glyphInk by animateColorAsState(iconInk, effectsDefaultSpec(), label = "glyph ink")
     val captionInk = captionTint.disabledUnless(enabled)
     val state = macLockStateRes(item, macLocked)?.let { stringResource(it) }
+        ?: stringResource(R.string.tile_glyph_pending).takeIf { glyphPending }
+        ?: stringResource(R.string.tile_glyph_unavailable).takeIf { unavailable }
     val iconApp = remember(item) { templateIconApp(item) }
-    val icon = rememberTintedPackageIcon(iconApp, launcherApps, bentoIconTint(glyphInk))
+    val icon = rememberTintedPackageIcon(iconApp, launcherApps, bentoIconTint(iconInk))
     var bounds by remember(item) { mutableStateOf<Rect?>(null) }
 
     // A greyed-out icon keeps its long-press, so the tile's menu stays within reach.
@@ -287,7 +312,7 @@ fun TemplateItemIcon(
             modifier = Modifier.align(Alignment.Center),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            TemplateGlyph(item, stateGlyphs, icon, glyphInk, contentDescription)
+            TemplateGlyph(item, stateGlyphs, icon, glyphInk, contentDescription, glyphPending)
             caption?.let {
                 Text(
                     text = it,
@@ -311,6 +336,7 @@ private fun TemplateGlyph(
     icon: ImageBitmap?,
     glyphTint: Color,
     contentDescription: String?,
+    pending: Boolean,
 ) {
     if (icon != null) {
         CompositionLocalProvider(LocalTintedIcons provides true) {
@@ -318,12 +344,18 @@ private fun TemplateGlyph(
         }
         return
     }
-    GlyphIcon(
-        name = templateGlyphName(item, stateGlyphs),
-        size = Tokens.Size.glyphInTile,
-        tint = glyphTint,
-        contentDescription = contentDescription,
-    )
+    Crossfade(targetState = pending, animationSpec = effectsDefaultSpec(), label = "glyph") { waiting ->
+        if (waiting) {
+            GlyphPlaceholder(size = Tokens.Size.glyphInTile, ink = glyphTint, contentDescription = contentDescription)
+        } else {
+            GlyphIcon(
+                name = templateGlyphName(item, stateGlyphs),
+                size = Tokens.Size.glyphInTile,
+                tint = glyphTint,
+                contentDescription = contentDescription,
+            )
+        }
+    }
 }
 
 // The chip is the surface, so the icon brings no plate of its own — only the shape, in the colour

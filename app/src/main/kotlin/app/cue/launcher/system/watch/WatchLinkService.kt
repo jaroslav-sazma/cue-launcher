@@ -58,8 +58,9 @@ class WatchLinkService : WearableListenerService() {
         else -> null
     }
 
-    // Read and answered before the callback returns, within the few seconds the watch waits; a
-    // request past the phone's pace, or late, is answered with nothing.
+    // Answered before the callback returns, within the few seconds the watch waits, with what a slow
+    // Home Assistant has not read yet left without a state (WatchHaStates); only that read outlives
+    // the answer, a few seconds at most. A request past the phone's pace is answered with nothing.
     private fun haStates(request: ByteArray): Task<ByteArray>? {
         val ask = WearCodec.decode(WatchHaRequest.serializer(), request)
             ?.takeIf { compatibilityWith(it.protocolVersion) == PeerCompatibility.COMPATIBLE }

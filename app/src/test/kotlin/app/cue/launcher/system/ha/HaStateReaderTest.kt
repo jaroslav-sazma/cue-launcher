@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import app.cue.launcher.data.ha.HaIconAttributes
 import app.cue.launcher.data.ha.HaProbe
 import app.cue.launcher.data.ha.HaStateRead
+import app.cue.launcher.engine.HaTileStates
 import app.cue.launcher.engine.WallClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -148,12 +149,146 @@ class HaStateReaderTest {
         val reader = reader()
         val gate = HaIconAttributes(deviceClass = "gate")
         answer = { read(DOOR to "open").copy(attributes = mapOf(DOOR to gate)) }
-        reader.read(setOf(DOOR))
+        reader.read(setOf(DOOR), iconEntities = setOf(DOOR))
         answer = { read().copy(attributes = emptyMap()) }
-        reader.read(setOf(DOOR), force = true)
+        reader.read(setOf(DOOR), force = true, iconEntities = setOf(DOOR))
 
         assertEquals(mapOf(DOOR to gate), reader.observeAttributes(setOf(DOOR, TV)).first())
         assertEquals(emptyMap<String, HaIconAttributes>(), reader.observeAttributes(setOf(TV)).first())
+    }
+
+    @Test
+    fun `only an icon's entity leaves its attributes behind`() = runTest {
+        val reader = reader()
+        val attributes = mapOf(DOOR to HaIconAttributes(deviceClass = "door"), TV to HaIconAttributes("tv"))
+        answer = { read(DOOR to "on", TV to "playing").copy(attributes = attributes) }
+
+        reader.read(setOf(DOOR, TV), iconEntities = setOf(DOOR))
+
+        assertEquals(mapOf(DOOR to attributes.getValue(DOOR)), reader.observeAttributes(setOf(DOOR, TV)).first())
+    }
+
+    @Test
+    fun `a condition's read leaves no attributes behind`() = runTest {
+        val reader = reader()
+        answer = { read(DOOR to "on").copy(attributes = mapOf(DOOR to HaIconAttributes(deviceClass = "door"))) }
+
+        reader.observeGateForEvent(setOf(DOOR)).first()
+        reader.read(setOf(TV), force = true)
+
+        assertEquals(emptyMap<String, HaIconAttributes>(), reader.observeAttributes(setOf(DOOR)).first())
+    }
+
+    @Test
+    fun `a tile keeps the attributes of its icons' entities only`() = runTest {
+        val reader = reader()
+        val attributes = mapOf(DOOR to HaIconAttributes(deviceClass = "door"), TV to HaIconAttributes("tv"))
+        answer = { read(DOOR to "on", TV to "playing").copy(attributes = attributes) }
+
+        reader.observeTileStates(setOf(DOOR, TV), iconEntities = setOf(TV)).test {
+            awaitItem()
+            assertEquals(HaTileStates(mapOf(DOOR to "on", TV to "playing")), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertEquals(mapOf(TV to attributes.getValue(TV)), reader.observeAttributes(setOf(DOOR, TV)).first())
+    }
+
+    @Test
+    fun `a tile's entity is pending until its read lands`() = runTest {
+        val reader = reader()
+        val pending = CompletableDeferred<HaStateRead>()
+        answer = { pending.await() }
+
+        reader.observeTileStates(setOf(TV)).test {
+            assertEquals(HaTileStates(pending = setOf(TV)), awaitItem())
+
+            pending.complete(read(TV to "playing"))
+            assertEquals(HaTileStates(values = mapOf(TV to "playing")), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a failed read settles the entity without a state`() = runTest {
+        val reader = reader()
+        answer = { HaStateRead(HaProbe.Network("unreachable")) }
+
+        reader.observeTileStates(setOf(TV)).test {
+            assertEquals(HaTileStates(pending = setOf(TV)), awaitItem())
+            assertEquals(HaTileStates(), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a read that takes too long stops the wait, and its state still comes when it lands`() = runTest {
+        val reader = reader()
+        val pending = CompletableDeferred<HaStateRead>()
+        answer = { pending.await() }
+        val startedAt = testScheduler.currentTime
+
+        reader.observeTileStates(setOf(TV)).test {
+            assertEquals(HaTileStates(pending = setOf(TV)), awaitItem())
+            assertEquals(HaTileStates(), awaitItem())
+            assertEquals(PENDING_MILLIS, testScheduler.currentTime - startedAt)
+
+            pending.complete(read(TV to "off"))
+            assertEquals(HaTileStates(values = mapOf(TV to "off")), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `an entity without a state settles as unavailable and stays known for a while`() = runTest {
+        val reader = reader()
+        answer = { HaStateRead(HaProbe.Ok(0, 0L), unavailable = mapOf(DOOR to "unavailable")) }
+
+        reader.observeTileStates(setOf(DOOR)).test {
+            assertEquals(HaTileStates(pending = setOf(DOOR)), awaitItem())
+            assertEquals(HaTileStates(unavailable = mapOf(DOOR to "unavailable")), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+        reader.observeTileStates(setOf(DOOR)).test {
+            assertEquals(HaTileStates(unavailable = mapOf(DOOR to "unavailable")), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(emptyMap<String, String>(), reader.observeGate(setOf(DOOR)).first())
+    }
+
+    // What a watch's answer falls back on while its own read is still on.
+    @Test
+    fun `what is known is what reads of the last half minute left, without reading`() = runTest {
+        val reader = remembering("playing")
+        var reads = 0
+        answer = {
+            reads++
+            HaStateRead(HaProbe.Ok(1, 0L), values = mapOf(TV to "off"), unavailable = mapOf(DOOR to "unknown"))
+        }
+
+        assertEquals(emptyMap<String, String>(), reader.known(setOf(TV)).values) { "an hour old is not known" }
+        reader.read(setOf(TV, DOOR), force = true)
+        advanceTimeBy(29_000L)
+
+        val known = reader.known(setOf(TV, DOOR))
+        assertEquals(mapOf(TV to "off"), known.values)
+        assertEquals(mapOf(DOOR to "unknown"), known.unavailable)
+        assertEquals(1, reads)
+    }
+
+    @Test
+    fun `nothing is pending while Home Assistant is not set up`() = runTest {
+        val reader = HaStateReader(
+            states = { HaStateRead(HaProbe.NotConfigured) },
+            live = { _, _ -> false },
+            clock = WallClock { testScheduler.currentTime },
+            configured = { false },
+        )
+
+        reader.observeTileStates(setOf(TV)).test {
+            assertEquals(HaTileStates(), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     private fun read(vararg states: Pair<String, String>): HaStateRead =
@@ -166,6 +301,8 @@ class HaStateReaderTest {
         const val DOOR = "binary_sensor.door"
 
         const val EVENT_READ_MILLIS = 3_000L
+
+        const val PENDING_MILLIS = 3_000L
 
         const val LONG_AGO_MILLIS = 60 * 60 * 1_000L
     }

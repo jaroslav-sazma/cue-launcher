@@ -57,6 +57,16 @@ class HaIconReaderTest {
     }
 
     @Test
+    fun `the stored table is the disk's, of this instance only, and reads nothing`() = runTest {
+        stored = table("2026.10.1", setOf("lock"))
+
+        assertEquals(stored, reader().stored())
+        instance.value = "office"
+        assertNull(reader().stored())
+        assertEquals(emptyList<Set<String>>(), asked)
+    }
+
+    @Test
     fun `a missing table is read for the domains on screen, once, and stored`() = runTest {
         val reader = reader()
 

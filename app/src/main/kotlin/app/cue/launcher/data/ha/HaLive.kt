@@ -21,9 +21,11 @@ data class HaLiveState(
     val values: Map<String, String> = emptyMap(),
     val attributes: Map<String, HaIconAttributes> = emptyMap(),
     val version: String? = null,
+    val unavailable: Map<String, String> = emptyMap(),
 )
 
-typealias HaLiveListener = suspend (Map<String, String>, Map<String, HaIconAttributes>) -> Unit
+// values, attributes and the entities without a state (HaLiveState.unavailable).
+typealias HaLiveListener = suspend (Map<String, String>, Map<String, HaIconAttributes>, Map<String, String>) -> Unit
 
 data class HaLiveStep(
     val state: HaLiveState,
@@ -64,6 +66,7 @@ private fun event(state: HaLiveState, event: JsonObject?, entities: Set<String>)
             streamed = true,
             values = haLiveValues(state.values, event, entities),
             attributes = haLiveAttributes(state.attributes, event, entities),
+            unavailable = haLiveValues(state.unavailable, event, entities, usable = false),
         ),
         emit = true,
     )
@@ -71,18 +74,21 @@ private fun event(state: HaLiveState, event: JsonObject?, entities: Set<String>)
 
 // The compressed state format: "a" adds, "c" changes with "+" for what the entity gained, "r" removes,
 // and a state itself sits under "s". An entity that goes unavailable is dropped rather than shown, the
-// same as on the REST path — a tile whose text cannot be resolved has to step aside.
+// same as on the REST path — a tile whose text cannot be resolved has to step aside. With usable
+// false the same reading keeps only those dropped states, unavailable or unknown, so a tile can grey
+// the entity's icon.
 fun haLiveValues(
     current: Map<String, String>,
     event: JsonObject,
     entities: Set<String>,
+    usable: Boolean = true,
 ): Map<String, String> {
     val values = current.toMutableMap()
     (event[HA_LIVE_ADD] as? JsonObject)?.forEach { (entity, added) ->
-        values.keep(entity, stateOf(added), entities)
+        values.keep(entity, stateOf(added), entities, usable)
     }
     (event[HA_LIVE_CHANGE] as? JsonObject)?.forEach { (entity, diff) ->
-        values.keep(entity, stateOf((diff as? JsonObject)?.get(HA_LIVE_DIFF_ADD)), entities)
+        values.keep(entity, stateOf((diff as? JsonObject)?.get(HA_LIVE_DIFF_ADD)), entities, usable)
     }
     (event[HA_LIVE_REMOVE] as? JsonArray)?.forEach { entity ->
         textOf(entity)?.let { values -= it }
@@ -122,9 +128,9 @@ const val HA_LIVE_SETTLED_MILLIS = 30_000L
 
 private const val BACKOFF_FACTOR = 2
 
-private fun MutableMap<String, String>.keep(entity: String, state: String?, entities: Set<String>) {
+private fun MutableMap<String, String>.keep(entity: String, state: String?, entities: Set<String>, usable: Boolean) {
     if (entity !in entities || state == null) return
-    if (haStateUsable(state)) put(entity, state) else remove(entity)
+    if (state.isNotBlank() && haStateUsable(state) == usable) put(entity, state) else remove(entity)
 }
 
 private fun stateOf(element: JsonElement?): String? = textOf((element as? JsonObject)?.get(HA_LIVE_STATE))

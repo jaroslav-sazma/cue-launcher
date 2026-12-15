@@ -31,6 +31,18 @@ class TemplateContentTest {
     }
 
     @Test
+    fun `only an icon nobody chose waits for its state, while any icon greys without one`() {
+        val gate = TemplateItem(actions = listOf(TapAction.HaAction(service = "cover.toggle", entity = "cover.gate")))
+        val chosen = gate.copy(icon = "mdi:gate")
+
+        assertTrue(templateGlyphPending(gate, setOf("cover.gate")))
+        assertFalse(templateGlyphPending(chosen, setOf("cover.gate")))
+        assertFalse(templateGlyphPending(gate, emptySet()))
+        assertTrue(templateIconUnavailable(chosen, setOf("cover.gate")))
+        assertEquals("home-assistant", templateGlyphName(gate)) { "a state that never came: the neutral glyph" }
+    }
+
+    @Test
     fun `a system action has a glyph from the catalog`() {
         val item = TemplateItem(actions = listOf(TapAction.SystemAction(SystemActionType.FLASHLIGHT)))
 

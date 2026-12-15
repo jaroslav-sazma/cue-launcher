@@ -704,6 +704,20 @@ of entity on your tiles once, and again after Home Assistant updates. Until then
 instance cannot be reached that way, the button shows `mdi:home-assistant`. An icon newer than the
 ones that come with the app gives way to the entity's usual one.
 
+Such an icon is never guessed. While the home screen waits for the state that picks it — when you
+come back to the home screen, after a restart — the button shows a quiet block of the icon's colour
+where the icon will be, and works all the same; the block starts to breathe slowly only if the wait
+goes on. An icon that does not wait for a state is there at once: a scene's or a button's, which
+only run, one set on the entity in Home Assistant, or one Home Assistant draws the same in every
+state. So is a script's, drawn as Home Assistant draws a script that is not running; while Home
+Assistant reports the script running, it changes to the running one. Once Home Assistant answers,
+the icon for the state takes the block's place. An entity Home Assistant reports as *unavailable* or
+*unknown* is drawn the way Home Assistant draws it: the icon Home Assistant gives for that state,
+usually the entity's usual one, greyed out — and so is an icon you chose for such an entity;
+TalkBack reads it as *Unavailable*. When no answer comes — your instance is out of reach, the
+sign-in has lapsed, the entity is gone — or it takes more than about 3 seconds, the button shows
+`mdi:home-assistant` until one does. Without a Home Assistant connection, nothing waits.
+
 All tiles share one design: the same glass, the same shape, single-colour glyphs. An app icon in a
 tile is drawn tinted too, whatever the *Icons* setting says; that setting is for the home screen,
 the docks and the drawer.
@@ -712,7 +726,8 @@ The **accent colour** marks a Home Assistant entity whose state is "active": a g
 while the gate is `open`, `on`, `opening`, `playing`, `home`, `unlocked`, `heat` or `cool`, and goes
 back to normal otherwise. Only the icon lights up; the caption under it keeps the colour of every
 other button. Every icon answers for itself, so a tile with four Home Assistant buttons can have the
-gate lit and the lamp not.
+gate lit and the lamp not. An icon that is already there when its state arrives takes the accent
+with a short fade.
 
 The entity that counts is the one the action calls, unless the action names another in **Icon state
 from**. That one replaces it: a door button that runs `lock.open` on `lock.front_door` with *Icon
@@ -2374,13 +2389,20 @@ unavailable, unknown, home, away, playing, paused, idle, heat and cool — any o
 names it.
 
 The watch starts asking once the app's opening animation is over. Until the phone's first answer,
-each state line, and a text or label waiting for its value, shows a shimmering grey shape instead.
-When the phone does not answer — it is out of reach, or Home Assistant cannot be reached from it —
-the icon goes back to its usual one, the state under the label goes, and a value in a text shows as
-*–*. A state is never shown more than a few seconds after the watch was due to ask for it again.
-When the watch's screen goes off or dims, the app still shows dimmed, with *–* in place of every
-state, and the watch stops asking; it asks again the moment the screen comes on. Once you leave the
-watch app, the watch stops asking. The widget shows no states, only the scenario's name.
+and never longer than 3 seconds after the watch asked, each state line, a text or label waiting for
+its value, and a Home Assistant icon that changes with its entity's state show a shimmering grey
+shape instead. An icon that waits for no state — a scene's, a script's, one set on the entity — is
+there from the start, on the cards and on the widget, and an item whose state the watch does not
+show, a scene's or a script's, keeps no line for one. An entity Home Assistant reports as
+*unavailable* or *unknown* shows its icon greyed, with *Unavailable* or *Unknown* under it. When the
+phone does not answer — it is out of reach, or Home Assistant cannot be reached from it — a changing
+icon shows `mdi:home-assistant`, the state under the label goes, and a value in a text shows as *–*.
+The same goes for a state Home Assistant takes longer than 2 seconds to give the phone; it shows
+with the watch's next question, a few seconds later. A state is never shown more than a few seconds
+after the watch was due to ask for it again. When the watch's screen goes off or dims, the app still
+shows dimmed, with *–* in place of every state, and the watch stops asking; it asks again the moment
+the screen comes on. Once you leave the watch app, the watch stops asking. The widget shows no
+states, only the scenario's name, and a changing icon there stays on `mdi:home-assistant`.
 
 ---
 

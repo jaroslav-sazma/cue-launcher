@@ -19,6 +19,7 @@ internal suspend fun forget(
 ) {
     val ended = setup.authFlow.signOut(configs.config())
     configs.clearToken()
+    setup.iconAttributes.clear()
     screen.tokenStored = false
     screen.sessionStored = false
     screen.token.clearText()

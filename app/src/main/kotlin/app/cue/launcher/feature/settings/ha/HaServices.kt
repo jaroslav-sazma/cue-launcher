@@ -15,6 +15,7 @@ import app.cue.launcher.system.ha.HaConnectionTester
 import app.cue.launcher.system.ha.HaDiscovery
 import app.cue.launcher.system.ha.HaEndpointSelector
 import app.cue.launcher.system.ha.HaGateway
+import app.cue.launcher.system.ha.HaIconAttributeStore
 import app.cue.launcher.system.ha.HaStateReader
 
 @Stable
@@ -35,6 +36,7 @@ class HaSetup(
     val discovery: HaDiscovery,
     val authFlow: HaAuthFlow,
     val blueprint: HaBlueprintUploader,
+    val iconAttributes: HaIconAttributeStore,
 )
 
 fun haActionTester(gateway: HaGateway): HaActionTester = HaActionTester { action ->

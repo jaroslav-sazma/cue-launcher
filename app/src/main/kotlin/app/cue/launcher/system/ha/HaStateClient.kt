@@ -45,13 +45,19 @@ class HaStateClient(private val http: HaHttp) {
             .awaitAll()
         val values = mutableMapOf<String, String>()
         val attributes = mutableMapOf<String, HaIconAttributes>()
+        val unavailable = mutableMapOf<String, String>()
         var failure: HaProbe? = null
         for ((entity, result) in results) {
             when (result) {
                 is HaStateResult.Read -> {
                     // An unreadable state is not a transport failure: the instance answered. Reporting
                     // it as one would keep the launcher from remembering which endpoint works.
-                    result.state?.let { values[entity] = it }
+                    val state = result.state
+                    when {
+                        state.isNullOrBlank() -> Unit
+                        haStateUsable(state) -> values[entity] = state
+                        else -> unavailable[entity] = state
+                    }
                     result.attributes?.let { attributes[entity] = it }
                 }
 
@@ -62,6 +68,7 @@ class HaStateClient(private val http: HaHttp) {
             probe = failure ?: HaProbe.Ok(values.size, millis = 0L),
             values = values,
             attributes = attributes,
+            unavailable = unavailable,
         )
     }
 
@@ -89,8 +96,7 @@ class HaStateClient(private val http: HaHttp) {
     private fun readOf(body: String): HaStateResult.Read {
         val read = runCatching { http.json.parseToJsonElement(body).jsonObject }.getOrNull()
         return HaStateResult.Read(
-            state = runCatching { read?.get(STATE_FIELD)?.jsonPrimitive?.content }.getOrNull()
-                ?.takeIf(::haStateUsable),
+            state = runCatching { read?.get(STATE_FIELD)?.jsonPrimitive?.content }.getOrNull(),
             attributes = haIconAttributesOf(read?.get(ATTRIBUTES_FIELD) as? JsonObject),
         )
     }

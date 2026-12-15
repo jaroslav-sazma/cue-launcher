@@ -16,6 +16,11 @@ data class QueueEntry(
     // Best first: the ones after it only stand in for a name the bundled font lacks.
     val haGlyphs: Map<String, List<String>> = emptyMap(),
 
+    // Entities whose glyph waits for its state (haGlyphPending), and those Home Assistant has no state
+    // for, whose icon it greys.
+    val haPending: Set<String> = emptySet(),
+    val haUnavailable: Set<String> = emptySet(),
+
     // Read only while a visible tile carries the Lock Mac action; null otherwise and while unknown.
     val macLocked: Boolean? = null,
 ) {
@@ -74,18 +79,22 @@ private val QUEUE_ORDER: Comparator<QueueEntry> = compareBy<QueueEntry> { it.isF
     .thenBy { it.scenario.name }
     .thenBy { it.scenario.id }
 
+// haTile tells the tiles' icons which entities are still awaited or have no state; haStates are its
+// values.
+@Suppress("LongParameterList")
 fun sizeClassQueues(
     scenarios: List<Scenario>,
     activations: List<Activation>,
     now: Long,
     haStates: Map<String, String> = emptyMap(),
     haIcons: HaIconContext = HaIconContext(),
+    haTile: HaTileStates = HaTileStates(haStates),
 ): BentoQueues {
     val byScenario = activations.associateBy(Activation::scenarioId)
-    val states = haStateValues(haStates)
+    val reading = HaReading(haStateValues(haStates), haIcons, haTile)
     val entries = scenarios
         .filter { it.enabled && it.showsOnPhone && it.size in BENTO_SIZES && it.content.isRenderable }
-        .mapNotNull { scenario -> scenario.queueEntry(byScenario[scenario.id], now, states, haIcons) }
+        .mapNotNull { scenario -> scenario.queueEntry(byScenario[scenario.id], now, reading) }
         .groupBy { it.scenario.size }
     return BentoQueues(
         BENTO_SIZES.associateWith { size ->
@@ -97,30 +106,33 @@ fun sizeClassQueues(
 private fun Scenario.queueEntry(
     activation: Activation?,
     now: Long,
-    states: Map<String, String>,
-    icons: HaIconContext,
+    reading: HaReading,
 ): QueueEntry? {
     val running = activation?.takeUnless { it.isExpired(now) }
     return when {
 
-        isFallback -> entryWithPayload(TriggerPayload.EMPTY, activation = null, states, icons)
+        isFallback -> entryWithPayload(TriggerPayload.EMPTY, activation = null, reading)
         running == null -> null
-        else -> entryWithPayload(running.payload, running, states, icons)
+        else -> entryWithPayload(running.payload, running, reading)
     }
 }
+
+private class HaReading(val values: Map<String, String>, val icons: HaIconContext, val tile: HaTileStates)
 
 private fun Scenario.entryWithPayload(
     payload: TriggerPayload,
     activation: Activation?,
-    states: Map<String, String>,
-    icons: HaIconContext,
+    reading: HaReading,
 ): QueueEntry? {
+    val states = reading.values
     val resolved = resolveTemplateValues(content, payload, states) ?: return null
     return QueueEntry(
         scenario = if (resolved === content) this else copy(content = resolved),
         activation = activation,
         accentedEntities = haAccentedEntities(content, states),
-        haGlyphs = haTileGlyphs(resolved, states, icons),
+        haGlyphs = haTileGlyphs(resolved, states, reading.icons, reading.tile.unavailable),
+        haPending = haGlyphPending(resolved, states, reading.icons, reading.tile),
+        haUnavailable = haUnavailableEntities(resolved, reading.tile.unavailable),
     )
 }
 

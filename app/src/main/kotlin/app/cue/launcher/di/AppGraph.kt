@@ -90,6 +90,7 @@ import app.cue.launcher.system.ha.HaConnectionTester
 import app.cue.launcher.system.ha.HaDiscovery
 import app.cue.launcher.system.ha.HaEndpointSelector
 import app.cue.launcher.system.ha.HaGateway
+import app.cue.launcher.system.ha.HaIconAttributeStore
 import app.cue.launcher.system.ha.HaStateReader
 import app.cue.launcher.system.ha.HaTokenClient
 import app.cue.launcher.system.iconpack.IconPackRepository
@@ -165,6 +166,8 @@ interface AppGraph {
     val haAuthFlow: HaAuthFlow
 
     val haBlueprintUploader: HaBlueprintUploader
+
+    val haIconAttributeStore: HaIconAttributeStore
 
     val calendarRepository: CalendarRepository
 

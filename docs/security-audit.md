@@ -336,7 +336,16 @@ instance's identity rather than its addresses, and read again only for a domain 
 or when a live channel's handshake with the same instance announces another Home Assistant version.
 A refused request counts as an answer with no icons; a read that got no answer is not retried for
 15 minutes unless a live channel authenticates in the meantime. The `device_class` and `icon`
-attributes the table is matched with come with the state reads the tiles already make.
+attributes the table is matched with come with the state reads the tiles already make. Those of the
+entities a tile's or a watch card's icon is drawn for, and of no other — not a condition's, not one
+a text shows — are kept beside the table, outside the backups, as the entity id with those two
+attributes and nothing of its state (`HaIconAttributeStore`), so a fresh process knows which glyph
+an entity draws before its first read. The file carries the instance digest taken before the read
+went out, so a late answer of a previous instance is dropped rather than stored under the new one;
+it is dropped as soon as it is read under another instance or none, and deleted when the user
+removes the connection, and an entity no scenario draws an icon for any more leaves it with the next
+write. The event gate's reads, which run from the manifest receivers, store nothing. A push to the
+watch reads the table and these attributes from disk only, never from the instance.
 
 Local network access is a permission of its own since Android 17. The launcher asks for it only when
 the configured address is a local one, and an instance picked in the system picker does not need it
@@ -380,6 +389,7 @@ What is stored, and for how long:
 | settings, vault (`safe.json`, a file of its own) | the chosen file's URI, with its persisted read grant, and name, the `written_at` of the last unlock, the automatic lock and the file-manager switch; once a key is kept, the CEK sealed with the vault's Keystore key, its GCM IV, and the file's `vault_id` and `key_id` | the file and the key until another file is chosen or the vault is forgotten, which releases the grant and deletes the sealed key and the Keystore key |
 | Android Keystore, vault | the AES-256 key that seals the CEK, usable only after an authentication for each use (section 13) | until the vault is forgotten or the screen lock is removed |
 | vault copy (`no_backup/safe/`) | the chosen vault file as its provider served it, still encrypted; its name is removed as soon as its room is reserved, so only the open descriptor keeps it | from the unlock to the lock, the automatic lock, a failed unlock or the end of the process; a leftover of a process that died before removing the name is deleted at the next start of the process |
+| Home Assistant icons (`no_backup/ha_icons.json`, `no_backup/ha_icon_attributes.json`) | the default icon names per domain, device class and state, and per entity a tile's or a watch card's icon is drawn for, and no other, its id with its `device_class` and `icon` attributes, never a state; both under the instance's digest | the table until it is read again; the attributes until another instance or none is set up, deleted when the user removes the connection; an entity no scenario draws an icon for any more goes with the next write |
 | TV pairings (`tv-manage.json`, a file of its own) | per paired TV profile its address and names, the TV's last state and configuration, the edits not yet sent, the pair key and a waiting News key sealed with an AES-GCM Keystore key (section 15) | until the profile is unpaired or removed on the phone; the last one gone deletes the Keystore key |
 | AI chat description, in the app's cache | the scenario format and the inventory described in section 11 | one file, overwritten by the next send |
 
@@ -1594,7 +1604,12 @@ The properties above are not left to a future reader's memory:
   other than the one set up, read again only for a missing domain or a new version of the same
   instance, and a failed read waits before the next unless a handshake has come through since; the
   watch's request reads a missing table at once, and a read its one-second budget cut off waits a
-  minute before the next.
+  minute before the next; the stored table is the disk's for this instance only and reads nothing.
+- `HaIconAttributeStoreTest`, `HaStateReaderTest` — the icon attributes of only the entities an
+  icon is drawn for are kept, never a condition's or a text's, and only for the instance they were
+  read from: an answer read under the previous instance is never stored under the new one, the file
+  goes once another instance or none is set up, clearing deletes it, an entity no scenario draws an
+  icon for goes with the next write, and a cancelled write leaves the file and the readers agreeing.
 - `HaServiceNamesCacheTest` — names read for one instance, address or language are never reused for
   another, and a read that failed is not kept.
 - `HaServiceCallTest`, `HaStateRulesTest` — a service name and an entity id have the shape that

@@ -10,6 +10,7 @@ import app.cue.launcher.data.scenario.TileContent
 import app.cue.launcher.data.scenario.actionApp
 import app.cue.launcher.designsystem.glyph.MdiGlyphs
 import app.cue.launcher.designsystem.glyph.mdiGlyphName
+import app.cue.launcher.engine.haGlyphEntity
 import app.cue.launcher.engine.haIconEntity
 
 internal val TileContent.Template.wholeTileItem: TemplateItem?
@@ -43,6 +44,13 @@ fun templateStateGlyphs(
 
 fun templateIconAccented(item: TemplateItem, accented: Set<String>, vaultUnlocked: Boolean): Boolean =
     haIconEntity(item)?.let { it in accented } == true || (vaultUnlocked && onlyVaultAction(item))
+
+// pending and unavailable as the queue entry has them (QueueEntry.haPending, haUnavailable).
+fun templateGlyphPending(item: TemplateItem, pending: Set<String>): Boolean =
+    haGlyphEntity(item)?.let { it in pending } == true
+
+fun templateIconUnavailable(item: TemplateItem, unavailable: Set<String>): Boolean =
+    haIconEntity(item)?.let { it in unavailable } == true
 
 fun templateIconApp(item: TemplateItem): ActionApp? =
     if (mdiGlyphName(item.icon) != null) null else item.primaryAction?.actionApp

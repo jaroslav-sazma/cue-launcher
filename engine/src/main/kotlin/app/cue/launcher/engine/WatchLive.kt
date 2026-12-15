@@ -44,22 +44,28 @@ data class WatchLiveItem(
     val itemKey: String,
 
     // What Home Assistant draws for the state, best first, as on the phone's tile; empty for an
-    // item with an icon of its own.
+    // item with an icon of its own, and for one whose glyph follows a state that was not read.
     val stateGlyphs: List<String> = emptyList(),
     val state: String? = null,
     val active: Boolean = false,
     val label: String? = null,
+
+    // Home Assistant has no state for the entity, unavailable or unknown, which state names.
+    val unavailable: Boolean = false,
 )
 
 // The live part of the entry the watch shows, for the items it names by their keys, from the
 // states read for watchLiveEntities. Only items that follow an entity, or whose label shows a state,
 // are answered. A state is named only for an entity that holds one: a script or a scene only runs.
+// unavailable holds what Home Assistant answered for an entity it has no state for (HaTileStates).
+@Suppress("LongParameterList")
 fun watchLiveEntry(
     scenario: Scenario,
     entry: WatchEntry,
     itemKeys: Set<String>,
     states: Map<String, String>,
     icons: HaIconContext,
+    unavailable: Map<String, String> = emptyMap(),
 ): WatchLiveEntry? {
     val content = scenario.content as? TileContent.Template
     val pushed = content?.let { watchTemplate(it, entry.payload) }
@@ -74,16 +80,18 @@ fun watchLiveEntry(
         val label = live.items.getOrNull(index)?.label?.takeIf { it != pushed.items.getOrNull(index)?.label }
         if (entity == null && label == null) return@mapIndexedNotNull null
         val state = entity?.let(states::get)
+        val down = entity?.takeIf { state == null }?.let(unavailable::get)
         WatchLiveItem(
             index = index,
             itemKey = key,
             stateGlyphs = haGlyphEntity(template)
                 ?.takeIf { entity != null }
-                ?.let { haStateGlyphs(icons.table, it, state?.trim()?.lowercase(), icons.attributes[it]) }
+                ?.let { liveGlyphs(it, state?.trim()?.lowercase() ?: down, icons) }
                 .orEmpty(),
-            state = state,
+            state = state ?: down,
             active = state?.trim()?.lowercase() in ACTIVE_HA_STATES,
             label = label,
+            unavailable = down != null,
         )
     }
     return WatchLiveEntry(
@@ -94,4 +102,11 @@ fun watchLiveEntry(
     )
 }
 
-private val STATELESS_DOMAINS = setOf("script", "scene", "button", "input_button", "event", "notify")
+// A glyph that follows a state no one read is left to the neutral one rather than guessed.
+private fun liveGlyphs(entity: String, state: String?, icons: HaIconContext): List<String> {
+    val attributes = icons.attributes[entity]
+    return when {
+        state == null && haGlyphFollowsState(entity, icons.table, attributes) -> emptyList()
+        else -> haStateGlyphs(icons.table, entity, state, attributes)
+    }
+}

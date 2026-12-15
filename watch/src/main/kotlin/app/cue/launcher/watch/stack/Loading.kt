@@ -12,6 +12,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.wear.compose.material3.PlaceholderDefaults
 import androidx.wear.compose.material3.placeholder
@@ -53,6 +55,7 @@ internal suspend fun nextGlyph(cached: GlyphVectors.Glyph, trace: suspend () -> 
     cached as? GlyphVectors.Glyph.Ready ?: GlyphVectors.Glyph.Ready(trace())
 
 @Composable
-fun GlyphPlaceholder(size: Dp) {
-    Box(Modifier.size(size).loading())
+fun GlyphPlaceholder(size: Dp, contentDescription: String? = null) {
+    val described = contentDescription?.let { Modifier.semantics { this.contentDescription = it } } ?: Modifier
+    Box(Modifier.size(size).then(described).loading())
 }

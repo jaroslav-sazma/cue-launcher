@@ -2,6 +2,7 @@ package app.cue.launcher.data.ha
 
 import kotlinx.serialization.Serializable
 
+@Serializable
 data class HaIconAttributes(val deviceClass: String? = null, val icon: String? = null)
 
 @Serializable
@@ -51,6 +52,14 @@ fun haStateGlyphs(
         state?.let { plain?.states?.get(it) },
         plain?.default,
     ).distinct()
+}
+
+// Every state the sets haStateGlyphs picks from name a glyph of their own for.
+fun haIconStates(table: HaIconTable, entity: String, attributes: HaIconAttributes?): Set<String> {
+    val sets = table.domains[entity.substringBefore('.')].orEmpty()
+    val plain = sets[PLAIN_SET]
+    val chosen = attributes?.deviceClass?.let(sets::get) ?: plain
+    return chosen?.states?.keys.orEmpty() + plain?.states?.keys.orEmpty()
 }
 
 private const val PLAIN_SET = "_"

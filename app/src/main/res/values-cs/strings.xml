@@ -48,6 +48,8 @@
     </plurals>
     <string name="home_widget_picker_note">Jen widgety, pro které je na ploše místo.</string>
     <string name="tile_menu">Možnosti dlaždice</string>
+    <string name="tile_glyph_pending">Načítá se stav</string>
+    <string name="tile_glyph_unavailable">Nedostupné</string>
     <string name="tile_close">Zavřít</string>
     <string name="tile_progress_percent">Průběh %1$d %%</string>
     <string name="tile_progress_running">Průběh — zbývající čas není známý</string>

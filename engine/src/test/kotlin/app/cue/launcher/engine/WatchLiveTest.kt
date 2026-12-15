@@ -1,5 +1,6 @@
 package app.cue.launcher.engine
 
+import app.cue.launcher.data.ha.HaIconAttributes
 import app.cue.launcher.data.ha.HaIconSet
 import app.cue.launcher.data.ha.HaIconTable
 import app.cue.launcher.data.scenario.Activation
@@ -138,6 +139,61 @@ class WatchLiveTest {
     @Test
     fun `only the entities that hold a state are followed`() {
         assertEquals(setOf("cover.gate", "sensor.boiler"), watchLiveEntities(doorbell.content, rang.payload))
+    }
+
+    @Test
+    fun `a gate whose state was not read keeps the neutral glyph rather than a guess`() {
+        val entry = entry()
+        val keys = entry.items.mapTo(mutableSetOf()) { watchItemKey("doorbell", it) }
+
+        val live = watchLiveEntry(doorbell, entry, keys, mapOf("sensor.boiler" to "54 °C"), icons)!!
+
+        val gate = live.items.single { it.index == 0 }
+        assertTrue(gate.stateGlyphs.isEmpty())
+        assertNull(gate.state)
+        assertFalse(gate.unavailable)
+    }
+
+    @Test
+    fun `an unavailable gate draws the table's glyph for it, marked to be greyed`() {
+        val entry = entry()
+        val keys = entry.items.mapTo(mutableSetOf()) { watchItemKey("doorbell", it) }
+
+        val live = watchLiveEntry(doorbell, entry, keys, emptyMap(), icons, mapOf("cover.gate" to "unavailable"))!!
+
+        val gate = live.items.single { it.index == 0 }
+        assertEquals(listOf("mdi:gate"), gate.stateGlyphs)
+        assertEquals("unavailable", gate.state)
+        assertTrue(gate.unavailable)
+        assertFalse(gate.active)
+    }
+
+    @Test
+    fun `the content waits for a followed glyph that changes, and carries one that does not`() {
+        val scene = TemplateItem(
+            label = "Evening",
+            actions = listOf(TapAction.HaAction("scene.turn_on", "scene.evening", JsonObject(emptyMap()))),
+        )
+        val withScene = doorbell.copy(
+            content = (doorbell.content as TileContent.Template).copy(items = listOf(gate, scene)),
+        )
+        val known = HaIconContext(
+            attributes = mapOf("cover.gate" to HaIconAttributes(), "scene.evening" to HaIconAttributes()),
+            table = icons.table!!.copy(
+                domains = icons.table.domains + ("scene" to mapOf("_" to HaIconSet(default = "mdi:palette"))),
+                asked = setOf("cover", "scene"),
+            ),
+        )
+
+        val items = watchProjection(listOf(withScene), listOf(rang), now, ZoneId.of("UTC"), haIcons = known)
+            .entries.single { it.isValidAt(now) }.items
+
+        assertTrue(items[0].glyphFromState)
+        assertTrue(items[0].haGlyphs.isEmpty())
+        assertFalse(items[1].glyphFromState)
+        assertEquals(listOf("mdi:palette"), items[1].haGlyphs)
+        assertTrue(items[0].showsState)
+        assertFalse(items[1].showsState) { "a scene only runs: no state shows under it" }
     }
 
     private fun plain() = TileContent.Template(TemplateLayout.ICON_TEXT, text = "Someone rang", items = listOf(camera))

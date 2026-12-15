@@ -20,6 +20,11 @@ import app.cue.launcher.wearcontract.WatchHaItemState
 import app.cue.launcher.wearcontract.WatchHaLimits
 import app.cue.launcher.wearcontract.WatchHaReply
 import app.cue.launcher.wearcontract.WatchHaRequest
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -28,6 +33,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.ZoneId
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class WatchHaStatesTest {
 
     private val now = 1_797_000_000_000L
@@ -52,6 +58,12 @@ class WatchHaStatesTest {
     )
 
     private val read = mutableListOf<Set<String>>()
+
+    private val iconsKept = mutableListOf<Set<String>>()
+
+    private val readDone = mutableListOf<Long>()
+
+    private val open = mapOf("cover.gate" to "open")
 
     private var clock = 0L
 
@@ -80,6 +92,38 @@ class WatchHaStatesTest {
             ),
             card.items,
         )
+    }
+
+    @Test
+    fun `an unavailable gate is answered with its state named and marked to be greyed`() {
+        val entry = entry()
+
+        val reply = watchHaReplyOf(
+            shown = mapOf("doorbell" to (doorbell to entry)),
+            wanted = mapOf("doorbell" to keysOf(entry)),
+            states = emptyMap(),
+            icons = HaIconContext(),
+            unavailable = mapOf("cover.gate" to "unavailable"),
+        )
+
+        val gate = reply.cards.single().items.single()
+        assertEquals("unavailable", gate.state)
+        assertTrue(gate.unavailable)
+        assertFalse(gate.active)
+    }
+
+    @Test
+    fun `only the entities an icon is drawn for keep their icon attributes`() = runTest {
+        val boiler = doorbell.copy(
+            content = (doorbell.content as TileContent.Template).copy(text = "Boiler {ha:sensor.boiler}"),
+        )
+        val entry = entry(boiler)
+        val states = states(shown = mapOf("doorbell" to (boiler to entry)))
+
+        states.answer(WatchHaRequest(cards = listOf(WatchHaCard("doorbell", keysOf(entry).toList()))))
+
+        assertEquals(listOf(setOf("cover.gate", "sensor.boiler")), read)
+        assertEquals(listOf(setOf("cover.gate")), iconsKept)
     }
 
     @Test
@@ -124,6 +168,52 @@ class WatchHaStatesTest {
         assertEquals(listOf(setOf("cover.gate"), setOf("cover.gate")), read)
     }
 
+    // The watch waits three seconds for an answer; a Home Assistant that takes four would otherwise
+    // never be answered for at all.
+    @Test
+    fun `a slow Home Assistant is answered in time without the state, and the next request brings it`() = runTest {
+        val entry = entry()
+        val request = WatchHaRequest(cards = listOf(WatchHaCard("doorbell", keysOf(entry).toList())))
+        val states = states(
+            shown = mapOf("doorbell" to (doorbell to entry)),
+            readMillis = 4_000L,
+            known = { HaStateRead(HaProbe.Ok(0, 0L), values = if (readDone.isEmpty()) emptyMap() else open) },
+        )
+
+        val first = states.answer(request)
+        assertEquals(2_000L, currentTime) { "inside the watch's three seconds" }
+        val gate = first?.cards?.single()?.items?.first()
+        assertEquals(null, gate?.state)
+        assertEquals(listOf("home-assistant"), gate?.glyphs) { "the neutral glyph" }
+
+        advanceTimeBy(3_000L)
+        assertEquals(listOf(4_000L), readDone) { "the read went on past the answer" }
+        val second = states.answer(request)
+
+        assertEquals(7_000L, currentTime)
+        assertEquals(listOf("open"), second?.cards?.single()?.items?.map { it.state })
+        assertEquals(listOf(setOf("cover.gate"), setOf("cover.gate")), read)
+    }
+
+    @Test
+    fun `a request while the read is still on waits for it, and a read that never ends is given up`() = runTest {
+        val entry = entry()
+        val request = WatchHaRequest(cards = listOf(WatchHaCard("doorbell", keysOf(entry).toList())))
+        val states = states(shown = mapOf("doorbell" to (doorbell to entry)), readMillis = 3_000L)
+
+        states.answer(request)
+        val second = states.answer(request)
+
+        assertEquals(3_000L, currentTime)
+        assertEquals(listOf(setOf("cover.gate")), read) { "one read for both" }
+        assertEquals(listOf("open"), second?.cards?.single()?.items?.map { it.state })
+
+        val stuck = states(shown = mapOf("doorbell" to (doorbell to entry)), readMillis = 60_000L)
+        stuck.answer(request)
+        advanceTimeBy(60_000L)
+        assertEquals(listOf(3_000L), readDone) { "cut at eight seconds, so it never finished" }
+    }
+
     @Test
     fun `no more than three requests a second are taken`() {
         var clock = 0L
@@ -153,28 +243,35 @@ class WatchHaStatesTest {
         assertEquals(arrivals.map { true }, admitted)
     }
 
-    private fun entry(): WatchEntry {
+    private fun entry(scenario: Scenario = doorbell): WatchEntry {
         val activation = Activation("doorbell", since = now - 1_000, expiresAt = now + 60_000)
-        return watchProjection(listOf(doorbell), listOf(activation), now, ZoneId.of("UTC")).entries.single()
+        return watchProjection(listOf(scenario), listOf(activation), now, ZoneId.of("UTC")).entries.single()
     }
 
     private fun keysOf(entry: WatchEntry): Set<String> =
         entry.items.mapTo(mutableSetOf()) { watchItemKey("doorbell", it) }
 
-    private fun states(
+    private fun TestScope.states(
         shown: Map<String, Pair<Scenario, WatchEntry>>,
         asked: MutableList<Set<String>> = mutableListOf(),
+        readMillis: Long = 0L,
+        known: (Set<String>) -> HaStateRead = { HaStateRead.NONE },
     ) = WatchHaStates(
         entriesNow = { ids ->
             asked += ids
             shown.filterKeys { it in ids }
         },
-        readStates = { entities ->
+        readStates = { entities, icons ->
             read += entities
+            iconsKept += icons
+            delay(readMillis)
+            readDone += currentTime
             HaStateRead(HaProbe.Ok(entities.size, 1L), values = mapOf("cover.gate" to "open"))
         },
         iconTable = { _, _ -> null },
         clock = { clock },
         log = {},
+        scope = backgroundScope,
+        known = known,
     )
 }

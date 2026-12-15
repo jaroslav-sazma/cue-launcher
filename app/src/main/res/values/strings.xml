@@ -46,6 +46,8 @@
     </plurals>
     <string name="home_widget_picker_note">Only widgets that fit on the home screen.</string>
     <string name="tile_menu">Tile options</string>
+    <string name="tile_glyph_pending">Loading state</string>
+    <string name="tile_glyph_unavailable">Unavailable</string>
     <string name="tile_close">Close</string>
     <string name="tile_progress_percent">Progress %1$d %%</string>
     <string name="tile_progress_running">Progress — remaining time unknown</string>

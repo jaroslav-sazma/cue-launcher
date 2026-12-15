@@ -178,10 +178,11 @@ for the states of the scenarios on the screen every 3 seconds, less often while 
 (every 6, then every 12 seconds), and every second for 10 seconds after you tap such a scenario. The
 question names only the scenarios and the fingerprints of their buttons. The phone reads the states
 from your Home Assistant, as it does for its own tiles, and answers with them: each state, the name
-of the icon it draws, whether it is active, and the scenario's texts and labels with the values
-filled in. The watch keeps the answer in memory only, shows it for at most 19 seconds after it
-arrives, and forgets it when the screen goes off or you leave the app; the watch app never contacts
-Home Assistant itself, and while it is closed or its screen is off nothing is asked.
+of the icon it draws, whether it is active or Home Assistant has no state for it, and the scenario's
+texts and labels with the values filled in. The watch keeps the answer in memory only, shows it for
+at most 19 seconds after it arrives, and forgets it when the screen goes off or you leave the app;
+the watch app never contacts Home Assistant itself, and while it is closed or its screen is off
+nothing is asked.
 
 The watch face the watch app brings, Cue: Watch, is a package of images and text with no code at
 all: Wear OS draws it and fills in the time, the date, the battery level, the step count, the heart
@@ -355,6 +356,11 @@ On a phone, the app keeps its data in its private storage (for a TV, see [On a T
   key in the Android Keystore;
 - the list of default icons your Home Assistant uses, read from it when a tile needs one and again
   after it updates;
+- for each Home Assistant entity a tile's or a watch card's icon is drawn for, and for no other
+  entity, its id with its device class and the icon set on it in Home Assistant — never its state —
+  so the right icon is known before the first read lands. It belongs to the instance it was read
+  from and is deleted when you remove the connection or connect another instance; an entity no
+  scenario draws an icon for any more is dropped the next time the list changes;
 - for the Mac bridge, the paired Mac's name, address and certificate fingerprint, and the key for
   its Bluetooth messages, encrypted with a key in the Android Keystore, where the phone's own bridge
   key is kept as well. Turning the bridge off or unpairing deletes all of it. The list of apps you

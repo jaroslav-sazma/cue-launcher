@@ -32,9 +32,14 @@ data class WatchItem(
     val icon: String?,
 
     // For a Home Assistant item without an icon of its own: the entity's icon by its domain, never
-    // by a state the pushed content would keep after it changed; the state's own comes only with the
-    // watch app's request (watchLiveEntry).
+    // by a state the pushed content would keep after it changed, so only where no state changes it;
+    // the state's own comes only with the watch app's request (watchLiveEntry), which the watch app
+    // waits for while glyphFromState.
     val haGlyphs: List<String> = emptyList(),
+    val glyphFromState: Boolean = false,
+
+    // The watch app shows the entity's state under the item: watchLiveEntry answers one for it.
+    val showsState: Boolean = false,
     val actions: List<TapAction>,
     val run: WatchRun,
     val protected: Boolean = false,
@@ -158,6 +163,7 @@ private class WatchItemState(val macLocked: Boolean?, val haIcons: HaIconContext
 private fun watchEntry(scenario: Scenario, span: WatchSpan, state: WatchItemState): WatchEntry? {
     val content = scenario.content as? TileContent.Template
     val resolved = content?.let { watchTemplate(it, span.payload) } ?: return null
+    val followed = watchLiveEntities(content, span.payload)
     return WatchEntry(
         scenarioId = scenario.id,
         name = scenario.name,
@@ -166,26 +172,30 @@ private fun watchEntry(scenario: Scenario, span: WatchSpan, state: WatchItemStat
         layout = resolved.layout,
         text = resolved.text,
         text2 = resolved.text2,
-        items = resolved.items.map { watchItem(it, state) },
+        items = resolved.items.map { watchItem(it, state, followed) },
         progress = span.payload.progress,
         semantic = span.payload.semantic,
         since = span.since,
         validFrom = span.from,
         validUntil = span.until,
         payload = span.payload,
-        haLive = watchLiveEntities(content, span.payload).isNotEmpty(),
+        haLive = followed.isNotEmpty(),
     )
 }
 
-private fun watchItem(item: TemplateItem, state: WatchItemState): WatchItem {
+private fun watchItem(item: TemplateItem, state: WatchItemState, followed: Set<String>): WatchItem {
     val actions = item.actions.map(::fromWatch)
     val run = watchRun(actions)
+    val varies = haItemGlyphFollowsState(item, state.haIcons)
     return WatchItem(
         label = item.label,
         icon = item.icon,
         haGlyphs = haGlyphEntity(item)
+            ?.takeUnless { varies }
             ?.let { haStateGlyphs(state.haIcons.table, it, null, state.haIcons.attributes[it]) }
             .orEmpty(),
+        glyphFromState = varies && haGlyphEntity(item) in followed,
+        showsState = haIconEntity(item)?.let { it in followed } == true,
         actions = actions,
         run = run,
         protected = actions.any(::watchProtected),

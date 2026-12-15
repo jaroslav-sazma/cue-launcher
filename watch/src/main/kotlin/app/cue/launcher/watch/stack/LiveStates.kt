@@ -44,6 +44,12 @@ fun List<StackCard>.withLive(live: LiveShown?, following: Boolean): List<StackCa
     }
 }
 
+// Until the phone's first answer a glyph that follows a state is a placeholder, never the neutral one
+// it would replace a moment later.
+fun glyphPending(card: StackCard, button: StackButton): Boolean = card.livePending && button.glyphFromState
+
+fun statePending(card: StackCard, button: StackButton): Boolean = card.livePending && button.statePending
+
 // The dash the phone puts in a text or a label in place of a state it shows live (the engine's
 // WATCH_LIVE_PLACEHOLDER).
 fun String.holdsLiveState(): Boolean = contains(LIVE_DASH)
@@ -65,6 +71,7 @@ fun StackCard.withLive(live: WatchHaCardState?): StackCard {
                 label = item.label?.takeIf(String::isNotBlank) ?: button.label,
                 state = item.state?.takeIf(String::isNotBlank),
                 active = item.active,
+                unavailable = item.unavailable,
             )
         },
     )
@@ -82,6 +89,10 @@ const val LIVE_MIN_GAP_MILLIS = 600L
 
 // A card that scrolls into view is asked for once the list has held still this long.
 const val LIVE_SETTLE_MILLIS = 300L
+
+// A card's placeholders end this long after it was first asked for at the latest, answered or not,
+// as the phone's own tiles end theirs.
+const val LIVE_PENDING_MILLIS = 3_000L
 
 // An answer lasts this long at the shortest wait, and as much longer as the wait has grown.
 const val LIVE_MAX_AGE_MILLIS = 10_000L

@@ -2,6 +2,7 @@ package app.cue.launcher.wearcontract
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -39,6 +40,7 @@ class WatchContentTest {
                         glyphs = listOf("door-open", "home-assistant"),
                         protected = true,
                         run = WatchRunClass.PHONE,
+                        showsState = true,
                     ),
                 ),
             ),
@@ -90,6 +92,22 @@ class WatchContentTest {
 
         assertEquals("a", read.content.entries.single().scenarioId)
         assertEquals(WatchRunClass.PHONE, read.content.entries.single().items.single().run)
+    }
+
+    @Test
+    fun `an older phone's item and state read without the glyph's wait or its grey`() {
+        val older = """
+            {"protocolVersion":1,"generatedAt":5,"horizonEnd":9,"entries":[
+            {"scenarioId":"a","order":0,"name":"A","validFrom":5,"layout":"icon_text",
+            "items":[{"index":0,"run":"phone","glyphs":["home-assistant"]}]}]}
+        """.trimIndent().encodeToByteArray()
+        val state = """{"index":0,"itemKey":"k","glyphs":["mdi:gate"],"state":"closed"}""".encodeToByteArray()
+
+        val item = (readWatchContent(older) as WatchContentRead.Current).content.entries.single().items.single()
+
+        assertFalse(item.glyphFromState)
+        assertNull(item.showsState) { "the watch cannot tell, so it keeps the line for every keyed item" }
+        assertFalse(WearCodec.decode(WatchHaItemState.serializer(), state)!!.unavailable)
     }
 
     @Test

@@ -127,13 +127,20 @@ private fun Cell(card: StackCard, button: StackButton, onTap: (StackCard, StackB
         contentPadding = PaddingValues(horizontal = Tokens.Watch.cellPadding),
     ) {
         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            when (val drawn = glyph) {
-                GlyphVectors.Glyph.Pending -> GlyphPlaceholder(size)
-                is GlyphVectors.Glyph.Ready -> drawn.vector?.let {
+            val drawn = glyph
+            val description = if (button.label == null) card.title else null
+            when {
+                drawn is GlyphVectors.Glyph.Pending || glyphPending(card, button) ->
+                    GlyphPlaceholder(size, description)
+                drawn is GlyphVectors.Glyph.Ready -> drawn.vector?.let {
                     Icon(
                         imageVector = it,
-                        contentDescription = if (button.label == null) card.title else null,
-                        tint = if (button.enabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                        contentDescription = description,
+                        tint = when {
+                            !button.enabled -> LocalContentColor.current
+                            button.unavailable -> unavailableGlyphTint()
+                            else -> MaterialTheme.colorScheme.primary
+                        },
                     )
                 }
             }

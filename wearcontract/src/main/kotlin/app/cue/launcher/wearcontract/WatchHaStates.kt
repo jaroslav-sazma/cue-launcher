@@ -35,7 +35,9 @@ data class WatchHaCardState(
 
 // glyphs are Material Design Icons names, best first, in place of the item's; state is Home
 // Assistant's own, untranslated, which the watch names in its language; active is a state the
-// phone's tile accents, an open gate or a light that is on; label is the item's, its states filled in.
+// phone's tile accents, an open gate or a light that is on; label is the item's, its states filled in;
+// unavailable is an entity Home Assistant has no state for (state is unavailable or unknown), whose
+// glyph is greyed as Home Assistant greys it.
 @Serializable
 data class WatchHaItemState(
     val index: Int,
@@ -44,6 +46,7 @@ data class WatchHaItemState(
     val state: String? = null,
     val active: Boolean = false,
     val label: String? = null,
+    val unavailable: Boolean = false,
 )
 
 // What either side takes of a request at most, so a request costs the phone a bounded read.

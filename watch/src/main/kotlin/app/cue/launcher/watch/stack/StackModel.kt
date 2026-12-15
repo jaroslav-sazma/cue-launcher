@@ -52,6 +52,15 @@ data class StackButton(
     // tile accents that state.
     val state: String? = null,
     val active: Boolean = false,
+
+    // The glyph waits for that state (WatchContentItem.glyphFromState); unavailable is an entity Home
+    // Assistant has no state for, its glyph greyed.
+    val glyphFromState: Boolean = false,
+    val unavailable: Boolean = false,
+
+    // A state shows under it, so its line holds a placeholder while that state is awaited
+    // (WatchContentItem.showsState).
+    val statePending: Boolean = false,
 )
 
 fun stackAt(content: WatchContent?, now: Long): List<StackCard> {
@@ -137,6 +146,8 @@ private fun buttonOf(item: WatchContentItem) = StackButton(
     glyphs = item.glyphs.ifEmpty { listOf(FALLBACK_GLYPH) },
     enabled = item.enabled && item.run != WatchRunClass.NEVER,
     key = item.itemKey,
+    glyphFromState = item.glyphFromState,
+    statePending = item.showsState ?: (item.itemKey != null),
 )
 
 private fun itemsOf(layout: WatchLayout): Int = when (layout) {

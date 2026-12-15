@@ -38,16 +38,19 @@ class PhoneHaStates internal constructor(
 
     suspend fun read(nodeId: String, cards: List<WatchHaCard>): WatchHaReply? {
         val payload = WearCodec.encode(WatchHaRequest.serializer(), WatchHaRequest(cards = cards))
+        var failed = false
         val bytes = withTimeoutOrNull(timeoutMs) {
             try {
                 request(nodeId, payload)
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (failure: Exception) {
+                failed = true
                 log("No Home Assistant states from the phone: ${failure.javaClass.simpleName}")
                 null
             }
         }
+        if (bytes == null && !failed) log("No Home Assistant states from the phone within $timeoutMs ms")
         return bytes?.let { WearCodec.decode(WatchHaReply.serializer(), it) }
             ?.takeIf { compatibilityWith(it.protocolVersion) == PeerCompatibility.COMPATIBLE }
     }

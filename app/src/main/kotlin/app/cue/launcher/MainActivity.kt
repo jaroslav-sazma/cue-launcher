@@ -314,6 +314,7 @@ private fun haServicesOf(graph: AppGraph): HaServices = HaServices(
         discovery = graph.haDiscovery,
         authFlow = graph.haAuthFlow,
         blueprint = graph.haBlueprintUploader,
+        iconAttributes = graph.haIconAttributeStore,
     ),
 )
 

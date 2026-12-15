@@ -7,6 +7,7 @@ import app.cue.launcher.wearcontract.WatchHaItemState
 import app.cue.launcher.wearcontract.WatchHaReply
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -167,6 +168,40 @@ class LiveFollowTest {
         assertNull(live.value)
         runCurrent()
         assertEquals(emptyList<WatchHaCardState>(), live.value?.cards)
+        following.cancelAndJoin()
+    }
+
+    @Test
+    fun `a later request that fails ends the wait for the card it asked for, the last answer kept`() = runTest {
+        val following = follow { cards -> if (cards.size == 1) reply() else null }
+        runCurrent()
+        val answered = live.value
+
+        advanceTimeBy(1_000L)
+        onScreen.value = gate + WatchHaCard("boiler", listOf("b0"))
+        advanceTimeBy(301L)
+
+        assertEquals(setOf("gate", "boiler"), live.value?.asked)
+        assertEquals(reply().cards, live.value?.cards)
+        assertEquals(answered?.expiresAt, live.value?.expiresAt) { "the answer ages as it did" }
+        following.cancelAndJoin()
+    }
+
+    // The phone answers a slow Home Assistant in time, but the transport may still hold an answer.
+    @Test
+    fun `an answer that has not come within three seconds ends the wait, and still lands when it comes`() = runTest {
+        val following = follow {
+            delay(5_000L)
+            reply()
+        }
+
+        advanceTimeBy(2_999L)
+        assertNull(live.value)
+        advanceTimeBy(2L)
+        assertEquals(setOf("gate"), live.value?.asked)
+        assertEquals(emptyList<WatchHaCardState>(), live.value?.cards)
+        advanceTimeBy(2_000L)
+        assertEquals(reply().cards, live.value?.cards)
         following.cancelAndJoin()
     }
 

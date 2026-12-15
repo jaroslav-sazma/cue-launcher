@@ -2,12 +2,14 @@ package app.cue.launcher.watch.stack
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.watch.R
 
 // Home Assistant's state in the watch's language where it is a common one, as Home Assistant
@@ -51,9 +53,14 @@ internal fun ItemState(
     val state = button.state
     when {
         state != null -> StateText(state, button.active, modifier, style)
-        card.livePending && button.key != null -> StatePlaceholder(modifier, style)
+        statePending(card, button) -> StatePlaceholder(modifier, style)
     }
 }
+
+// Home Assistant draws an entity without a state in its unavailable grey.
+@Composable
+internal fun unavailableGlyphTint(): Color =
+    MaterialTheme.colorScheme.onSurface.copy(alpha = Tokens.Watch.UNAVAILABLE_GLYPH_OPACITY)
 
 @Composable
 internal fun haStateText(state: String): String =

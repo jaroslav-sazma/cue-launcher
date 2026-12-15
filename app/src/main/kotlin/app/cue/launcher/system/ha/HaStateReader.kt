@@ -3,20 +3,26 @@ package app.cue.launcher.system.ha
 import app.cue.launcher.data.ha.HA_LIVE_POLL_MILLIS
 import app.cue.launcher.data.ha.HA_LIVE_RECONNECT_MILLIS
 import app.cue.launcher.data.ha.HA_LIVE_SETTLED_MILLIS
+import app.cue.launcher.data.ha.HaConfigRepository
 import app.cue.launcher.data.ha.HaIconAttributes
 import app.cue.launcher.data.ha.HaIconTable
 import app.cue.launcher.data.ha.HaLiveListener
 import app.cue.launcher.data.ha.HaProbe
 import app.cue.launcher.data.ha.HaStateRead
 import app.cue.launcher.data.ha.haLiveWait
+import app.cue.launcher.data.ha.haStateUsable
 import app.cue.launcher.engine.HaStateSource
+import app.cue.launcher.engine.HaTileStates
 import app.cue.launcher.engine.WallClock
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -39,30 +45,50 @@ class HaStateReader internal constructor(
     private val live: suspend (Set<String>, HaLiveListener) -> Boolean,
     private val clock: WallClock,
     private val icons: (Set<String>) -> Flow<HaIconTable?> = { flowOf(null) },
+
+    // Kept apart from the states and not aged out with them: all they decide is which icon to draw,
+    // and a device class outlives the entity going unavailable for a while.
+    private val attributes: HaIconAttributeStore = HaIconAttributeStore.inMemory(),
+    private val configured: suspend () -> Boolean = { true },
 ) : HaStateSource {
 
     @Inject
-    constructor(gateway: HaGateway, socket: HaSocket, clock: WallClock, icons: HaIconReader) :
-        this(gateway::states, socket::consume, clock, icons::observe)
+    constructor(
+        gateway: HaGateway,
+        socket: HaSocket,
+        clock: WallClock,
+        icons: HaIconReader,
+        attributes: HaIconAttributeStore,
+        configs: HaConfigRepository,
+    ) : this(
+        states = gateway::states,
+        live = socket::consume,
+        clock = clock,
+        icons = icons::observe,
+        attributes = attributes,
+        configured = { configs.iconInstance.first() != null },
+    )
 
     private val refreshes = MutableStateFlow(0)
 
     private val nudges = MutableStateFlow(0)
 
+    // As Home Assistant answered, unavailable and unknown included: only the tiles' icons read those.
     private val cached = MutableStateFlow<Map<String, CachedState>>(emptyMap())
-
-    // Kept apart from the states and never aged out: all they decide is which icon to draw, and a
-    // device class outlives the entity going unavailable for a while.
-    private val attributes = MutableStateFlow<Map<String, HaIconAttributes>>(emptyMap())
 
     private val reading = Mutex()
 
     // A REST read first, so a tile paints as soon as it appears, then the live channel for as long as
     // the collector lives. Without a socket the same flow falls back to a slow poll, which is what
     // keeps a value from freezing on a home screen nobody leaves.
-    override fun observeStates(entities: Set<String>): Flow<Map<String, String>> = following(entities, ::fresh)
+    override fun observeStates(entities: Set<String>): Flow<Map<String, String>> =
+        following(entities, ::fresh).map { it.values }.distinctUntilChanged()
 
-    override fun observeGate(entities: Set<String>): Flow<Map<String, String>> = following(entities, ::remembered)
+    override fun observeTileStates(entities: Set<String>, iconEntities: Set<String>): Flow<HaTileStates> =
+        following(entities, ::fresh, iconEntities)
+
+    override fun observeGate(entities: Set<String>): Flow<Map<String, String>> =
+        following(entities, ::remembered).map { it.values }.distinctUntilChanged()
 
     // An event keeps its reading only while events keep coming, so it re-reads once the values age
     // out rather than opening a socket for the few seconds it has left. The read is cut short well
@@ -84,22 +110,44 @@ class HaStateReader internal constructor(
     private fun following(
         entities: Set<String>,
         first: (Set<String>) -> Map<String, String>,
-    ): Flow<Map<String, String>> {
-        if (entities.isEmpty()) return flowOf(emptyMap())
+        iconEntities: Set<String> = emptySet(),
+    ): Flow<HaTileStates> {
+        if (entities.isEmpty()) return flowOf(HaTileStates())
         return refreshes
             .transformLatest {
-
-                emit(first(entities))
-                emit(read(entities).values)
-                emitAll(follow(entities))
+                val known = first(entities)
+                val unavailable = freshUnavailable(entities)
+                val awaited = if (configured()) entities - known.keys - unavailable.keys else emptySet()
+                emit(HaTileStates(known, unavailable, awaited))
+                emitRead(entities, iconEntities, HaTileStates(known, unavailable).takeIf { awaited.isNotEmpty() })
+                emitAll(follow(entities, iconEntities))
             }
             .distinctUntilChanged()
     }
 
-    override fun observeAttributes(entities: Set<String>): Flow<Map<String, HaIconAttributes>> {
-        if (entities.isEmpty()) return flowOf(emptyMap())
-        return attributes.map { known -> known.filterKeys(entities::contains) }.distinctUntilChanged()
+    // A tile waits for its icon's state only so long; past that the icon goes neutral, and the state
+    // still takes its place when the read lands.
+    private suspend fun FlowCollector<HaTileStates>.emitRead(
+        entities: Set<String>,
+        iconEntities: Set<String>,
+        waited: HaTileStates?,
+    ) {
+        val read = coroutineScope {
+            val reading = async { read(entities, iconEntities = iconEntities) }
+            if (waited == null) {
+                reading.await()
+            } else {
+                withTimeoutOrNull(PENDING_MILLIS) { reading.await() } ?: run {
+                    emit(waited)
+                    reading.await()
+                }
+            }
+        }
+        emit(HaTileStates(read.values, read.unavailable))
     }
+
+    override fun observeAttributes(entities: Set<String>): Flow<Map<String, HaIconAttributes>> =
+        attributes.observe(entities)
 
     override fun observeIcons(domains: Set<String>): Flow<HaIconTable?> = icons(domains)
 
@@ -114,24 +162,44 @@ class HaStateReader internal constructor(
         nudges.update { it + 1 }
     }
 
-    suspend fun read(entities: Set<String>, force: Boolean = false): HaStateRead = reading.withLock {
+    // Only the attributes of iconEntities, the entities an icon is drawn for, are remembered; a
+    // condition's or a text's entity leaves nothing behind.
+    suspend fun read(
+        entities: Set<String>,
+        force: Boolean = false,
+        iconEntities: Set<String> = emptySet(),
+    ): HaStateRead = reading.withLock {
         val known = if (force) emptyMap() else fresh(entities)
-        val stale = entities - known.keys
+        val unavailable = if (force) emptyMap() else freshUnavailable(entities)
+        val stale = entities - known.keys - unavailable.keys
         if (stale.isEmpty()) return@withLock HaStateRead(
             probe = HaProbe.Ok(entities = known.size, millis = 0L),
             values = known,
             atMillis = newestRead(entities),
+            unavailable = unavailable,
         )
+        val readUnder = if (iconEntities.isEmpty()) null else attributes.instance()
         val result = states(stale)
         val now = clock.nowMillis()
-        attributes.update { it + result.attributes }
-        store(result.values, now, drop = stale)
-        result.copy(values = known + result.values, atMillis = now)
+        attributes.remember(readUnder, result.attributes.filterKeys(iconEntities::contains))
+        store(result.values + result.unavailable, now, drop = stale)
+        result.copy(values = known + result.values, atMillis = now, unavailable = unavailable + result.unavailable)
+    }
+
+    // What reads of the last half minute left, without reading: the answer of a read cut short.
+    fun known(entities: Set<String>): HaStateRead {
+        val values = fresh(entities)
+        return HaStateRead(
+            probe = HaProbe.Ok(entities = values.size, millis = 0L),
+            values = values,
+            atMillis = newestRead(entities),
+            unavailable = freshUnavailable(entities),
+        )
     }
 
     // Without a live channel the same flow falls back to a slow poll; with one that keeps dropping it
     // reconnects ever more slowly rather than every five seconds for as long as the screen is on.
-    private fun follow(entities: Set<String>): Flow<Map<String, String>> =
+    private fun follow(entities: Set<String>, iconEntities: Set<String>): Flow<HaTileStates> =
         channelFlow {
             // The home screen is a corridor: most visits are a pass between two apps. The REST read
             // has already painted the tile, so the socket waits out the grace — a pass-through never
@@ -142,17 +210,19 @@ class HaStateReader internal constructor(
             var wait = HA_LIVE_RECONNECT_MILLIS
             while (isActive) {
                 val openedAt = clock.nowMillis()
-                val streamed = live(entities) { values, read ->
-                    attributes.update { it + read }
-                    store(values, clock.nowMillis(), drop = entities)
-                    send(values)
+                val readUnder = if (iconEntities.isEmpty()) null else attributes.instance()
+                val streamed = live(entities) { values, read, unavailable ->
+                    attributes.remember(readUnder, read.filterKeys(iconEntities::contains))
+                    store(values + unavailable, clock.nowMillis(), drop = entities)
+                    send(HaTileStates(values, unavailable))
                 }
                 wait = haLiveWait(wait, settled = clock.nowMillis() - openedAt >= HA_LIVE_SETTLED_MILLIS)
                 if (streamed) {
                     delay(wait)
                 } else {
                     awaitNudge(seen, HA_LIVE_POLL_MILLIS)
-                    send(read(entities, force = true).values)
+                    val read = read(entities, force = true, iconEntities = iconEntities)
+                    send(HaTileStates(read.values, read.unavailable))
                 }
                 seen = nudges.value
             }
@@ -171,7 +241,12 @@ class HaStateReader internal constructor(
         }
     }
 
-    private fun fresh(entities: Set<String>): Map<String, String> {
+    private fun fresh(entities: Set<String>): Map<String, String> = freshAnswers(entities).filterValues(::haStateUsable)
+
+    private fun freshUnavailable(entities: Set<String>): Map<String, String> =
+        freshAnswers(entities).filterValues { !haStateUsable(it) }
+
+    private fun freshAnswers(entities: Set<String>): Map<String, String> {
         val now = clock.nowMillis()
         val states = cached.value
         return entities.mapNotNull { entity ->
@@ -181,7 +256,9 @@ class HaStateReader internal constructor(
 
     private fun remembered(entities: Set<String>): Map<String, String> {
         val states = cached.value
-        return entities.mapNotNull { entity -> states[entity]?.let { entity to it.state } }.toMap()
+        return entities.mapNotNull { entity ->
+            states[entity]?.takeIf { haStateUsable(it.state) }?.let { entity to it.state }
+        }.toMap()
     }
 
     private fun newestRead(entities: Set<String>): Long {
@@ -200,5 +277,7 @@ class HaStateReader internal constructor(
         // A healthy read is well under a second even through a cloud relay; this still covers a
         // connection timeout, and leaves five of the receiver's eight seconds for the rest.
         const val EVENT_READ_MILLIS = 3_000L
+
+        const val PENDING_MILLIS = 3_000L
     }
 }

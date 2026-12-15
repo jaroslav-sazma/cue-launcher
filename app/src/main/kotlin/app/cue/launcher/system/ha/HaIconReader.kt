@@ -73,7 +73,7 @@ class HaIconReader internal constructor(
                     emit(null)
                     return@transformLatest
                 }
-                val known = stored()?.takeIf { it.instance == instance }
+                val known = mutex.withLock { loadedTable() }?.takeIf { it.instance == instance }
                 emit(known)
                 if (known == null || known.isOutdated(handshake.versionOf(instance)) || !known.covers(domains)) {
                     refreshed(instance, handshake, domains)?.let { emit(it) }
@@ -100,7 +100,11 @@ class HaIconReader internal constructor(
         }
     }
 
-    private suspend fun stored(): HaIconTable? = mutex.withLock { loadedTable() }
+    // The table as it is on disk, for a step that must not reach Home Assistant, as a push to the watch.
+    suspend fun stored(): HaIconTable? {
+        val current = instance.first() ?: return null
+        return mutex.withLock { loadedTable() }?.takeIf { it.instance == current }
+    }
 
     private suspend fun loadedTable(): HaIconTable? {
         if (!loaded) {

@@ -2,6 +2,7 @@ package app.cue.launcher.feature.home
 
 import android.graphics.Rect
 import android.view.View
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +50,7 @@ import app.cue.launcher.designsystem.LocalCueColors
 import app.cue.launcher.designsystem.LocalTintedIcons
 import app.cue.launcher.designsystem.TileSurface
 import app.cue.launcher.designsystem.Tokens
+import app.cue.launcher.designsystem.effectsDefaultSpec
 import app.cue.launcher.designsystem.toTextStyle
 import app.cue.launcher.designsystem.labelOnZoneStyle
 import app.cue.launcher.designsystem.menuAnchorBounds
@@ -193,9 +195,7 @@ private fun BentoTileContent(
     val radius = bentoTileRadius(size)
     val widgetId = (scenario.content as? TileContent.AppWidget)?.boundAppWidgetId
     if (widgetId != null) {
-
-        BentoWidgetFrame(appWidgetId = widgetId, widgets = widgets, radius = radius, modifier = modifier)
-        return
+        return BentoWidgetFrame(appWidgetId = widgetId, widgets = widgets, radius = radius, modifier = modifier)
     }
     val template = scenario.content as? TileContent.Template
     val launcherWidget = (scenario.content as? TileContent.LauncherWidget)?.widget
@@ -218,8 +218,7 @@ private fun BentoTileContent(
             .tileGestures(
                 onClick = actions.tileClick(launcherWidget, tileActions) { bounds },
 
-                onLongClick = { menuOpen = true }
-                    .takeIf { entry.isClosable || reply != null || configure != null },
+                onLongClick = { menuOpen = true }.takeIf { entry.isClosable || reply != null || configure != null },
                 longClickLabel = stringResource(R.string.tile_menu),
             )
             .semantics { tileState?.let { stateDescription = it } },
@@ -229,10 +228,11 @@ private fun BentoTileContent(
                 template = template,
                 launcherApps = launcherApps,
                 actions = actions,
-
                 payload = entry.payload,
                 accented = entry.accentedEntities,
                 haGlyphs = entry.haGlyphs,
+                haPending = entry.haPending,
+                haUnavailable = entry.haUnavailable,
                 onReply = { replyOpen = true }.takeIf { reply != null },
                 macLocked = entry.macLocked,
             )
@@ -365,8 +365,10 @@ private fun BentoChipIcon(
             actions = actions,
             level = GlassLevel.REGULAR,
 
-            glyphTint = templateIconTint(item, entry.payload.semantic, entry.accentedEntities),
+            glyphTint = templateIconTint(item, entry.payload.semantic, entry.accentedEntities, entry.haUnavailable),
             stateGlyphs = tileStateGlyphs(item, entry.haGlyphs, entry.macLocked),
+            glyphPending = templateGlyphPending(item, entry.haPending),
+            unavailable = templateIconUnavailable(item, entry.haUnavailable),
             contentDescription = entry.scenario.tileLabel(),
             onLongClick = onLongClick,
             macLocked = entry.macLocked,
@@ -410,7 +412,7 @@ private fun FolderPreviewIcon(entry: QueueEntry, launcherApps: LauncherAppsRepos
     val item = entry.scenario.templateItem()
     val iconApp = remember(item) { item?.let(::templateIconApp) }
     val glyphTint = item
-        ?.let { templateIconTint(it, entry.payload.semantic, entry.accentedEntities) }
+        ?.let { templateIconTint(it, entry.payload.semantic, entry.accentedEntities, entry.haUnavailable) }
         ?: LocalCueColors.current.textPrimary
     val tint = bentoIconTint(glyphTint)
     val icon = rememberTintedPackageIcon(iconApp, launcherApps, tint)
@@ -427,11 +429,18 @@ private fun FolderPreviewIcon(entry: QueueEntry, launcherApps: LauncherAppsRepos
     val stateGlyphs = item
         ?.let { tileStateGlyphs(it, entry.haGlyphs, entry.macLocked) }
         .orEmpty()
-    GlyphIcon(
-        name = item?.let { templateGlyphName(it, stateGlyphs) },
-        size = Tokens.Folder.glyphInField,
-        tint = glyphTint,
-    )
+    val pending = item?.let { templateGlyphPending(it, entry.haPending) } == true
+    Crossfade(targetState = pending, animationSpec = effectsDefaultSpec(), label = "folder glyph") { waiting ->
+        if (waiting) {
+            GlyphPlaceholder(size = Tokens.Folder.glyphInField, ink = glyphTint)
+        } else {
+            GlyphIcon(
+                name = item?.let { templateGlyphName(it, stateGlyphs) },
+                size = Tokens.Folder.glyphInField,
+                tint = glyphTint,
+            )
+        }
+    }
 }
 
 @Composable

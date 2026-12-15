@@ -5,6 +5,7 @@ import app.cue.launcher.data.scenario.Activation
 import app.cue.launcher.data.scenario.Condition
 import app.cue.launcher.data.scenario.Scenario
 import app.cue.launcher.data.scenario.TriggerPayload
+import app.cue.launcher.engine.HaIconContext
 import app.cue.launcher.engine.StateAspect
 import app.cue.launcher.engine.StateNeeds
 import app.cue.launcher.engine.SystemState
@@ -44,6 +45,9 @@ interface WatchSources {
     suspend fun calendar(range: LongRange): List<CalendarEvent>?
 
     suspend fun dismissals(now: Long): Map<String, Long>
+
+    // Home Assistant's icons as they are on disk, never read from the instance for a push.
+    suspend fun haIcons(): HaIconContext = HaIconContext()
 
     fun now(): Long
 
@@ -195,7 +199,8 @@ class WatchPublisher(
             liveKept = null
             val calendar = if (readsCalendar(made.shown)) liveCalendar.fresh(now) else null
             val projection = watchProjection(
-                made.shown, activations, now, sources.zone(), measured, calendar, dismissed = dismissed,
+                made.shown, activations, now, sources.zone(), measured, calendar,
+                haIcons = sources.haIcons(), dismissed = dismissed,
             )
             val encoded = capped(watchContentOf(projection, latestSavedPlace(activations, now)), log = log)
             val reachable = asking?.await()
@@ -274,7 +279,10 @@ class WatchPublisher(
             else -> liveCalendar.fresh(now)
         }
         val measured = measured(watchStateNeeds(shown))
-        return watchProjection(shown, activations, now, sources.zone(), measured, calendar, dismissed = dismissed)
+        return watchProjection(
+            shown, activations, now, sources.zone(), measured, calendar,
+            haIcons = sources.haIcons(), dismissed = dismissed,
+        )
     }
 
     private suspend fun measured(needs: StateNeeds): SystemState =

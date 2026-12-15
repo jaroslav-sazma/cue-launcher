@@ -182,6 +182,21 @@ object Tokens {
         const val DISABLED_CONTENT_OPACITY = CustomWidget.Media.DISABLED_CONTENT_OPACITY
     }
 
+    // A Home Assistant glyph waiting for the state that picks it: a quiet block of the glyph's own ink
+    // where the glyph will be, breathing only once the wait is long enough to notice.
+    object GlyphPlaceholder {
+
+        // A Material Design Icons glyph fills 20 of its 24 units, so the block covers what the glyph
+        // will, not its box.
+        const val SIZE_FRACTION = 20f / 24f
+        const val CORNER_FRACTION = 0.3f
+
+        const val OPACITY = 0.2f
+        const val BREATH_OPACITY = 0.09f
+        const val BREATH_DELAY_MS = 700L
+        const val BREATH_HALF_PERIOD_MS = 1_100
+    }
+
     object Progress {
         val height = 6.dp
         val radius = height / 2
@@ -914,6 +929,9 @@ object Tokens {
         val moreColumn = moreBadge + gap
 
         val stackCardGap = 8.dp
+
+        // A glyph of an entity Home Assistant has no state for, greyed as Wear greys disabled content.
+        const val UNAVAILABLE_GLYPH_OPACITY = 0.38f
 
         // The neutral steps of the watch's own palette around the phone's dark surface tone, for a
         // watch whose system offers no colours of its own.

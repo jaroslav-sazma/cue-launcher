@@ -50,7 +50,7 @@ class HaSocket(
             if (step.state.authorized && !state.authorized) announce(step.state.version)
             state = step.state
             step.send?.let { session.send(Frame.Text(it)) }
-            if (step.emit) onStates(state.values, state.attributes)
+            if (step.emit) onStates(state.values, state.attributes, state.unavailable)
             if (step.refused) {
                 Log.w(TAG, "Live channel refused the token")
                 return false

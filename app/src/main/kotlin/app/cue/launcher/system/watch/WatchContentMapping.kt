@@ -75,6 +75,8 @@ private fun itemOf(scenarioId: String, item: WatchItem, index: Int, place: Saved
         open = if (item.run == WatchRun.WATCH_FIRST) openHintOf(item.actions.singleOrNull(), place) else null,
         macLocked = item.macLocked,
         readsPlace = watchReadsPlace(item.actions),
+        glyphFromState = item.glyphFromState,
+        showsState = item.showsState,
     )
 }
 

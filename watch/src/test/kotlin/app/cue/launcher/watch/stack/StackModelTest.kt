@@ -145,6 +145,62 @@ class StackModelTest {
         }
     }
 
+    @Test
+    fun `a glyph that follows a state waits for the first answer, and greys for an entity without one`() {
+        val waits = item(0, "Gate").copy(itemKey = "k", glyphs = listOf("home-assistant"), glyphFromState = true)
+        val gate = entry("gate").copy(haLive = true, items = listOf(waits))
+        val scene = entry("scene").copy(haLive = true)
+        val waiting = listOf(cardOf(gate), cardOf(scene)).withLive(null, following = true)
+
+        assertTrue(glyphPending(waiting[0], waiting[0].buttons.single()))
+        assertFalse(glyphPending(waiting[1], waiting[1].buttons.single())) { "its glyph does not change" }
+        assertFalse(glyphPending(cardOf(gate), cardOf(gate).buttons.single())) {
+            "nobody is asked: the neutral glyph, as the phone sent it"
+        }
+
+        val answer = WatchHaCardState(
+            scenarioId = "gate",
+            items = listOf(
+                WatchHaItemState(
+                    index = 0,
+                    itemKey = "k",
+                    glyphs = listOf("mdi:gate"),
+                    state = "unavailable",
+                    unavailable = true,
+                ),
+            ),
+        )
+        val answered = listOf(cardOf(gate))
+            .withLive(LiveShown(listOf(answer), setOf("gate")), following = true)
+            .single()
+
+        assertFalse(glyphPending(answered, answered.buttons.single()))
+        assertEquals(listOf("mdi:gate"), answered.buttons.single().glyphs)
+        assertTrue(answered.buttons.single().unavailable)
+        val unanswered = listOf(cardOf(gate)).withLive(LiveShown(emptyList(), setOf("gate")), following = true)
+        assertFalse(glyphPending(unanswered.single(), unanswered.single().buttons.single())) {
+            "an answer without the card ends the wait on the neutral glyph"
+        }
+    }
+
+    @Test
+    fun `only an item that shows a state holds its line while the state is awaited`() {
+        val gate = item(0, "Gate").copy(itemKey = "gate", showsState = true)
+        val scene = item(1, "Evening").copy(itemKey = "scene", showsState = false)
+        val older = item(2, "Lamp").copy(itemKey = "lamp")
+        val unkeyed = item(3, "Camera")
+        val entry = entry("home")
+            .copy(layout = WatchLayout.FOUR_ICONS, haLive = true, items = listOf(gate, scene, older, unkeyed))
+
+        val card = listOf(cardOf(entry)).withLive(null, following = true).single()
+
+        assertEquals(
+            listOf(true, false, true, false),
+            card.buttons.map { statePending(card, it) },
+        ) { "an older phone's keyed item keeps the line, as before" }
+        assertFalse(statePending(cardOf(entry), cardOf(entry).buttons.first())) { "nobody is asked" }
+    }
+
     // Compose skips a card equal to the one it drew, so an answer recomposes only the cards it changed.
     @Test
     fun `an answer that changes one card leaves the others equal to what was drawn`() {

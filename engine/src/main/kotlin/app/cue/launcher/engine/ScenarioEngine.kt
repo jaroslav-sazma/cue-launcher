@@ -42,13 +42,14 @@ class ScenarioEngine(
                     flowOf(null)
                 }
                 combine(
-                    haStates.observeStates(refs),
+                    haStates.observeTileStates(refs, glyphRefs),
                     haStates.observeAttributes(glyphRefs),
                     haStates.observeIcons(glyphRefs.mapTo(mutableSetOf()) { it.substringBefore('.') }),
                     locked,
                 ) { states, attributes, icons, macLocked ->
                     val context = HaIconContext(attributes, icons)
-                    sizeClassQueues(input.scenarios, input.activations, clock.nowMillis(), states, context)
+                    val at = clock.nowMillis()
+                    sizeClassQueues(input.scenarios, input.activations, at, states.values, context, states)
                         .withMacLocked(macLocked)
                 }
             }

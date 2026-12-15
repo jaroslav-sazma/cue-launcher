@@ -10,6 +10,7 @@ import app.cue.launcher.data.scenario.Condition
 import app.cue.launcher.data.scenario.Scenario
 import app.cue.launcher.data.settings.SettingsRepository
 import app.cue.launcher.engine.ActivationStore
+import app.cue.launcher.engine.HaIconContext
 import app.cue.launcher.engine.ScenarioSource
 import app.cue.launcher.engine.StateAspect
 import app.cue.launcher.engine.StateNeeds
@@ -21,6 +22,8 @@ import app.cue.launcher.engine.watchScenarios
 import app.cue.launcher.engine.watchStateNeeds
 import app.cue.launcher.engine.watchWakes
 import app.cue.launcher.system.CalendarRepository
+import app.cue.launcher.system.ha.HaIconAttributeStore
+import app.cue.launcher.system.ha.HaIconReader
 import app.cue.launcher.wearcontract.PeerCompatibility
 import app.cue.launcher.wearcontract.WatchContent
 import app.cue.launcher.wearcontract.WatchContentRequest
@@ -78,6 +81,8 @@ class WatchMirror(
     private val calendar: CalendarRepository,
     private val clock: WallClock,
     private val dismissals: WatchDismissals,
+    private val haIcons: HaIconReader,
+    private val haAttributes: HaIconAttributeStore,
     wakes: WatchWakes,
     memory: WatchPutFile,
 ) {
@@ -99,6 +104,8 @@ class WatchMirror(
                 ?.events
 
         override suspend fun dismissals(now: Long): Map<String, Long> = this@WatchMirror.dismissals.recent(now)
+
+        override suspend fun haIcons(): HaIconContext = HaIconContext(haAttributes.stored(), haIcons.stored())
 
         override fun now(): Long = clock.nowMillis()
 

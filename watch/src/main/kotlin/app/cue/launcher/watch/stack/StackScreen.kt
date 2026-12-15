@@ -232,16 +232,23 @@ private fun ItemButton(
         modifier = modifier,
         enabled = button.enabled,
         transformation = transformation,
-        secondaryLabel = if (button.state != null || card.livePending && button.key != null) {
+        secondaryLabel = if (button.state != null || statePending(card, button)) {
             { ItemState(card, button) }
         } else {
             null
         },
         icon = {
-            when (val drawn = glyph) {
-                GlyphVectors.Glyph.Pending -> GlyphPlaceholder(Tokens.Watch.glyph)
-                is GlyphVectors.Glyph.Ready ->
-                    drawn.vector?.let { Icon(imageVector = it, contentDescription = description) }
+            val drawn = glyph
+            val pending = drawn is GlyphVectors.Glyph.Pending || glyphPending(card, button)
+            when {
+                pending -> GlyphPlaceholder(Tokens.Watch.glyph, description)
+                drawn is GlyphVectors.Glyph.Ready -> drawn.vector?.let {
+                    if (button.unavailable && button.enabled) {
+                        Icon(imageVector = it, contentDescription = description, tint = unavailableGlyphTint())
+                    } else {
+                        Icon(imageVector = it, contentDescription = description)
+                    }
+                }
             }
         },
     ) {

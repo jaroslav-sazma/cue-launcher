@@ -54,3 +54,7 @@ fun effectsFastSpec(): FiniteAnimationSpec<Float> = MaterialTheme.motionScheme.f
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun effectsSlowSpec(): FiniteAnimationSpec<Float> = MaterialTheme.motionScheme.slowEffectsSpec()
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun <T> effectsDefaultSpec(): FiniteAnimationSpec<T> = MaterialTheme.motionScheme.defaultEffectsSpec()

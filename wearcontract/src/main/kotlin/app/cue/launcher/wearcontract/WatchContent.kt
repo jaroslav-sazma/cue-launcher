@@ -68,6 +68,15 @@ data class WatchContentItem(
     // The item remembers the place: the watch reads its own location and sends it on
     // WearPaths.PLACE. run stays PHONE_SCREEN, which is what a watch that does not know this does.
     val readsPlace: Boolean = false,
+
+    // The glyph Home Assistant draws for the item changes with a state the watch app asks for, so
+    // glyphs holds only the neutral one: the app shows a placeholder until the phone answers. The
+    // widget draws glyphs as they are.
+    val glyphFromState: Boolean = false,
+
+    // The watch app shows the entity's state under the item, and holds its line while the phone's
+    // answer is awaited. Null from a phone that does not say, where any item with an itemKey may.
+    val showsState: Boolean? = null,
 )
 
 // What a TRY_WATCH item opens on the watch when an app there takes it; otherwise the tap goes to the

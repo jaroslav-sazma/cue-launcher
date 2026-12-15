@@ -127,6 +127,17 @@ class HaLiveTest {
         val gone = step(known, """{"id":1,"type":"event","event":{"c":{"sensor.a":{"+":{"s":"unavailable"}}}}}""")
 
         assertEquals(emptyMap<String, String>(), gone.state.values)
+        assertEquals(mapOf("sensor.a" to "unavailable"), gone.state.unavailable)
+    }
+
+    @Test
+    fun `an entity that comes back is no longer unavailable`() {
+        val gone = step(HaLiveState(), """{"id":1,"type":"event","event":{"a":{"sensor.a":{"s":"unknown"}}}}""").state
+        val back = step(gone, """{"id":1,"type":"event","event":{"c":{"sensor.a":{"+":{"s":"21.5"}}}}}""")
+
+        assertEquals(mapOf("sensor.a" to "unknown"), gone.unavailable)
+        assertEquals(emptyMap<String, String>(), back.state.unavailable)
+        assertEquals(mapOf("sensor.a" to "21.5"), back.state.values)
     }
 
     @Test

@@ -122,8 +122,15 @@ internal fun DynamicFolderContent(
                     launcherApps = launcherApps,
                     actions = actions,
                     level = GlassLevel.THICK,
-                    glyphTint = templateIconTint(item, entry.payload.semantic, entry.accentedEntities),
+                    glyphTint = templateIconTint(
+                        item,
+                        entry.payload.semantic,
+                        entry.accentedEntities,
+                        entry.haUnavailable,
+                    ),
                     stateGlyphs = tileStateGlyphs(item, entry.haGlyphs, entry.macLocked),
+                    glyphPending = templateGlyphPending(item, entry.haPending),
+                    unavailable = templateIconUnavailable(item, entry.haUnavailable),
                     contentDescription = item.label,
                     macLocked = entry.macLocked,
                 )

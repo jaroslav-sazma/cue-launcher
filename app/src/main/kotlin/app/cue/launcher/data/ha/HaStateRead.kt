@@ -6,6 +6,9 @@ data class HaStateRead(
 
     val atMillis: Long = 0L,
     val attributes: Map<String, HaIconAttributes> = emptyMap(),
+
+    // The instance answered for these with no state, unavailable or unknown; values leaves them out.
+    val unavailable: Map<String, String> = emptyMap(),
 ) {
 
     fun missing(entities: Set<String>): Set<String> = entities - values.keys
