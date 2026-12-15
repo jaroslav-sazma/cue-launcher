@@ -1,0 +1,1 @@
+Kinder to your watch's battery: the phone now wakes the watch at once only when its Cue: widget would change or the watch app is open, refreshes the watch about twice a day instead of every hour, and answers "nothing changed" instead of resending everything. Home Assistant states for the watch are read less often.

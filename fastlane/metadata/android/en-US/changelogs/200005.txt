@@ -1,0 +1,1 @@
+Smoother opening: the Cue: app shows the outline of your cards at once and fills it in with the phone's answer after the opening animation; without an answer it shows the last known cards, marked. The whole widget can be tapped, edge included. Home Assistant states are read only for cards on screen, less often while nothing changes, and not with the screen off.
