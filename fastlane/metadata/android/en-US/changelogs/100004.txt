@@ -1,0 +1,1 @@
+Security and speed. The News key goes only to its own service, never after a redirect. A phone you remove in the settings loses its connection at once. The home screen starts faster: app names are remembered and News opens only with a usable key. Updated libraries.
