@@ -46,9 +46,9 @@ camerax = "1.7.0"                # the phone's scanner of that code, :app only
 sqliteJdbc = "3.55.0.0"          # tests only: :tv's Continue database migrated on a real SQLite
 # The watch launcher's stack, :watch only. Wear Widgets are Glance Wear documents rendered by
 # Remote Compose in the host; the three move together, and Wear Compose 1.8 asks for API 37.2.
-glanceWear = "1.0.0-alpha24"
-composeRemote = "1.0.0-alpha25"
-wearComposeRemote = "1.0.0-alpha17"
+glanceWear = "1.0.0-alpha25"
+composeRemote = "1.0.0-alpha26"
+wearComposeRemote = "1.0.0-alpha18"
 wearCompose = "1.8.0-alpha05"
 # The Wear Data Layer between the phone and the watch, :app and :watch. Proprietary, linked under
 # the additional permission in NOTICE; licensee pins it and what it brings by exact version.
