@@ -40,6 +40,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 
 // The detail Home shows above its News row while focus is in it, faded in as the rows rise and kept
@@ -166,19 +167,27 @@ internal fun newsRowTitle(genres: NewsGenres): String {
 internal val newsRowsLift = TvTokens.NewsRow.topCompact - TvTokens.Layout.HeroNews.rowTop
 
 // The News row's data, the job that fills it, the hidden titles and the genres it is filtered by. The
-// cache is read only while the screen is started, and shown only while it is for the catalogue country
-// that applies; the job is scheduled while a usable key exists and dropped with it, and over a cache
-// never filled for that country it is asked to run at once (shouldCatchUp).
+// cache is read only while the screen is started and a usable key exists, and shown only while it is
+// for the catalogue country that applies; the job is scheduled while a usable key exists and dropped
+// with it, and over a cache never filled for that country it is asked to run at once (shouldCatchUp).
 @Composable
 internal fun NewsEffects(state: TvHomeState, services: TvHomeServices, apps: List<TvApp>?) {
     val context = LocalContext.current
     val settings = services.settings
     val scheduler = services.newsScheduler
     val database = services.newsDatabase
-    val cached by remember(database) { database.news().observe() }.collectAsStateWithLifecycle(emptyList())
-    val hidden by remember(database) { database.hidden().observe() }.collectAsStateWithLifecycle(emptyList())
-    val cacheCountry by remember(database) { database.news().observeCatalogCountry().stored() }
-        .collectAsStateWithLifecycle(Stored.Unread)
+    // Without a usable key nothing below reads the cache, and its first query is what opens news.db.
+    val usable = state.newsKeyStatus == NewsKeyStatus.Usable
+    val cached by remember(database, usable) { if (usable) database.news().observe() else flowOf(emptyList()) }
+        .collectAsStateWithLifecycle(emptyList())
+    // Unread until news.db answers, so a hidden title never shows for a frame; Unread without a key as
+    // well, so the state a new flow starts from after the key turns usable is never an old read.
+    val hidden by remember(database, usable) {
+        if (usable) database.hidden().observe().stored() else flowOf(Stored.Unread)
+    }.collectAsStateWithLifecycle(Stored.Unread)
+    val cacheCountry by remember(database, usable) {
+        if (usable) database.news().observeCatalogCountry().stored() else flowOf(Stored.Unread)
+    }.collectAsStateWithLifecycle(Stored.Unread)
     // Unread until the store answers, so the row never shows a frame under the default genre first.
     val stored by remember(settings) { settings.newsGenre.stored() }.collectAsStateWithLifecycle(Stored.Unread)
     val choice by remember(settings) { settings.newsFilter.stored() }.collectAsStateWithLifecycle(Stored.Unread)
@@ -204,8 +213,9 @@ internal fun NewsEffects(state: TvHomeState, services: TvHomeServices, apps: Lis
         }
     }
     val sceneGenre = state.sceneNewsGenre
-    LaunchedEffect(all, stored, kid, hidden, sceneGenre) {
-        newsInputOf(all, stored, kid, hidden, sceneGenre)?.let(state::acceptNews)
+    LaunchedEffect(all, stored, kid, hidden, sceneGenre, usable) {
+        val read = if (usable) hidden as? Stored.Read else Stored.Read(emptyList())
+        read?.let { newsInputOf(all, stored, kid, it.value, sceneGenre) }?.let(state::acceptNews)
     }
     LaunchedEffect(choice) { (choice as? Stored.Read)?.let { state.syncNewsChoice(it.value) } }
     // Off the main thread: the first use of WorkManager in a process sets it up, its database with it,

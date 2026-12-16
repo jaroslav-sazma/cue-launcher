@@ -28,7 +28,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntRect
 import app.cue.launcher.R
 import app.cue.launcher.data.layout.ComponentRef
 import app.cue.launcher.designsystem.AppIcon
@@ -41,10 +40,11 @@ import app.cue.launcher.designsystem.GlassLevel
 import app.cue.launcher.designsystem.GlyphIcon
 import app.cue.launcher.designsystem.LocalCueColors
 import app.cue.launcher.designsystem.MenuAnchor
+import app.cue.launcher.designsystem.MenuAnchorBounds
 import app.cue.launcher.designsystem.MenuDecoration
 import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.designsystem.toTextStyle
-import app.cue.launcher.designsystem.menuAnchorBounds
+import app.cue.launcher.designsystem.rememberMenuAnchorBounds
 import app.cue.launcher.feature.dragdrop.DragPayload
 import app.cue.launcher.feature.dragdrop.shortcutDragSource
 import app.cue.launcher.feature.icons.IconOverrideMenuItem
@@ -70,7 +70,7 @@ internal fun AppRow(
     val component = app.component
     val icon = rememberAppIcon(component, launcherApps)
     var iconBounds by remember(component) { mutableStateOf<Rect?>(null) }
-    var anchorBounds by remember(component) { mutableStateOf(IntRect.Zero) }
+    val anchorBounds = rememberMenuAnchorBounds(component)
     val addToHome = stringResource(R.string.drawer_add_to_home)
     val canAddToHome = LauncherAction.ADD_TO_HOME.availableWhen(LocalLayoutLocked.current)
     val notificationCount = rememberNotificationCount(component)
@@ -104,7 +104,7 @@ internal fun AppRow(
                     contentDescription = null,
                     modifier = Modifier.onGloballyPositioned {
                         iconBounds = it.boundsInWindow().toSourceBounds()
-                        anchorBounds = it.menuAnchorBounds()
+                        anchorBounds.follow(it)
                     },
                     size = Tokens.Size.drawerResultIcon,
                 )
@@ -226,7 +226,7 @@ private fun AppRowMenu(
     label: String,
     appLabel: String,
     icon: ImageBitmap?,
-    bounds: IntRect,
+    bounds: MenuAnchorBounds,
     launcherApps: LauncherAppsRepository,
 ) {
     CueMenu(

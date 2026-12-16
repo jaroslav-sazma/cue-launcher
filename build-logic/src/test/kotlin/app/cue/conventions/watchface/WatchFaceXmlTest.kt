@@ -4,9 +4,13 @@ import app.cue.conventions.watchface.WatchFaceExpressionsTest.Companion.DESIGN
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import org.w3c.dom.Document
 import org.w3c.dom.Element
+import java.io.File
+import javax.imageio.ImageIO
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.math.hypot
 
@@ -25,6 +29,75 @@ class WatchFaceXmlTest {
 
         assertEquals(emptySet<String>(), live.resources - images)
         assertTrue(live.resources.containsAll(setOf("plate_r10", "plate_r0", "plate_rm10")))
+    }
+
+    @Test
+    fun `the layers are cut to the canvas, every pixel left where the scene puts it`() {
+        val scene = sceneRects()
+        val drawn = document.all("PartImage").groupBy { it.children("Image").single().getAttribute("resource") }
+
+        assertTrue(live.crops.keys.containsAll(setOf("ring_shadow_1_light", "dial_sunburst", "mask_dial", "mask_plate_r10")))
+        live.crops.forEach { (resource, crop) ->
+            val rect = scene.getValue(resource)
+            drawn.getValue(resource).forEach { image ->
+                val (x, y, w, h) = listOf("x", "y", "width", "height").map { image.getAttribute(it).toInt() }
+                assertEquals(listOf(rect.x.toInt() + crop.left, rect.y.toInt() + crop.top), listOf(x, y)) { resource }
+                assertEquals(listOf(crop.width, crop.height), listOf(w, h)) { resource }
+                assertTrue(x >= 0 && y >= 0 && x + w <= design.size && y + h <= design.size) { resource }
+            }
+        }
+    }
+
+    @Test
+    fun `a cut image keeps its pixels`(@TempDir dir: File) {
+        val files = GenerateWatchFace.IMAGE_DIRECTORIES.flatMap { DESIGN.resolve(it).listFiles().orEmpty().toList() }
+            .associateBy { it.nameWithoutExtension }
+
+        live.crops.forEach { (resource, crop) ->
+            val target = dir.resolve("$resource.png")
+            GenerateWatchFace.cut(files.getValue(resource), crop, target)
+            val source = ImageIO.read(files.getValue(resource))
+            val cut = ImageIO.read(target)
+
+            assertEquals(listOf(crop.width, crop.height), listOf(cut.width, cut.height)) { resource }
+            for (y in 0 until cut.height) {
+                for (x in 0 until cut.width) {
+                    if (source.getRGB(x + crop.left, y + crop.top) != cut.getRGB(x, y)) fail<Unit>("$resource differs at $x, $y")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `only an image no group moves, turns or scales is cut`() {
+        fun image(name: String) =
+            Image(name, "layers/$name.png", Rect(-10.0, -10.0, 120.0, 120.0), null, null, tinted = false, mask = false)
+        fun group(name: String, x: Double = 0.0, scale: Double? = null, rotated: Boolean = false) =
+            Group(name, x, 0.0, null, scale, rotated, listOf(image(name)))
+        val synthetic = WatchFaceDesign(
+            size = 100,
+            accents = design.accents,
+            accentDefault = design.accentDefault,
+            rotations = design.rotations,
+            rotationDefault = design.rotationDefault,
+            active = listOf(
+                image("plain"),
+                group("still"),
+                group("turned", rotated = true),
+                group("moved", x = 5.0),
+                group("scaled", scale = 0.5),
+            ),
+            ambient = emptyList(),
+            digits = design.digits,
+            handWidths = design.handWidths,
+            iconSizes = design.iconSizes,
+            info = design.info,
+        )
+        val face = WatchFaceXml(synthetic, Sources.LIVE).apply { render() }
+
+        assertEquals(setOf("plain", "still", "turned", "moved", "scaled"), face.resources)
+        val canvas = Crop(10, 10, 110, 110, 120, 120)
+        assertEquals(mapOf("plain" to canvas, "still" to canvas), face.crops)
     }
 
     @Test
@@ -170,6 +243,19 @@ class WatchFaceXmlTest {
             branch?.let { visible(it, evaluator) }.orEmpty()
         }
         else -> element.children("*").flatMap { visible(it, evaluator) }
+    }
+
+    private fun sceneRects(): Map<String, Rect> {
+        fun walk(node: Node): List<Pair<String, Rect>> = when (node) {
+            is Group -> node.children.flatMap(::walk)
+            is Image -> if (node.dependsOnRotation) {
+                design.rotations.map { node.resource(it) to node.rect(it) }
+            } else {
+                listOf(node.resource(null) to node.rect(null))
+            }
+            else -> emptyList()
+        }
+        return (design.active + design.ambient).flatMap(::walk).toMap()
     }
 
     private fun attributes(element: Element): String =

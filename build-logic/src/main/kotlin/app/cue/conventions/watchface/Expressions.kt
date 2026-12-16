@@ -74,7 +74,6 @@ object Expressions {
         '5' to 14.2625, '6' to 14.2125, '7' to 12.575, '8' to 14.125, '9' to 14.2125, '-' to 8.3,
     )
 
-    private const val MAX_DIGITS = 6
     private const val HOUR_BASELINE = 195.0
     private const val MINUTE_BASELINE = 456.0
 
@@ -83,17 +82,26 @@ object Expressions {
     // grid's one sub-pixel offset (design/README.md).
     private const val UNITS_SHIFT = -20
 
+    // The tens a source can show, so a position offers no image it never draws: 0–2 covers an
+    // hour of 0–23 as well as one of 1–12, 0–5 a minute of 0–59.
+    private val HOUR_TENS = 0..2
+    private val MINUTE_TENS = 0..5
+
     fun digits(metrics: DigitMetrics, variant: String, sources: Sources): List<List<DigitPlacement>> {
         val spec = requireNotNull(metrics.variants[variant]) { "no digit variant $variant" }
         val width = ceil(metrics.advance + 2 * spec.padLeft).toInt()
         val columns = metrics.columns.mapIndexed { slot, column -> if (slot == 1) column + UNITS_SHIFT else column }
-        return listOf("h" to (sources.hour to HOUR_BASELINE), "m" to (sources.minute to MINUTE_BASELINE))
-            .flatMap { (row, value) ->
-                val (source, baseline) = value
-                listOf("floor($source / 10)", "($source % 10)").mapIndexed { slot, digit ->
-                    (0..9).map { n ->
+        val rows = listOf(
+            Triple("h", sources.hour, HOUR_TENS) to HOUR_BASELINE,
+            Triple("m", sources.minute, MINUTE_TENS) to MINUTE_BASELINE,
+        )
+        return rows
+            .flatMap { (row, baseline) ->
+                val (name, source, tens) = row
+                listOf("floor($source / 10)" to tens, "($source % 10)" to 0..9).mapIndexed { slot, (digit, range) ->
+                    range.map { n ->
                         DigitPlacement(
-                            slot = "$row$slot",
+                            slot = "$name$slot",
                             value = n,
                             expression = "$digit == $n",
                             x = columns[slot] - metrics.advance / 2 - spec.padLeft,
@@ -105,7 +113,8 @@ object Expressions {
             }
     }
 
-    fun numberWidth(source: String): String = (0 until MAX_DIGITS).joinToString(" + ") { i ->
+    // Exact for 0 ≤ source < 10^maxDigits; every further digit repeats the source in the expression.
+    fun numberWidth(source: String, maxDigits: Int): String = (0 until maxDigits).joinToString(" + ") { i ->
         val digit = "(floor(($source) / ${pow10(i)}) % 10)"
         val advance = "876543210".fold(TEXT25.getValue('9').format()) { acc, c ->
             "($digit == $c ? ${TEXT25.getValue(c).format()} : $acc)"
@@ -113,8 +122,8 @@ object Expressions {
         if (i == 0) advance else "(($source) >= ${pow10(i)} ? $advance : 0)"
     }
 
-    fun iconX(right: Double, source: String, gap: Double, size: Double): String =
-        "${right.format()} - (${numberWidth(source)}) - ${gap.format()} - ${size.format()}"
+    fun iconX(right: Double, source: String, maxDigits: Int, gap: Double, size: Double): String =
+        "${right.format()} - (${numberWidth(source, maxDigits)}) - ${gap.format()} - ${size.format()}"
 
     fun textWidth(text: String): Double = text.sumOf { TEXT25.getValue(it) }
 

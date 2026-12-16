@@ -36,25 +36,40 @@ class WatchFaceExpressionsTest {
         assertEquals(fill.x + fill.width / 2.0, shadow.x + shadow.width / 2.0, 0.5)
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = ["00:00", "08:15", "11:08", "21:47", "23:59"])
-    fun `exactly one image is chosen per position and the hours keep two digits`(time: String) {
-        val (hour, minute) = time.split(':').map(String::toDouble)
-        val evaluator = ExpressionEvaluator(mapOf("[HOUR_0_23]" to hour, "[MINUTE]" to minute))
-        val shown = Expressions.digits(design.digits, "fill", Sources.LIVE).map { slot ->
-            slot.filter { evaluator.evaluate(it.expression) != 0.0 }.map { it.value }.single()
-        }
+    @Test
+    fun `exactly one image is chosen per position at every minute, and the hours keep two digits`() {
+        val positions = Expressions.digits(design.digits, "fill", Sources.LIVE)
 
-        assertEquals(time.replace(":", ""), shown.joinToString(""))
+        (0 until 24 * 60).forEach { time ->
+            val evaluator = ExpressionEvaluator(mapOf("[HOUR_0_23]" to (time / 60).toDouble(), "[MINUTE]" to (time % 60).toDouble()))
+            val shown = positions.map { slot ->
+                slot.filter { evaluator.evaluate(it.expression) != 0.0 }.map { it.value }.single()
+            }
+
+            assertEquals("%02d%02d".format(time / 60, time % 60), shown.joinToString(""))
+        }
     }
 
     @ParameterizedTest
     @ValueSource(ints = [0, 7, 42, 100, 1000, 9999, 12345, 100000, 123456, 999999])
     fun `the icon sits its gap left of the number at any width`(value: Int) {
         val x = ExpressionEvaluator(mapOf("[STEP_COUNT]" to value.toDouble()))
-            .evaluate(Expressions.iconX(118.0, "[STEP_COUNT]", 6.0, 21.0))
+            .evaluate(Expressions.iconX(118.0, "[STEP_COUNT]", 6, 6.0, 21.0))
 
         assertEquals(118 - Expressions.textWidth(value.toString()) - 6 - 21, x, 1e-6)
+    }
+
+    @Test
+    fun `a readout's width is exact for every number of up to its digits`() {
+        WatchFaceXml.READOUT_DIGITS.values.toSet().forEach { digits ->
+            val samples = (0 until 1000) + listOf(1000, 9999, 10000, 99999, 100000, 999999)
+            samples.filter { it.toString().length <= digits }.forEach { value ->
+                val width = ExpressionEvaluator(mapOf("[SOURCE]" to value.toDouble()))
+                    .evaluate(Expressions.numberWidth("[SOURCE]", digits))
+
+                assertEquals(Expressions.textWidth(value.toString()), width, 1e-6) { "$value in $digits digits" }
+            }
+        }
     }
 
     @Test

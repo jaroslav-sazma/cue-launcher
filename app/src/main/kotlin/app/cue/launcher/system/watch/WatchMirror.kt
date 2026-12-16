@@ -28,8 +28,8 @@ import app.cue.launcher.system.logUnexpected
 import app.cue.launcher.wearcontract.PeerCompatibility
 import app.cue.launcher.wearcontract.WatchContent
 import app.cue.launcher.wearcontract.WatchContentRequest
+import app.cue.launcher.wearcontract.WearCodec
 import app.cue.launcher.wearcontract.WearPaths
-import app.cue.launcher.wearcontract.answersUnchanged
 import app.cue.launcher.wearcontract.compatibilityWith
 import app.cue.launcher.wearcontract.watchContentAnswer
 import com.google.android.gms.wearable.PutDataRequest
@@ -195,10 +195,12 @@ class WatchMirror(
         val compatible = request != null && compatibilityWith(request.protocolVersion) == PeerCompatibility.COMPATIBLE
         if (compatible && !activity.helloRecent()) heardFromWatch()
         val now = clock.nowMillis()
-        val content = publish(WatchTrigger.REQUEST).content ?: WatchContent(generatedAt = now, horizonEnd = now)
-        return watchContentAnswer(request, content).also { answer ->
-            if (answersUnchanged(answer, request?.shown)) Log.i(WATCH_TAG, "Content request answered: unchanged")
+        val publication = publish(WatchTrigger.REQUEST)
+        val encoded = publication.encoded ?: WatchContent(generatedAt = now, horizonEnd = now).let { empty ->
+            WatchEncoded(empty, WearCodec.encode(WatchContent.serializer(), empty))
         }
+        if (request?.shown == encoded.shownHash) Log.i(WATCH_TAG, "Content request answered: unchanged")
+        return watchContentAnswer(request, encoded.shownHash, encoded.bytes)
     }
 
     // The entry a tap on the watch names, as the watch would show it now; null when it does not show,

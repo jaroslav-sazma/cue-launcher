@@ -30,17 +30,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.util.lerp
-import kotlin.math.roundToInt
 
 sealed interface MenuDecoration {
 
@@ -69,29 +66,6 @@ fun rememberMenuLiftLayer(active: Boolean): GraphicsLayer? {
     return layer.takeIf { active }
 }
 
-@Immutable
-class MenuAnchor(
-
-    val bounds: IntRect,
-
-    val press: IntOffset? = null,
-
-    val width: Dp = Tokens.Menu.width,
-    val decoration: MenuDecoration? = null,
-) {
-    val pressPoint: IntOffset get() = press ?: bounds.center
-}
-
-fun LayoutCoordinates.menuAnchorBounds(): IntRect {
-    val bounds = boundsInWindow()
-    return IntRect(
-        left = bounds.left.roundToInt(),
-        top = bounds.top.roundToInt(),
-        right = bounds.right.roundToInt(),
-        bottom = bounds.bottom.roundToInt(),
-    )
-}
-
 @Stable
 class MenuBackdropState internal constructor(private val enabled: Boolean) {
 
@@ -110,8 +84,9 @@ class MenuBackdropState internal constructor(private val enabled: Boolean) {
         owner = token
         ownerDismiss = onDismiss
         if (enabled) {
-            this.anchor = anchor
-            lastAnchor = anchor
+            val frozen = anchor.frozen()
+            this.anchor = frozen
+            lastAnchor = frozen
         }
         previous?.invoke()
         return token

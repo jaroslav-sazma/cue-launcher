@@ -239,6 +239,7 @@ class BridgeTlsClient(private val identity: BridgeIdentity) {
         try {
             socket.enabledProtocols = arrayOf(TLS_1_3)
             socket.connect(InetSocketAddress(address, port), CONNECT_TIMEOUT_MS)
+            socket.tcpNoDelay = true
             keepAlive(socket)
             socket.soTimeout = PAIRING_STEP_TIMEOUT_MS.toInt()
             handshake(socket, trust)

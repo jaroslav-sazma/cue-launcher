@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.zIndex
 import app.cue.launcher.R
@@ -54,10 +53,11 @@ import app.cue.launcher.designsystem.GlassLevel
 import app.cue.launcher.designsystem.GlyphIcon
 import app.cue.launcher.designsystem.LocalCueColors
 import app.cue.launcher.designsystem.MenuAnchor
+import app.cue.launcher.designsystem.MenuAnchorBounds
 import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.designsystem.dropTargetOutline
 import app.cue.launcher.designsystem.labelOnZoneStyle
-import app.cue.launcher.designsystem.menuAnchorBounds
+import app.cue.launcher.designsystem.rememberMenuAnchorBounds
 import app.cue.launcher.engine.QueueEntry
 import app.cue.launcher.feature.icons.notificationCountSemantics
 import app.cue.launcher.feature.icons.rememberNotificationCount
@@ -204,7 +204,7 @@ private fun FolderShortcutCell(
     val resolved = rememberShortcut(component, launcherApps)
     var menuOpen by remember(component) { mutableStateOf(false) }
     var bounds by remember(component) { mutableStateOf<Rect?>(null) }
-    var anchorBounds by remember(component) { mutableStateOf(IntRect.Zero) }
+    val anchorBounds = rememberMenuAnchorBounds(component)
     val label = resolved?.app?.label
     val menuLabel = stringResource(R.string.folder_item_menu)
 
@@ -239,7 +239,7 @@ private fun FolderShortcutCell(
                     .notificationCountSemantics(notificationCount)
                     .onGloballyPositioned {
                         bounds = it.boundsInWindow().toSourceBounds()
-                        anchorBounds = it.menuAnchorBounds()
+                        anchorBounds.follow(it)
                     },
             ) {
                 AppIcon(icon = resolved?.icon, contentDescription = label)
@@ -284,7 +284,7 @@ private fun Modifier.folderItemManagement(
 @Composable
 private fun FolderItemMenu(
     expanded: Boolean,
-    bounds: IntRect,
+    bounds: MenuAnchorBounds,
     index: Int,
     itemCount: Int,
     onDismiss: () -> Unit,

@@ -22,7 +22,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.zIndex
 import app.cue.launcher.R
 import app.cue.launcher.data.scenario.LauncherWidgetType
@@ -34,10 +33,11 @@ import app.cue.launcher.designsystem.CueMenu
 import app.cue.launcher.designsystem.CueMenuDestructiveItem
 import app.cue.launcher.designsystem.CueMenuItem
 import app.cue.launcher.designsystem.MenuAnchor
+import app.cue.launcher.designsystem.MenuAnchorBounds
 import app.cue.launcher.designsystem.MenuDecoration
 import app.cue.launcher.designsystem.Tokens
-import app.cue.launcher.designsystem.menuAnchorBounds
 import app.cue.launcher.designsystem.menuLiftSource
+import app.cue.launcher.designsystem.rememberMenuAnchorBounds
 import app.cue.launcher.designsystem.rememberMenuLiftLayer
 import app.cue.launcher.feature.home.LauncherWidgetContent
 import app.cue.launcher.feature.home.LauncherWidgetFrame
@@ -69,7 +69,7 @@ fun PanelWidgetItem(
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember(item.key) { mutableStateOf(false) }
-    var anchorBounds by remember(item.key) { mutableStateOf(IntRect.Zero) }
+    val anchorBounds = rememberMenuAnchorBounds(item.key)
 
     val lift = rememberMenuLiftLayer(menuOpen)
     val name = panelItemName(item, widgets)
@@ -83,7 +83,7 @@ fun PanelWidgetItem(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .onGloballyPositioned { anchorBounds = it.menuAnchorBounds() }
+            .onGloballyPositioned { anchorBounds.follow(it) }
             .zIndex(if (reorder.draggedIndex == index) LIFTED_ITEM_Z else 0f)
             .panelReorderSlot(reorder, slot),
     ) {
@@ -269,7 +269,7 @@ private fun Modifier.panelItemSemantics(
 @Suppress("LongParameterList")
 private fun PanelItemMenu(
     expanded: Boolean,
-    bounds: IntRect,
+    bounds: MenuAnchorBounds,
     lift: GraphicsLayer?,
     actions: PanelItemActions,
     onConfigure: (() -> Unit)?,

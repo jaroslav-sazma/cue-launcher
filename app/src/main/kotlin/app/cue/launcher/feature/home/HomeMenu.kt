@@ -76,13 +76,23 @@ fun homeMenuEnabled(
 
 @Stable
 class HomeMenuState {
-    var expanded by mutableStateOf(false)
+    private var open by mutableStateOf(false)
 
-    var pressPosition by mutableStateOf(Offset.Zero)
+    var expanded: Boolean
+        get() = open
+        set(value) {
+            if (value) pressInWindow = (rootOrigin + pressPosition).round()
+            open = value
+        }
 
-    var rootOrigin by mutableStateOf(Offset.Zero)
+    // Plain fields: written on every touch-down and on every frame of a swipe, they are read only
+    // as the menu opens, which recomposes it anyway.
+    var pressPosition: Offset = Offset.Zero
 
-    val pressInWindow: IntOffset get() = (rootOrigin + pressPosition).round()
+    var rootOrigin: Offset = Offset.Zero
+
+    var pressInWindow: IntOffset = IntOffset.Zero
+        private set
 
     var targetSlot by mutableStateOf<StaticSlot?>(null)
 

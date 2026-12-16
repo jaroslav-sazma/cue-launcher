@@ -33,7 +33,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntRect
 import app.cue.launcher.R
 import app.cue.launcher.data.layout.folderPlusCount
 import app.cue.launcher.data.layout.folderPreviewCount
@@ -53,7 +52,7 @@ import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.designsystem.effectsDefaultSpec
 import app.cue.launcher.designsystem.toTextStyle
 import app.cue.launcher.designsystem.labelOnZoneStyle
-import app.cue.launcher.designsystem.menuAnchorBounds
+import app.cue.launcher.designsystem.rememberMenuAnchorBounds
 import app.cue.launcher.designsystem.wallpaperBlurRegion
 import app.cue.launcher.engine.BentoLayout
 import app.cue.launcher.engine.BentoSlot
@@ -202,7 +201,7 @@ private fun BentoTileContent(
     val tileActions = template?.enabledWholeTileActions(entry.macLocked).orEmpty()
     val tileState = template?.wholeTileStateRes(entry.macLocked)?.let { stringResource(it) }
     var bounds by remember(scenario.id) { mutableStateOf<Rect?>(null) }
-    var anchorBounds by remember(scenario.id) { mutableStateOf(IntRect.Zero) }
+    val anchorBounds = rememberMenuAnchorBounds(scenario.id)
     var menuOpen by rememberSaveable(scenario.id) { mutableStateOf(false) }
     var replyOpen by rememberSaveable(scenario.id) { mutableStateOf(false) }
     val reply = entry.payload.reply
@@ -213,7 +212,7 @@ private fun BentoTileContent(
         modifier = modifier
             .onGloballyPositioned {
                 bounds = it.boundsInWindow().toSourceBounds()
-                anchorBounds = it.menuAnchorBounds()
+                anchorBounds.follow(it)
             }
             .tileGestures(
                 onClick = actions.tileClick(launcherWidget, tileActions) { bounds },
@@ -300,9 +299,9 @@ private fun BentoChip(
     modifier: Modifier = Modifier,
 ) {
     val entry = slot.entry
-    var anchorBounds by remember(slot.entry?.scenario?.id) { mutableStateOf(IntRect.Zero) }
+    val anchorBounds = rememberMenuAnchorBounds(slot.entry?.scenario?.id)
     Column(
-        modifier = modifier.onGloballyPositioned { anchorBounds = it.menuAnchorBounds() },
+        modifier = modifier.onGloballyPositioned { anchorBounds.follow(it) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (entry == null) {

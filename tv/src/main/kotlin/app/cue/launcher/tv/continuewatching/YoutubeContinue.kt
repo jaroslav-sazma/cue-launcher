@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 
 // The YouTube history of this profile (design §5.3). Trap: one write at a time (review M5) — the
 // provider's binder threads and the switch going off would otherwise interleave a record with the
@@ -50,8 +51,11 @@ class YoutubeHistory(
 
     fun observe(): Flow<List<YoutubeProgressEntity>> = dao.observe()
 
+    private val leftovers = LeftoverCheck()
+
     suspend fun record(row: YoutubeProgressEntity): Boolean = withContext(writes) {
         if (!settings.youtubeResume.first()) return@withContext false
+        leftovers.switchedOn()
         dao.record(row, clock.nowMillis())
         mutableTrouble.value = YoutubeTrouble.None
         true
@@ -78,14 +82,39 @@ class YoutubeHistory(
         }
     }
 
+    fun switchedOn() = leftovers.switchedOn()
+
     // Whatever a switch-off that did not finish left behind goes at the next read.
-    suspend fun clearLeftovers() {
-        val left = withContext(writes) { !settings.youtubeResume.first() && dao.anyLeft() }
+    suspend fun clearLeftovers() = leftovers.runIfDue {
+        val left = withContext(writes) {
+            if (settings.youtubeResume.first()) null else dao.anyLeft()
+        } ?: return@runIfDue false
         if (left) clear()
+        true
     }
 
     private companion object {
         const val TAG = "CueTvYoutube"
+    }
+}
+
+// Rows and hidden YouTube titles are written only while the switch is on, so once a look with it off
+// found nothing left, or deleted it, the next looks are skipped until the switch has been on again.
+// A look that failed, found the switch on or overlapped a switch-on counts for nothing.
+internal class LeftoverCheck {
+    private val onAgain = AtomicLong()
+
+    @Volatile
+    private var lookedAt = -1L
+
+    fun switchedOn() {
+        onAgain.incrementAndGet()
+    }
+
+    suspend fun runIfDue(look: suspend () -> Boolean) {
+        val at = onAgain.get()
+        if (lookedAt == at) return
+        if (look()) lookedAt = at
     }
 }
 
@@ -117,6 +146,7 @@ class YoutubeContinueSource(
         .flowOn(Dispatchers.IO)
 
     private fun titles(): Flow<ContinueState> {
+        history.switchedOn()
         val target = youtubeTargetOf(application)
         val label = labelOf(target)
         return history.observe()

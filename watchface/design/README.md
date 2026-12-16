@@ -15,12 +15,13 @@ readouts sit directly on the dial. All blur is baked into the PNGs; Watch Face F
 
 `scene.json` is the source of the tree: its `active` and `ambient` lists are the layers in drawing
 order. A `group` becomes a `Group`; a `mask` child makes it clip its other children
-(`renderMode="MASK"`); an `image` is a `PartImage`; a `radial_shade` is a `PartDraw` filled with
-a `RadialGradient` from the centre (see [The edge and the plate](#the-edge-and-the-plate)); a
-`dynamic` node is something the generator builds: `digits` (four positions of ten images each),
-`analog_clock` (the hands), `info_icons_and_texts` (the readouts) and `date_texts`. `assets.json`
-holds the metrics of the digit images, the widths of the hand strips and the icons' sizes and MDI
-glyphs; `layout_measured.json` the text and icon boxes measured in the reference and their colours.
+(`renderMode="MASK"`); an `image` is a `PartImage`; a `radial_shade` is a `PartDraw` filled with a
+`RadialGradient` from the centre (see [The edge and the plate](#the-edge-and-the-plate)); a
+`dynamic` node is something the generator builds: `digits` (four positions, each with an image per
+digit it can show), `analog_clock` (the hands), `info_icons_and_texts` (the readouts) and
+`date_texts`. `assets.json` holds the metrics of the digit images, the widths of the hand strips and
+the icons' sizes and MDI glyphs; `layout_measured.json` the text and icon boxes measured in the
+reference and their colours.
 
 ## Coordinates and rotation
 
@@ -45,12 +46,18 @@ direction; groups marked `"rotate_deg": "ROT"` are only turned.
 ## The generator
 
 `GenerateWatchFace` reads the three JSON files and writes `raw/watchface.xml`, copies every image
-the XML names into `drawable-nodpi/` and the two Cue Sans fonts into `font/`. It fails on an image
-the design lacks, two images of one name, or digits that are not tabular. The digits are tabular, so
-each position stands still and its `Condition` only picks one of ten images; the hours come from
-`[HOUR_0_23]`, which keeps them at two digits. A readout's icon sits left of its number, and the
-generator writes the number's width from the font's digit advances into a `Transform` on the icon.
-The weather is nested the way Google's Weather sample (`WatchFaceFormat/Weather` in
+the XML names into `drawable-nodpi/` and the two Cue Sans fonts into `font/`. Most layers were drawn
+larger than the canvas, 512 px or 640 px around it, or reach past its edge; the generator cuts such
+an image to the canvas in whole pixels, every pixel kept where the scene puts it, so that nothing
+the display never shows is decoded, and copies one inside a group that moves, turns or scales its
+frame whole. It fails on an image the design lacks, two images of one name, an image to cut whose
+PNG is not the size the scene draws it, or digits that are not tabular. The digits are tabular, so
+each position stands still and its `Condition` only picks one of the images its digit can show, 0–2
+for the hours' tens, 0–5 for the minutes' and 0–9 for the units; the hours come from `[HOUR_0_23]`,
+which keeps them at two digits. A readout's icon sits left of its number, and the generator writes
+the number's width from the font's digit advances into a `Transform` on the icon, over as many
+digits as the readout can have: six for the steps, three for the heart rate and the battery. The
+weather is nested the way Google's Weather sample (`WatchFaceFormat/Weather` in
 [android/wear-os-samples](https://github.com/android/wear-os-samples)) nests it, and every `Compare`
 reads one data source or one comparison, with the other case as its `Default`: an outer `Condition`
 on `[WEATHER.IS_AVAILABLE]` alone, whose `Default` draws `--°` under a crossed-out cloud; inside it
@@ -192,9 +199,12 @@ lighter than in the design.
 `renders/` holds the reference as lossless WebP: `active_45mm`, `active_straight_45mm` and
 `active_left_45mm` (the three rotations), `ambient_45mm`, `active_41mm` and `ambient_41mm`. They
 show 10:10:48, 29° and rain, 1000 steps, 71 bpm, 100 % and "Po 3. lis", with the ring and the plate
-at the full strength of their PNGs. An emulator's clock cannot be set, so the `verify` build type of
-`:watchface` freezes the face to exactly that, Monday 3 November, under an id of its own,
-`app.cue.launcher.debug.watchface.verify`, and the label "Cue: Watch verify"; nothing packs it.
+at the full strength of their PNGs. An emulator's readouts and weather are its own, so the `verify`
+build type of `:watchface` freezes the face to exactly that, Monday 3 November, under an id of its
+own, `app.cue.launcher.debug.watchface.verify`, and the label "Cue: Watch verify"; nothing packs it.
+The emulator's clock can be set, which shows the real face at other times:
+`adb -s <watch serial> shell settings put global auto_time 0`, then `cmd alarm set-time` with the
+time in epoch milliseconds, and `auto_time 1` brings the network's time back.
 
 The verify face takes the day and the date from the face's strings like the real one, so in English
 it reads "Mon 3 Nov". A watch without a phone keeps its language, but the face runtime takes one of
@@ -243,9 +253,10 @@ compressed with oxipng: `watchface/src/main/res/drawable-nodpi/preview.png` in E
 
 Google's `memory-footprint.jar`, downloaded into `build/` from the releases of
 [google/watchface](https://github.com/google/watchface/releases), counts the decoded images per
-configuration: 37.85 MB in active mode and 1.62 MB in ambient mode, against limits of 100 MB and
-10 MB. The tool adds up the images of all three dial rotations, since they are `Condition` branches;
-the runtime decodes those of one, an estimated 27 MB, which has not been measured.
+configuration: 30.98 MB in active mode and 1.62 MB in ambient mode, against limits of 100 MB and
+10 MB. The tool adds up the images of all three dial rotations, since they are `Condition`
+branches; the runtime decodes those of one, about 21 MB by the tool's own counts, which has not
+been measured.
 
 ```bash
 java -jar build/memory-footprint.jar --watch-face watchface/build/outputs/apk/debug/watchface-debug.apk --verbose

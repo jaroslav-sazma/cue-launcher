@@ -161,7 +161,7 @@ class WatchContentTest {
         val held = content.shownHash()
         val moved = content.copy(generatedAt = 1_100L, horizonEnd = 2_100L)
 
-        val unchanged = watchContentAnswer(WatchContentRequest(shown = held), moved)
+        val unchanged = answerOf(WatchContentRequest(shown = held), moved)
         assertTrue(answersUnchanged(unchanged, held))
         assertFalse(answersUnchanged(unchanged, "other"))
         assertFalse(answersUnchanged(unchanged, null))
@@ -169,12 +169,47 @@ class WatchContentTest {
 
         val renamed = content.copy(entries = content.entries.map { it.copy(name = "Renamed") })
         listOf(
-            watchContentAnswer(WatchContentRequest(shown = held), renamed) to renamed,
-            watchContentAnswer(WatchContentRequest(), moved) to moved,
-            watchContentAnswer(null, moved) to moved,
+            answerOf(WatchContentRequest(shown = held), renamed) to renamed,
+            answerOf(WatchContentRequest(), moved) to moved,
+            answerOf(null, moved) to moved,
         ).forEach { (answer, sent) ->
             assertFalse(answersUnchanged(answer, held))
             assertEquals(WatchContentRead.Current(sent), readWatchContent(answer))
+        }
+    }
+
+    @Test
+    fun `an answer from the encoded content is byte for byte the one encoded from the content`() {
+        val held = content.shownHash()
+        val moved = content.copy(generatedAt = 1_100L, horizonEnd = 2_100L)
+        val renamed = content.copy(entries = content.entries.map { it.copy(name = "Renamed") })
+        val requests = listOf(
+            WatchContentRequest(shown = held),
+            WatchContentRequest(shown = "other"),
+            WatchContentRequest(),
+            null,
+        )
+
+        listOf(content, moved, renamed).forEach { sent ->
+            val bytes = WearCodec.encode(WatchContent.serializer(), sent)
+            requests.forEach { request ->
+                val expected = encodedAnswerOf(request, sent)
+                val answer = watchContentAnswer(request, sent.shownHash(), bytes)
+                assertTrue(expected.contentEquals(answer)) { "${sent.entries.map { it.name }} for $request" }
+            }
+        }
+    }
+
+    private fun answerOf(request: WatchContentRequest?, sent: WatchContent): ByteArray =
+        watchContentAnswer(request, sent.shownHash(), WearCodec.encode(WatchContent.serializer(), sent))
+
+    // The answer encoded from the content itself, as the phone gave it before it kept the bytes.
+    private fun encodedAnswerOf(request: WatchContentRequest?, sent: WatchContent): ByteArray {
+        val hash = request?.shown?.takeIf { it == sent.shownHash() }
+        return if (hash != null) {
+            WearCodec.encode(WatchContentUnchanged.serializer(), WatchContentUnchanged(unchanged = hash))
+        } else {
+            WearCodec.encode(WatchContent.serializer(), sent)
         }
     }
 

@@ -36,6 +36,12 @@ android {
         buildConfig = true
     }
 
+    // Stored, the bundled fonts are mmapped; compressed, they would be inflated on the first text
+    // measurement of a cold start.
+    androidResources {
+        noCompress += "ttf"
+    }
+
     // The HA blueprint is packaged straight from the repository rather than copied into assets:
     // a copy would sooner or later drift away from HA_EVENT_ACTION and the manifest, and that is
     // the worst kind of bug to debug. HaEventContractTest guards the match.
@@ -131,7 +137,8 @@ composeCompiler {
 
 // The profile is not generated on every build: it is produced on demand with
 // `./gradlew :app:generateBaselineProfile` and committed, so it reaches the APK even for someone
-// who never runs the benchmark.
+// who never runs the benchmark. src/main/baselineProfiles adds by hand what no journey reaches — the
+// watch link, the notification listener and the manifest receivers, and what they run on.
 baselineProfile {
     automaticGenerationDuringBuild = false
     saveInSrc = true

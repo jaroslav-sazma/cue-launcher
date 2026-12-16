@@ -3,17 +3,17 @@ package app.cue.launcher.feature.home
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntRect
 import app.cue.launcher.R
 import app.cue.launcher.designsystem.CueMenu
 import app.cue.launcher.designsystem.CueMenuItem
 import app.cue.launcher.designsystem.MenuAnchor
+import app.cue.launcher.designsystem.MenuAnchorBounds
 
 @Composable
 internal fun TileMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
-    bounds: IntRect,
+    bounds: MenuAnchorBounds,
     onClose: (() -> Unit)?,
     onReply: (() -> Unit)? = null,
     onConfigureWidget: (() -> Unit)? = null,

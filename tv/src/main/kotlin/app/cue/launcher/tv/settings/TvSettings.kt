@@ -89,6 +89,22 @@ fun newsKeyStatusOf(sealed: SealedSecret?, rejected: Boolean, open: (SealedSecre
     else -> NewsKeyStatus.Usable
 }
 
+// Opening the key goes through the Keystore, slow on a TV's chip, and the home screen asks at every
+// start. Only the sealed form that opened is remembered, never the key: a failure may be the
+// Keystore's passing one, so a key that did not open is tried again.
+class NewsKeyStatusMemo(private val open: (SealedSecret) -> String?) {
+
+    @Volatile
+    private var opened: SealedSecret? = null
+
+    fun statusOf(sealed: SealedSecret?, rejected: Boolean): NewsKeyStatus =
+        if (sealed != null && !rejected && sealed == opened) {
+            NewsKeyStatus.Usable
+        } else {
+            newsKeyStatusOf(sealed, rejected, open).also { if (it == NewsKeyStatus.Usable) opened = sealed }
+        }
+}
+
 // Wrapped so a screen can tell the store not read yet (no StoredDock) from a dock never set up.
 data class StoredDock(val packages: List<String>?)
 
@@ -121,10 +137,12 @@ class TvSettingsRepository(private val store: DataStore<TvSettings>) : NewsCount
         store.updateData { it.copy(dock = edit(it.dock.orEmpty())).edited() }
     }
 
+    private val newsKeyMemo = NewsKeyStatusMemo(NewsKeyCipher::open)
+
     val newsKeyStatus: Flow<NewsKeyStatus> = store.data
         .map { it.newsKey to it.newsKeyRejected }
         .distinctUntilChanged()
-        .map { (sealed, rejected) -> newsKeyStatusOf(sealed, rejected, NewsKeyCipher::open) }
+        .map { (sealed, rejected) -> newsKeyMemo.statusOf(sealed, rejected) }
         .flowOn(Dispatchers.IO)
 
     // Null unless there is a key to use.

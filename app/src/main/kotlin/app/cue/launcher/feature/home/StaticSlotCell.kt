@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntRect
 import app.cue.launcher.R
 import app.cue.launcher.data.layout.ComponentRef
 import app.cue.launcher.data.layout.LauncherItem
@@ -47,10 +46,11 @@ import app.cue.launcher.designsystem.DottedIcon
 import app.cue.launcher.designsystem.FolderChip
 import app.cue.launcher.designsystem.IconLabel
 import app.cue.launcher.designsystem.MenuAnchor
+import app.cue.launcher.designsystem.MenuAnchorBounds
 import app.cue.launcher.designsystem.MenuDecoration
 import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.designsystem.dropTargetOutline
-import app.cue.launcher.designsystem.menuAnchorBounds
+import app.cue.launcher.designsystem.rememberMenuAnchorBounds
 import app.cue.launcher.designsystem.menuLiftSource
 import app.cue.launcher.designsystem.rememberMenuLiftLayer
 import app.cue.launcher.designsystem.labelOnWallpaperStyle
@@ -151,7 +151,7 @@ private fun ShortcutCell(
     val label = resolved?.app?.label
     val locked = LocalLayoutLocked.current
     var iconBounds by remember(component) { mutableStateOf<Rect?>(null) }
-    var anchorBounds by remember(component) { mutableStateOf(IntRect.Zero) }
+    val anchorBounds = rememberMenuAnchorBounds(component)
 
     val shortcuts = rememberAppShortcuts(component, launcherApps, locked || dragState.menuItemId == shortcut.id)
 
@@ -173,7 +173,7 @@ private fun ShortcutCell(
                 .notificationCountSemantics(notificationCount)
                 .onGloballyPositioned { coordinates ->
                     iconBounds = coordinates.boundsInWindow().toSourceBounds()
-                    anchorBounds = coordinates.menuAnchorBounds()
+                    anchorBounds.follow(coordinates)
                 },
         ) {
             AppIcon(icon = resolved?.icon, contentDescription = slot.accessibilityLabel(label))
@@ -262,7 +262,7 @@ private fun FolderCell(
 ) {
     val isDropTarget = dragState.isTarget(folder.container, folder.position)
     val description = folderChipDescription(folder.name, folder.items.size)
-    var anchorBounds by remember(folder.id) { mutableStateOf(IntRect.Zero) }
+    val anchorBounds = rememberMenuAnchorBounds(folder.id)
 
     val chip: @Composable (Modifier, () -> Unit) -> Unit = { modifier, onClick ->
         FolderChip(
@@ -289,7 +289,7 @@ private fun FolderCell(
                     onLockedLongPress = null,
                 )
                 .notificationCountSemantics(notificationCount)
-                .onGloballyPositioned { anchorBounds = it.menuAnchorBounds() },
+                .onGloballyPositioned { anchorBounds.follow(it) },
         ) { actions.folders.open(folder) }
     }
     if (showLabel) IconLabel(text = folder.name, style = labelOnWallpaperStyle())
@@ -322,7 +322,7 @@ private fun LauncherWidgetCell(
     actions: StaticSlotActions,
 ) {
     val label = stringResource(launcherWidgetLabelRes(widget.widget))
-    var anchorBounds by remember(widget.id) { mutableStateOf(IntRect.Zero) }
+    val anchorBounds = rememberMenuAnchorBounds(widget.id)
 
     val lift = rememberMenuLiftLayer(dragState.menuItemId == widget.id)
     val locked = LocalLayoutLocked.current
@@ -337,7 +337,7 @@ private fun LauncherWidgetCell(
             onLockedLongPress = { dragState.menuItemId = widget.id }.takeIf { configurable },
         )
         .menuLiftSource(lift)
-        .onGloballyPositioned { anchorBounds = it.menuAnchorBounds() }
+        .onGloballyPositioned { anchorBounds.follow(it) }
     LauncherWidgetCellContent(
         widget = widget.widget,
         // A dock is a blurring pane of its own already.
@@ -383,7 +383,7 @@ private fun AppWidgetCell(
     dragState: ShortcutDragState,
     actions: StaticSlotActions,
 ) {
-    var anchorBounds by remember(widget.id) { mutableStateOf(IntRect.Zero) }
+    val anchorBounds = rememberMenuAnchorBounds(widget.id)
 
     val lift = rememberMenuLiftLayer(dragState.menuItemId == widget.id)
     val locked = LocalLayoutLocked.current
@@ -405,7 +405,7 @@ private fun AppWidgetCell(
                     onLockedLongPress = { dragState.menuItemId = widget.id }.takeIf { configurable },
                 )
                 .menuLiftSource(lift)
-                .onGloballyPositioned { anchorBounds = it.menuAnchorBounds() },
+                .onGloballyPositioned { anchorBounds.follow(it) },
         )
     }
     ItemMenu(
@@ -456,7 +456,7 @@ private fun EmptySlotCell(
 ) {
     val description = slot.accessibilityLabel(label = null)
     var menuOpen by rememberSaveable(slot.container, slot.position) { mutableStateOf(false) }
-    var anchorBounds by remember(slot.container, slot.position) { mutableStateOf(IntRect.Zero) }
+    val anchorBounds = rememberMenuAnchorBounds(slot.container, slot.position)
     val openSurfaceMenu = actions.openSurfaceMenu
 
     val addAllowed = LauncherAction.ADD_SHORTCUT.availableWhen(LocalLayoutLocked.current)
@@ -473,7 +473,7 @@ private fun EmptySlotCell(
                 onLongClick = { openSurfaceMenu?.invoke(slot) ?: run { menuOpen = true } },
                 onClick = {},
             )
-            .onGloballyPositioned { anchorBounds = it.menuAnchorBounds() }
+            .onGloballyPositioned { anchorBounds.follow(it) }
             .semantics {
                 contentDescription = description
 
@@ -506,7 +506,7 @@ private fun EmptySlotCell(
 private fun ItemMenu(
     item: LauncherItem,
     dragState: ShortcutDragState,
-    bounds: IntRect,
+    bounds: MenuAnchorBounds,
     width: Dp = Tokens.Menu.width,
 
     lift: (@Composable () -> Unit)? = null,

@@ -12,6 +12,11 @@ import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import java.io.File
+import javax.imageio.IIOImage
+import javax.imageio.ImageIO
+import javax.imageio.ImageWriteParam
+import javax.imageio.stream.MemoryCacheImageOutputStream
 
 enum class FaceKind { LIVE, VERIFY }
 
@@ -48,7 +53,8 @@ abstract class GenerateWatchFace : DefaultTask() {
         val drawables = target.resolve("drawable-nodpi").apply { mkdirs() }
         face.resources.forEach { name ->
             val source = byName[name]?.single() ?: error("watchface.xml draws $name, which the design does not have")
-            source.copyTo(drawables.resolve(source.name))
+            val crop = face.crops[name]
+            if (crop == null) source.copyTo(drawables.resolve(source.name)) else cut(source, crop, drawables.resolve(source.name))
         }
         ttfs.forEach { it.copyTo(fonts.resolve(it.name)) }
     }
@@ -56,5 +62,30 @@ abstract class GenerateWatchFace : DefaultTask() {
     companion object {
         val IMAGE_DIRECTORIES = listOf("layers", "masks", "digits", "hands", "icons")
         val INPUTS = listOf("*.json", "fonts/*.ttf") + IMAGE_DIRECTORIES.map { "$it/*.png" }
+
+        fun cut(source: File, crop: Crop, target: File) {
+            val image = ImageIO.read(source)
+            require(image.width == crop.sourceWidth && image.height == crop.sourceHeight) {
+                "${source.name} is ${image.width} x ${image.height}, but the scene draws it ${crop.sourceWidth} x ${crop.sourceHeight}"
+            }
+            val cut = IIOImage(image.getSubimage(crop.left, crop.top, crop.width, crop.height), null, null)
+            val writer = ImageIO.getImageWritersByFormatName("png").asSequence().firstOrNull() ?: error("no PNG writer")
+            val param = writer.defaultWriteParam.apply {
+                compressionMode = ImageWriteParam.MODE_EXPLICIT
+                compressionQuality = BEST_COMPRESSION
+            }
+            try {
+                target.outputStream().use { out ->
+                    MemoryCacheImageOutputStream(out).use { stream ->
+                        writer.output = stream
+                        writer.write(null, cut, param)
+                    }
+                }
+            } finally {
+                writer.dispose()
+            }
+        }
+
+        private const val BEST_COMPRESSION = 0f
     }
 }

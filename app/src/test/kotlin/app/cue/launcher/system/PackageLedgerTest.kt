@@ -2,7 +2,9 @@ package app.cue.launcher.system
 
 import app.cue.launcher.data.layout.StoredPackage
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PackageLedgerTest {
@@ -68,6 +70,51 @@ class PackageLedgerTest {
         assertEquals(listOf(work("com.chat")), packagesToCheck(stored, changed = emptyList(), ownSerial = OWN))
     }
 
+    @Test
+    fun `a stamp with nothing changed since is current`() {
+        var asked = -1
+        val current = STAMP.isCurrent(
+            changes = 3,
+            changedSince = { sequence ->
+                asked = sequence
+                null
+            },
+            profiles = { listOf(OWN, WORK) },
+            ownPackage = OWN_PACKAGE,
+        )
+
+        assertTrue(current)
+        assertEquals(40, asked)
+    }
+
+    @Test
+    fun `the launcher switching its own components keeps a stamp current`() {
+        assertTrue(STAMP.isCurrent(3, { listOf(OWN_PACKAGE, OWN_PACKAGE) }, { listOf(OWN, WORK) }, OWN_PACKAGE))
+    }
+
+    @Test
+    fun `any other package changed since makes a stamp stale`() {
+        assertFalse(STAMP.isCurrent(3, { listOf(OWN_PACKAGE, "com.mail") }, { listOf(OWN, WORK) }, OWN_PACKAGE))
+    }
+
+    @Test
+    fun `a profile gone or added since makes a stamp stale`() {
+        assertFalse(STAMP.isCurrent(3, { null }, { listOf(OWN) }, OWN_PACKAGE))
+        assertFalse(STAMP.isCurrent(3, { null }, { listOf(OWN, WORK, 11L) }, OWN_PACKAGE))
+    }
+
+    @Test
+    fun `a change the session saw makes a stamp stale without asking the system`() {
+        val current = STAMP.isCurrent(
+            changes = 4,
+            changedSince = { error("not asked") },
+            profiles = { error("not asked") },
+            ownPackage = OWN_PACKAGE,
+        )
+
+        assertFalse(current)
+    }
+
     private fun own(name: String) = StoredPackage(name, OWN)
 
     private fun work(name: String) = StoredPackage(name, WORK)
@@ -75,5 +122,7 @@ class PackageLedgerTest {
     private companion object {
         const val OWN = 0L
         const val WORK = 10L
+        const val OWN_PACKAGE = "app.cue.launcher"
+        val STAMP = AppListStamp(changes = 3, sequence = 40, profiles = listOf(OWN, WORK))
     }
 }

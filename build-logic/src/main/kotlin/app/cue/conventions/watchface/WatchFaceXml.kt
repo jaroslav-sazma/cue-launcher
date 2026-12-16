@@ -5,19 +5,30 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
+data class Crop(val left: Int, val top: Int, val right: Int, val bottom: Int, val sourceWidth: Int, val sourceHeight: Int) {
+    val width get() = right - left
+    val height get() = bottom - top
+    val isEmpty get() = width <= 0 || height <= 0
+    val isWhole get() = left == 0 && top == 0 && right == sourceWidth && bottom == sourceHeight
+}
+
 // Every node of scene.json becomes exactly one element, so a node whose images differ per dial
 // rotation is wrapped whole in a Condition on [CONFIGURATION.rotation], and one that only turns
 // reads its angle from it in a Transform.
 class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sources) {
 
     private val used = sortedSetOf<String>()
+    private val cuts = sortedMapOf<String, Crop>()
 
     val resources: Set<String> get() = used
 
-    private data class Context(val rotation: Rotation?, val mode: Mode)
+    val crops: Map<String, Crop> get() = cuts.filterValues { !it.isWhole }
+
+    private data class Context(val rotation: Rotation?, val mode: Mode, val onCanvas: Boolean = true)
 
     fun render(): String {
         used.clear()
+        cuts.clear()
         val xml = Xml()
         val size = design.size
         xml.element("WatchFace", "width" to size, "height" to size) {
@@ -121,9 +132,10 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
     }
 
     private fun Xml.image(node: Image, context: Context) {
-        val rect = node.rect(context.rotation)
+        val resource = node.resource(context.rotation)
+        val rect = crop(resource, node.rect(context.rotation), context.onCanvas)
         partImage(
-            resource = node.resource(context.rotation),
+            resource = resource,
             x = rect.x,
             y = rect.y,
             w = rect.w.roundToInt(),
@@ -132,6 +144,20 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
             tint = if (node.tinted) ACCENT else null,
             mask = node.mask,
         )
+    }
+
+    // The design's layers reach past the canvas, where they cost decoded memory and show nothing,
+    // so an image on it is cut to it in whole pixels — but not under a group that moves, turns or
+    // scales, which can bring the rest into view. One resource gets one cut wherever it is drawn,
+    // and its rect must be the PNG's size, which GenerateWatchFace checks as it cuts.
+    private fun crop(resource: String, rect: Rect, onCanvas: Boolean): Rect {
+        val whole = listOf(rect.x, rect.y, rect.w, rect.h).any { it != floor(it) } || !onCanvas
+        val (x, y, w, h) = listOf(rect.x, rect.y, rect.w, rect.h).map { it.roundToInt() }
+        val cut = Crop(maxOf(0, -x), maxOf(0, -y), minOf(w, design.size - x), minOf(h, design.size - y), w, h)
+        val crop = if (whole || cut.isEmpty) Crop(0, 0, w, h, w, h) else cut
+        require(cuts.getOrPut(resource) { crop } == crop) { "$resource is drawn at two places that cut it differently" }
+        if (crop.isWhole) return rect
+        return Rect((x + crop.left).toDouble(), (y + crop.top).toDouble(), crop.width.toDouble(), crop.height.toDouble())
     }
 
     private fun Xml.partImage(
@@ -184,7 +210,8 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
         ) {
             fraction(node.x, node.y)
             turn(node.rotated, context)
-            node.children.forEach { node(it, context) }
+            val inner = context.copy(onCanvas = context.onCanvas && !transformed && node.x == 0.0 && node.y == 0.0)
+            node.children.forEach { node(it, inner) }
         }
     }
 
@@ -359,7 +386,7 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
             icon.w.roundToInt(),
             icon.h.roundToInt(),
             tint = iconTint,
-            transformX = Expressions.iconX(box.right, source, gap(name), icon.w),
+            transformX = Expressions.iconX(box.right, source, READOUT_DIGITS.getValue(name), gap(name), icon.w),
         )
         text(box, palette.text, "%d", source)
     }
@@ -456,6 +483,10 @@ class WatchFaceXml(private val design: WatchFaceDesign, private val sources: Sou
         private const val SHADE_STEP = 2.0
         private const val MISSING = "--"
         private const val UNKNOWN_WEATHER = "w_unknown"
+
+        // The most digits each readout can show: the steps have no bound, so they keep six; the
+        // heart rate and the battery (0–100 %) stay below 1000.
+        val READOUT_DIGITS = mapOf("steps" to 6, "heart" to 3, "battery" to 3)
 
         // [WEATHER.TEMPERATURE_UNIT]: 1 Celsius, 2 Fahrenheit.
         private const val FAHRENHEIT = 2

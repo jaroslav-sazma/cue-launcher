@@ -1,6 +1,8 @@
 package app.cue.launcher.system
 
 import android.app.Application
+import android.content.ComponentCallbacks2
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.BitmapShader
 import android.graphics.Canvas
@@ -57,6 +59,23 @@ class AppIconLoader(
     private var rendered = appearance.styleRevision
 
     val revision: StateFlow<Int> = appearance.revision
+
+    // Not on UI_HIDDEN: the home screen would draw every icon again on each return. Icons already
+    // on screen keep their bitmaps; only the next ones asked for are drawn anew.
+    private val trimmer = object : ComponentCallbacks2 {
+        override fun onTrimMemory(level: Int) {
+            if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) clear()
+        }
+
+        override fun onConfigurationChanged(newConfig: Configuration) = Unit
+
+        @Deprecated("Deprecated in Java")
+        override fun onLowMemory() = Unit
+    }
+
+    init {
+        application.registerComponentCallbacks(trimmer)
+    }
 
     suspend fun icon(
         component: ComponentRef,
@@ -252,7 +271,7 @@ class AppIconLoader(
 
     private companion object {
 
-        const val CACHE_SIZE = 64
+        const val CACHE_SIZE = 128
 
         // A bento holds at most eight icons, so the variants never need the room the live style
         // does.

@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.media.tv.TvContract
 import android.util.Log
+import app.cue.launcher.tv.apps.AppLabels
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,7 @@ class WatchNextSource(private val context: Application) : ContinueWatchingSource
 
     private val resolver = context.contentResolver
     private val packageManager = context.packageManager
+    private val labels = AppLabels<LabelKey>()
 
     // Selection stays null: without the signature permission ACCESS_ALL_EPG_DATA the provider throws
     // a SecurityException on any selection, so rows are filtered in code (03-IMPLEMENTACE.md §3.1).
@@ -70,7 +72,10 @@ class WatchNextSource(private val context: Application) : ContinueWatchingSource
 
     @Suppress("TooGenericExceptionCaught")
     private fun read(fallback: ContinueState): ContinueState = try {
-        ContinueState.Items(continueItemsOf(reader.read(), ::labelOf), read = setOf(ContinueOrigin.WatchNext))
+        val items = labels.read(context.resources.configuration.locales) { label ->
+            continueItemsOf(reader.read()) { packageName -> labelOf(packageName, label) }
+        }
+        ContinueState.Items(items, read = setOf(ContinueOrigin.WatchNext))
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: SecurityException) {
@@ -80,11 +85,16 @@ class WatchNextSource(private val context: Application) : ContinueWatchingSource
         fallback
     }
 
-    private fun labelOf(packageName: String): String? = try {
-        packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
+    private fun labelOf(packageName: String, label: (LabelKey, () -> String) -> String): String? = try {
+        val info = packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+        info.applicationInfo?.let { app ->
+            label(LabelKey(packageName, info.lastUpdateTime)) { packageManager.getApplicationLabel(app).toString() }
+        }
     } catch (_: PackageManager.NameNotFoundException) {
         null
     }
+
+    private data class LabelKey(val packageName: String, val updatedAt: Long)
 
     private companion object {
         const val TAG = "CueTvWatchNext"

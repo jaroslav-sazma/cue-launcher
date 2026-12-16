@@ -28,6 +28,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -45,7 +46,9 @@ class TvAppsSource(private val context: Application) {
         override fun sizeOf(key: ArtKey, value: Art): Int = value.bitmap?.asAndroidBitmap()?.allocationByteCount ?: 1
     }
 
-    fun apps(): Flow<List<TvApp>> = changes().map { query() }.flowOn(Dispatchers.IO)
+    private val labels = AppLabels<LabelKey>()
+
+    fun apps(): Flow<List<TvApp>> = changes().map { query() }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     fun cachedArt(app: TvApp, kind: ArtKind): Art? = artwork.get(ArtKey(app, kind))
 
@@ -70,16 +73,22 @@ class TvAppsSource(private val context: Application) {
 
     private fun query(): List<TvApp> {
         val ownPackage = context.packageName
-        val apps = packageManager
-            .queryIntentActivities(LEANBACK_APPS, PackageManager.ResolveInfoFlags.of(0))
-            .map { it.activityInfo }
-            .filter { it.packageName != ownPackage }
-            .distinctBy { it.packageName }
-            .mapNotNull { info ->
-                val updatedAt = updatedAtOf(info.packageName) ?: return@mapNotNull null
-                TvApp(info.packageName, info.name, info.loadLabel(packageManager).toString(), updatedAt)
-            }
-        return sortedTvApps(apps, context.resources.configuration.locales[0])
+        val locales = context.resources.configuration.locales
+        val apps = labels.read(locales) { labelOf ->
+            packageManager
+                .queryIntentActivities(LEANBACK_APPS, PackageManager.ResolveInfoFlags.of(0))
+                .map { it.activityInfo }
+                .filter { it.packageName != ownPackage }
+                .distinctBy { it.packageName }
+                .mapNotNull { info ->
+                    val updatedAt = updatedAtOf(info.packageName) ?: return@mapNotNull null
+                    val label = labelOf(LabelKey(info.packageName, info.name, updatedAt)) {
+                        info.loadLabel(packageManager).toString()
+                    }
+                    TvApp(info.packageName, info.name, label, updatedAt)
+                }
+        }
+        return sortedTvApps(apps, locales[0])
     }
 
     // An app removed between the query and this call is simply left out; the removal's broadcast
@@ -156,6 +165,8 @@ class TvAppsSource(private val context: Application) {
     data class Art(val bitmap: ImageBitmap?)
 
     private data class ArtKey(val app: TvApp, val kind: ArtKind)
+
+    private data class LabelKey(val packageName: String, val activityName: String, val updatedAt: Long)
 
     private companion object {
         const val TAG = "CueTvApps"

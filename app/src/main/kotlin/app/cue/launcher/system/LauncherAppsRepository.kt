@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
 
 @Suppress("TooManyFunctions")
 @SingleIn(AppScope::class)
@@ -57,6 +58,10 @@ class LauncherAppsRepository(
 
     private val order = installedAppOrder()
 
+    private val appChanges = AtomicInteger()
+
+    private val knownSequence = AtomicInteger()
+
     suspend fun installedApps(): List<InstalledApp> = withContext(Dispatchers.Default) { queryApps() }
 
     fun observeInstalledApps(): Flow<List<InstalledApp>> =
@@ -65,19 +70,44 @@ class LauncherAppsRepository(
             .flowOn(Dispatchers.Default)
             .conflate()
 
-    fun observeSearchableApps(): Flow<List<SearchableApp>> =
+    fun observeSearchableApps(): Flow<List<SearchableApp>> = observeStampedApps().map { it.apps }
+
+    fun observeStampedApps(): Flow<StampedApps> =
         appListChanges()
             .transform {
-                val activities = queryActivities()
-                emit(activities.map { (info, serial) -> SearchableApp(info.toInstalledApp(serial)) })
-                emit(
-                    activities.map { (info, serial) ->
-                        SearchableApp(info.toInstalledApp(serial), englishLabels.labelOf(info))
-                    },
-                )
+                val users = launcherApps.profiles
+                val stamp = AppListStamp(appChanges.get(), currentSequence(), users)
+                val activities = queryActivities(users)
+                val apps = activities.map { (info, serial) -> SearchableApp(info.toInstalledApp(serial)) }
+                emit(StampedApps(apps, stamp))
+                val named = activities.map { (info, serial) ->
+                    SearchableApp(info.toInstalledApp(serial), englishLabels.labelOf(info))
+                }
+                emit(StampedApps(named, stamp))
             }
             .flowOn(Dispatchers.Default)
             .conflate()
+
+    // Asked on the main thread as the drawer opens: two binder calls at most, nothing registered.
+    fun isCurrent(stamp: AppListStamp<UserHandle>): Boolean = stamp.isCurrent(
+        changes = appChanges.get(),
+        changedSince = { changedSince(it)?.packageNames },
+        profiles = { launcherApps.profiles },
+        ownPackage = application.packageName,
+    )
+
+    // Asked from 0, getChangedPackages lists every package changed since boot; from the last number
+    // seen, only what is new.
+    private fun currentSequence(): Int {
+        val known = knownSequence.get()
+        val current = changedSince(known)?.sequence ?: known
+        knownSequence.accumulateAndGet(current, Math::max)
+        return current
+    }
+
+    private fun changedSince(sequence: Int): ChangedSince? =
+        application.packageManager.getChangedPackages(sequence)
+            ?.let { ChangedSince(it.sequenceNumber, it.packageNames) }
 
     suspend fun shortcut(component: ComponentRef): ShortcutApp? = withContext(Dispatchers.Default) {
         val user = profiles.userOf(component.userSerial) ?: return@withContext null
@@ -93,7 +123,7 @@ class LauncherAppsRepository(
     }
 
     suspend fun icon(component: ComponentRef): ImageBitmap? {
-        val user = profiles.userOf(component.userSerial)
+        val user = iconUserOf(component.userSerial)
         return iconLoader.icon(
             component = component,
             load = { user?.let { activityInfo(component, it)?.getIcon(iconLoader.densityDpi) } },
@@ -115,7 +145,7 @@ class LauncherAppsRepository(
         renderIcon(component, IconRequest(mode = IconMode.TINTED, tint = tint))
 
     private suspend fun renderIcon(component: ComponentRef, request: IconRequest): ImageBitmap? {
-        val user = profiles.userOf(component.userSerial)
+        val user = iconUserOf(component.userSerial)
         return iconLoader.render(
             component = component,
             request = request,
@@ -123,6 +153,12 @@ class LauncherAppsRepository(
             badge = user?.let(::badgeFor),
         )
     }
+
+    // Icons are asked for from composition: a user not known yet is looked up off the main thread,
+    // while a known one costs no hop that would hold back a cached icon.
+    private suspend fun iconUserOf(userSerial: Long): UserHandle? =
+        profiles.knownUserOf(userSerial)
+            ?: withContext(Dispatchers.Default) { profiles.userOf(userSerial) }
 
     fun cachedIcon(component: ComponentRef): ImageBitmap? = iconLoader.cachedIcon(component)
 
@@ -193,16 +229,20 @@ class LauncherAppsRepository(
     // started on it leaves no gap a change could slip through.
     fun observePackageEvents(): Flow<PackageEvent> = callbackFlow {
         val callback = packageCallback { packageNames, user, removed ->
+            if (packageNames.any { it != application.packageName }) appChanges.incrementAndGet()
             trySend(PackageEvent.Changed(packageNames, profiles.serialOf(user), removed))
         }
         launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
 
         val profileReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                trySend(PackageEvent.ProfileRemoved(removedProfileSerial(intent)))
+                appChanges.incrementAndGet()
+                if (intent.action == Intent.ACTION_PROFILE_REMOVED) {
+                    trySend(PackageEvent.ProfileRemoved(removedProfileSerial(intent)))
+                }
             }
         }
-        application.registerReceiver(profileReceiver, PROFILE_REMOVED, Context.RECEIVER_NOT_EXPORTED)
+        application.registerReceiver(profileReceiver, PROFILE_CHANGES, Context.RECEIVER_NOT_EXPORTED)
         send(PackageEvent.Listening)
 
         awaitClose {
@@ -212,10 +252,7 @@ class LauncherAppsRepository(
     }.buffer(Channel.UNLIMITED)
 
     suspend fun catchUpPackages(previous: Int?): PackageCatchUp = withContext(Dispatchers.Default) {
-        packageCatchUp(previous) { sequence ->
-            application.packageManager.getChangedPackages(sequence)
-                ?.let { ChangedSince(it.sequenceNumber, it.packageNames) }
-        }
+        packageCatchUp(previous, ::changedSince)
     }
 
     // A changed app may bring a new icon or label. Whether its icon is still cached says nothing about
@@ -318,8 +355,8 @@ class LauncherAppsRepository(
             }
             .sortedWith(order)
 
-    private fun queryActivities(): List<Pair<LauncherActivityInfo, Long>> =
-        launcherApps.profiles.flatMap { user ->
+    private fun queryActivities(users: List<UserHandle>): List<Pair<LauncherActivityInfo, Long>> =
+        users.flatMap { user ->
             val serial = profiles.serialOf(user)
             launcherApps.getActivityList(null, user).map { info -> info to serial }
         }
@@ -365,8 +402,6 @@ class LauncherAppsRepository(
             addAction(Intent.ACTION_PROFILE_UNAVAILABLE)
         }
 
-        val PROFILE_REMOVED = IntentFilter(Intent.ACTION_PROFILE_REMOVED)
-
         const val UNKNOWN_SERIAL = -1L
     }
 }
@@ -381,6 +416,8 @@ sealed interface PackageEvent {
 }
 
 data class ShortcutApp(val app: InstalledApp, val icon: ImageBitmap?)
+
+class StampedApps(val apps: List<SearchableApp>, val stamp: AppListStamp<UserHandle>)
 
 private fun LauncherActivityInfo.toInstalledApp(userSerial: Long): InstalledApp = InstalledApp(
     component = componentName.toComponentRef(userSerial),

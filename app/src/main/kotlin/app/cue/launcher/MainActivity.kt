@@ -118,10 +118,9 @@ class MainActivity : ComponentActivity() {
         }
         ha = haServicesOf(graph)
         bindWidgetHosting(graph)
-        homeRoleStatus.value = HomeRole.status(this)
         importUri.value = scenarioDocumentOf(intent)
         setContent { LauncherContent() }
-        if (savedInstanceState == null) openedVaultForFileManager(intent, safeVault())
+        if (savedInstanceState == null) openedVaultForFileManager(intent, safeVault)
     }
 
     @Composable
@@ -216,7 +215,7 @@ class MainActivity : ComponentActivity() {
             // Coming back from the sign-in tab is not the home button: resetting would close the
             // settings the sign-in was started from, and the result would land on a screen nobody can see.
             intent.action == HA_SIGN_IN_RETURN -> Unit
-            openedVaultForFileManager(intent, safeVault()) -> Unit
+            openedVaultForFileManager(intent, safeVault) -> Unit
             else -> homeResetSignal.intValue++
         }
     }
@@ -238,7 +237,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-
+        // The only read, onCreate included: the role is read in composition alone, and no frame is
+        // drawn before onResume, even when a relaunch composes already in onCreate.
         homeRoleStatus.value = HomeRole.status(this)
     }
 
@@ -332,11 +332,11 @@ private fun scenarioDocumentOf(intent: Intent): Uri? = runCatching {
 // Files by Google lists the vault's root under Other storage but never browses a provider itself:
 // tapping it starts the providing app's launch intent, which for a launcher only shows the home
 // screen. While the vault is open, that hand-off goes on to the system's Files app instead.
-private fun Activity.openedVaultForFileManager(intent: Intent, vault: SafeVault): Boolean =
+private fun Activity.openedVaultForFileManager(intent: Intent, vault: () -> SafeVault): Boolean =
     intent.action == Intent.ACTION_MAIN &&
         intent.hasCategory(Intent.CATEGORY_LAUNCHER) &&
         referrer?.host in FILE_MANAGERS_HANDING_OFF &&
-        vault.openInFiles(this) == SafeFilesOpened.OPENED
+        vault().openInFiles(this) == SafeFilesOpened.OPENED
 
 private val FILE_MANAGERS_HANDING_OFF = setOf("com.google.android.apps.nbu.files")
 

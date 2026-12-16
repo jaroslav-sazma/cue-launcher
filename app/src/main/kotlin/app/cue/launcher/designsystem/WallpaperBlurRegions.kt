@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -21,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -82,13 +82,15 @@ fun WallpaperBlurRegion.worthDrawing(): WallpaperBlurRegion? {
 private const val MIN_VISIBLE_ALPHA = 1f / 255f
 private const val ALPHA_STEPS = 255f
 
-val LocalWallpaperBlurRegions = staticCompositionLocalOf<WallpaperBlurRegionsState?> { null }
+val LocalWallpaperBlurRegions = compositionLocalOf<WallpaperBlurRegionsState?> { null }
 
 @Composable
 fun WallpaperBlurRegionsLayer(content: @Composable () -> Unit) {
     val state = remember { WallpaperBlurRegionsState() }
-    WallpaperBlurRegionsBackdrop(state = state, modifier = Modifier.fillMaxSize())
-    CompositionLocalProvider(LocalWallpaperBlurRegions provides state, content = content)
+    // Without blur there is neither a surface nor a state, so no region follows its element at all.
+    val available = !LocalCueColors.current.reducedTransparency && rememberCrossWindowBlurEnabled()
+    if (available) WallpaperBlurRegionsBackdrop(state = state, modifier = Modifier.fillMaxSize())
+    CompositionLocalProvider(LocalWallpaperBlurRegions provides state.takeIf { available }, content = content)
 }
 
 @Composable
@@ -136,18 +138,13 @@ fun Modifier.wallpaperBlurRegion(
 
 @Composable
 private fun WallpaperBlurRegionsBackdrop(state: WallpaperBlurRegionsState, modifier: Modifier = Modifier) {
-    val available = !LocalCueColors.current.reducedTransparency && rememberCrossWindowBlurEnabled()
     var view by remember { mutableStateOf<SurfaceView?>(null) }
     AndroidView(
         modifier = modifier,
         factory = { context -> transparentBlurSurface(context).also { view = it } },
     )
-    LaunchedEffect(view, available) {
+    LaunchedEffect(view) {
         val surface = view ?: return@LaunchedEffect
-        if (!available) {
-            surface.setBlurRegions(null)
-            return@LaunchedEffect
-        }
 
         // Every region writes into the map from a collector of its own, so a single frame of a swipe
         // arrives here as a burst. Each push is a surface transaction, so the burst is held until

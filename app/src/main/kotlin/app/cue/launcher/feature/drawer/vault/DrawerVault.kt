@@ -1,6 +1,7 @@
 package app.cue.launcher.feature.drawer.vault
 
 import android.graphics.Rect
+import android.view.View
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -17,11 +18,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedback
@@ -113,15 +111,13 @@ private fun AzIndexRail(
     val colors = LocalCueColors.current
     val haptics = LocalHapticFeedback.current
     val view = LocalView.current
-    var bounds by remember { mutableStateOf(ComposeRect.Zero) }
-    val exclusionLimitPx = with(LocalDensity.current) {
+    val exclusion = remember(view) { RailExclusion(view) }
+    exclusion.limitPx = with(LocalDensity.current) {
         Tokens.Drawer.AzIndex.gestureExclusionLimit.toPx()
     }
 
-    DisposableEffect(view, bounds, exclusionLimitPx) {
-        view.systemGestureExclusionRects = listOf(exclusionRect(bounds, exclusionLimitPx))
-
-        onDispose { view.systemGestureExclusionRects = emptyList() }
+    DisposableEffect(exclusion) {
+        onDispose { exclusion.clear() }
     }
 
     Box(
@@ -129,7 +125,7 @@ private fun AzIndexRail(
             .fillMaxHeight()
             .width(Tokens.Drawer.AzIndex.listGutter)
             .padding(vertical = Tokens.Drawer.AzIndex.verticalPadding)
-            .onGloballyPositioned { bounds = it.boundsInRoot() }
+            .onGloballyPositioned { exclusion.follow(it.boundsInRoot()) }
             .azScrub(letters.size, haptics, onJump),
     ) {
         Column(
@@ -180,6 +176,25 @@ private fun Modifier.azScrub(
             pointer.consume()
             pointer = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
         }
+    }
+}
+
+// Kept out of composition: the rail moves on every frame of the drawer's animations, and a state
+// would recompose the letters each time.
+private class RailExclusion(private val view: View) {
+    var limitPx = 0f
+    private var applied: Rect? = null
+
+    fun follow(bounds: ComposeRect) {
+        val rect = exclusionRect(bounds, limitPx)
+        if (rect == applied) return
+        applied = rect
+        view.systemGestureExclusionRects = listOf(rect)
+    }
+
+    fun clear() {
+        applied = null
+        view.systemGestureExclusionRects = emptyList()
     }
 }
 

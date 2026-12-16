@@ -87,11 +87,13 @@ data class WatchPut(val hash: String, val at: Long, val inputs: String? = null, 
 // put tells whether it was put at all, urgent whether urgently; reachable what a wake learnt of the
 // watch, if it asked.
 data class WatchPublication(
-    val content: WatchContent? = null,
+    val encoded: WatchEncoded? = null,
     val put: Boolean = false,
     val urgent: Boolean = false,
     val reachable: Boolean? = null,
-)
+) {
+    val content: WatchContent? get() = encoded?.content
+}
 
 // What the home screen's session already follows, so its publication reads none of it again: the
 // state was observed for watchStateNeeds(scenarios).
@@ -122,8 +124,11 @@ enum class WatchTrigger {
     REQUEST,
 }
 
-// The content as put: the bytes are what the size was checked on.
-class WatchEncoded(val content: WatchContent, val bytes: ByteArray)
+// The content as put: the bytes are what the size was checked on. Its hash is made once, for the put
+// and the answer to the watch alike.
+class WatchEncoded(val content: WatchContent, val bytes: ByteArray) {
+    val shownHash: String by lazy { WatchPublisher.hashOf(content) }
+}
 
 // The phone evaluates, the watch only shows: one DataItem, put again only when what it holds
 // changed. A projection that differs from the last put only by a horizon that moved on is put again,
@@ -208,7 +213,7 @@ class WatchPublisher(
             // The answer to the watch's request carries the content already.
             val put = put(encoded, last, inputs, mayHurry = trigger != WatchTrigger.REQUEST && reachable != false)
             lastWake = put.hash?.let { hash -> wake?.copy(hash = hash) }
-            WatchPublication(encoded.content, put.put, put.urgent, reachable)
+            WatchPublication(encoded, put.put, put.urgent, reachable)
         }
     }
 
@@ -293,7 +298,7 @@ class WatchPublisher(
     // when the watch may not hold it.
     private suspend fun put(encoded: WatchEncoded, last: WatchPut?, inputs: String?, mayHurry: Boolean): Put {
         val content = encoded.content
-        val hash = hashOf(content)
+        val hash = encoded.shownHash
         val changed = hash != last?.hash
         if (last != null && !changed && !refreshDue(last, content)) {
             if (last.inputs != inputs) memory.remember(last.copy(inputs = inputs))

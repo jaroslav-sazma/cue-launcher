@@ -1,0 +1,5 @@
+# Merged with the generated profile (src/release/generated): what no journey reaches. The home
+# switch's accessibility service is bound by the system, often before any home screen ran in the
+# process, and the system holds every key of the TV until its onKeyEvent returns.
+HSPLapp/cue/launcher/tv/homeservice/**->**(**)**
+Lapp/cue/launcher/tv/homeservice/**;

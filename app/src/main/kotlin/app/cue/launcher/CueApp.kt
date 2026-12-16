@@ -38,6 +38,7 @@ import app.cue.launcher.feature.dragdrop.rememberShortcutPlacement
 import app.cue.launcher.feature.dragdrop.shortcutDropTarget
 import app.cue.launcher.feature.drawer.DrawerDrag
 import app.cue.launcher.feature.drawer.IntentDrawer
+import app.cue.launcher.feature.drawer.rememberDrawerMemory
 import app.cue.launcher.feature.home.LauncherPager
 import app.cue.launcher.feature.home.WidgetSettingsAccess
 import app.cue.launcher.feature.lock.LocalLayoutLocked
@@ -243,7 +244,6 @@ private fun HomeWithDrawer(
     val transitions = rememberHomeTransitions(drawerOpen)
     val reducedMotion = transitions.reducedMotion
     val progress = transitions::drawerProgress
-    val menuBackdrop = transitions.menuBackdrop
     // The launcher underneath stays composed whatever the drawer does — rebuilding a home screen,
     // a widget page and every host view on them is not something that belongs in the frame the
     // drawer closes on. Only the drawer itself comes and goes, and this flips at the ends of its
@@ -253,11 +253,12 @@ private fun HomeWithDrawer(
     val closeDrawer = { onDrawerOpenChange(false) }
     val placement = rememberShortcutPlacement(layoutRepository, onPlaced = closeDrawer)
     val drag = rememberDrawerDrag(placement, hiddenApps)
+    val drawerMemory = rememberDrawerMemory(contactsOn = stored.drawer.contacts)
 
     CompositionLocalProvider(LocalLayoutLocked provides stored.layoutLocked) {
         Box(modifier = modifier.fillMaxSize().homeDropTarget(placement, drag, closeDrawer)) {
             WallpaperBlurRegionsLayer {
-                MenuBackdropHost(state = menuBackdrop, modifier = Modifier.fillMaxSize()) {
+                MenuBackdropHost(state = transitions.menuBackdrop, modifier = Modifier.fillMaxSize()) {
 
                     LauncherPager(
                         roleStatus = roleStatus,
@@ -285,6 +286,7 @@ private fun HomeWithDrawer(
                             actions = actionExecutor,
                             drag = drag,
                             roleStatus = roleStatus,
+                            memory = drawerMemory,
                             onOpenSettings = onOpenSettings,
                             onClose = { onDrawerOpenChange(false) },
                             modifier = Modifier.drawerEnter(progress, reducedMotion),

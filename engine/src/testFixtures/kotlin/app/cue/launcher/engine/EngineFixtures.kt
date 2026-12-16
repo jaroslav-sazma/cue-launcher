@@ -145,6 +145,9 @@ class FakeHaStateSource(initial: Map<String, String> = emptyMap()) : HaStateSour
     var requested: Set<String>? = null
         private set
 
+    var subscriptions: Int = 0
+        private set
+
     var refreshes: Int = 0
         private set
 
@@ -153,8 +156,15 @@ class FakeHaStateSource(initial: Map<String, String> = emptyMap()) : HaStateSour
 
     override fun observeStates(entities: Set<String>): Flow<Map<String, String>> {
         requested = entities
-        if (entities.isEmpty()) return flowOf(emptyMap())
-        return values.map { states -> states.filterKeys { it in entities } }
+        val states = if (entities.isEmpty()) {
+            flowOf(emptyMap())
+        } else {
+            values.map { states -> states.filterKeys { it in entities } }
+        }
+        return flow {
+            subscriptions++
+            emitAll(states)
+        }
     }
 
     override fun observeGate(entities: Set<String>): Flow<Map<String, String>> = observeStates(entities)

@@ -173,15 +173,14 @@ data class WatchContentUnchanged(
     val unchanged: String,
 )
 
-// The answer the phone gives a request: the content's bytes, or that it is the one the watch holds.
-fun watchContentAnswer(request: WatchContentRequest?, content: WatchContent): ByteArray {
-    val hash = request?.shown?.takeIf { it == content.shownHash() }
-    return if (hash != null) {
-        WearCodec.encode(WatchContentUnchanged.serializer(), WatchContentUnchanged(unchanged = hash))
+// The answer the phone gives a request: the content's encoded bytes, or that it is the one the
+// watch holds, told by the content's shownHash.
+fun watchContentAnswer(request: WatchContentRequest?, shownHash: String, bytes: ByteArray): ByteArray =
+    if (request?.shown == shownHash) {
+        WearCodec.encode(WatchContentUnchanged.serializer(), WatchContentUnchanged(unchanged = shownHash))
     } else {
-        WearCodec.encode(WatchContent.serializer(), content)
+        bytes
     }
-}
 
 // Whether an answer says the content named in the request (shown) is still the phone's.
 fun answersUnchanged(answer: ByteArray, shown: String?): Boolean =

@@ -16,6 +16,23 @@ fun packageCatchUp(previous: Int?, changedSince: (sequence: Int) -> ChangedSince
     )
 }
 
+// Read before the list it stamps, so it can only be older than the list, never newer. changes is
+// the session's own count, moved only while it runs; what happened while it was not is told by the
+// package sequence and the profiles alone.
+data class AppListStamp<P>(val changes: Int, val sequence: Int, val profiles: List<P>)
+
+// The launcher switching its own components on and off moves the sequence too, and says nothing
+// about the list. Cheapest first: the last two ask the system.
+fun <P> AppListStamp<P>.isCurrent(
+    changes: Int,
+    changedSince: (sequence: Int) -> List<String>?,
+    profiles: () -> List<P>,
+    ownPackage: String,
+): Boolean =
+    this.changes == changes &&
+        changedSince(sequence).orEmpty().all { it == ownPackage } &&
+        this.profiles == profiles()
+
 // getChangedPackages only reports the launcher's own profile, so a work profile or a private space
 // is checked in full every time.
 fun packagesToCheck(stored: List<StoredPackage>, changed: List<String>?, ownSerial: Long): List<StoredPackage> {

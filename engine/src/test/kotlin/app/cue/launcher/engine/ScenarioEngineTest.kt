@@ -228,6 +228,43 @@ class ScenarioEngineTest {
     }
 
     @Test
+    fun `an activation that changes no followed entity keeps the states followed`() = runTest {
+        val engine = engine()
+        val thermometer = fallback("teplomer").copy(content = haTemplate("{ha:sensor.teplota}"))
+        scenarios.emit(thermometer, scenario("trigger"), fallback("trvaly"))
+        haStates.emit("sensor.teplota" to "21.5")
+
+        engine.queues.test {
+            assertEquals(listOf("teplomer", "trvaly"), ids(awaitItem().small))
+            assertEquals(1, haStates.subscriptions)
+
+            engine.activate(scenarios.scenario("trigger"))
+
+            assertEquals(listOf("trigger", "teplomer", "trvaly"), ids(awaitItem().small))
+            assertEquals(1, haStates.subscriptions)
+        }
+    }
+
+    @Test
+    fun `a newly followed entity restarts the states`() = runTest {
+        val engine = engine()
+        val thermometer = fallback("teplomer").copy(content = haTemplate("{ha:sensor.teplota}"))
+        val humidity = fallback("vlhkomer").copy(content = haTemplate("{ha:sensor.vlhkost}"))
+        scenarios.emit(thermometer)
+        haStates.emit("sensor.teplota" to "21.5", "sensor.vlhkost" to "40")
+
+        engine.queues.test {
+            assertEquals(listOf("teplomer"), ids(awaitItem().small))
+
+            scenarios.emit(thermometer, humidity)
+
+            assertEquals(setOf("teplomer", "vlhkomer"), ids(awaitItem().small).toSet())
+            assertEquals(2, haStates.subscriptions)
+            assertEquals(setOf("sensor.teplota", "sensor.vlhkost"), haStates.requested)
+        }
+    }
+
+    @Test
     fun `home screen foreground re-reads states`() = runTest {
         val engine = engine()
         scenarios.emit(fallback("trvaly"))

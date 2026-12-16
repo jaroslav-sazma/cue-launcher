@@ -29,31 +29,23 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import app.cue.launcher.R
 import app.cue.launcher.data.contacts.Contact
 import app.cue.launcher.data.drawer.HiddenAppRepository
@@ -72,7 +64,6 @@ import app.cue.launcher.designsystem.backPreview
 import app.cue.launcher.designsystem.rememberBackPreview
 import app.cue.launcher.designsystem.rememberReducedMotion
 import app.cue.launcher.designsystem.toTextStyle
-import app.cue.launcher.feature.drawer.search.AppSearchIndex
 import app.cue.launcher.feature.drawer.search.appSearchIndexOf
 import app.cue.launcher.feature.drawer.vault.DrawerVault
 import app.cue.launcher.feature.drawer.vault.Vault
@@ -86,6 +77,9 @@ import app.cue.launcher.system.SearchableApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlin.math.roundToInt
 
 @Composable
 fun IntentDrawer(
@@ -97,6 +91,7 @@ fun IntentDrawer(
     actions: ActionExecutor,
     drag: DrawerDrag,
     roleStatus: HomeRoleStatus,
+    memory: DrawerMemory,
     onOpenSettings: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -106,8 +101,8 @@ fun IntentDrawer(
     val keyboard = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
     val query = rememberTextFieldState()
-    val catalog by drawerCatalog(launcherApps, launchLog, hiddenApps)
-    val contactIndex by contactCatalog(contacts, settings)
+    val catalog by drawerCatalog(launcherApps, launchLog, hiddenApps, memory)
+    val contactIndex by contactCatalog(contacts, settings, memory)
     val search by drawerSearch(catalog.index, contactIndex, query)
     val stored by settings.settings.collectAsStateWithLifecycle(initialValue = LauncherSettings())
 
@@ -196,41 +191,46 @@ private fun DrawerContent(
     onContact: (ContactAction, Contact, Rect?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.fillMaxSize()) {
-
-        var barHeightPx by remember { mutableIntStateOf(0) }
-        val barHeight = with(LocalDensity.current) { barHeightPx.toDp() }
-
-        DrawerList(
-            search = search,
-            rows = rows,
-            query = query.text.toString(),
-            vault = vault,
-            launcherApps = launcherApps,
-            drag = drag,
-            onLaunch = onLaunch,
-            onContact = onContact,
-            bottomInset = (barHeight - Tokens.Drawer.barOverlap).coerceAtLeast(0.dp),
-        )
-        DrawerBar(
-            query = query,
-            hint = hint,
-            focusRequester = focusRequester,
-
-            onSearch = {
-                search.enterApp?.let { onLaunch(it.app.component, null) }
-                search.enterContact?.let { onContact(ContactAction.OPEN, it.contact, null) }
+    Layout(
+        contents = listOf(
+            {
+                DrawerList(
+                    search = search,
+                    rows = rows,
+                    query = query.text.toString(),
+                    vault = vault,
+                    launcherApps = launcherApps,
+                    drag = drag,
+                    onLaunch = onLaunch,
+                    onContact = onContact,
+                )
             },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .onSizeChanged { barHeightPx = it.height },
-        )
-    }
-}
+            {
+                DrawerBar(
+                    query = query,
+                    hint = hint,
+                    focusRequester = focusRequester,
 
-private class DrawerCatalog(val index: AppSearchIndex, val vault: Vault) {
-    companion object {
-        val EMPTY = DrawerCatalog(AppSearchIndex.EMPTY, Vault.EMPTY)
+                    onSearch = {
+                        search.enterApp?.let { onLaunch(it.app.component, null) }
+                        search.enterContact?.let { onContact(ContactAction.OPEN, it.contact, null) }
+                    },
+                )
+            },
+        ),
+        modifier = modifier.fillMaxSize(),
+    ) { (list, bar), constraints ->
+        // The bar follows the IME in its own measure, so the list takes its inset here: carried
+        // through state, it recomposed the list on every frame of the IME, one frame late.
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val bars = bar.map { it.measure(loose) }
+        val barHeight = bars.maxOfOrNull { it.height } ?: 0
+        val inset = (barHeight - Tokens.Drawer.barOverlap.toPx()).roundToInt().coerceAtLeast(0)
+        val lists = list.map { it.measure(loose.copy(maxHeight = (constraints.maxHeight - inset).coerceAtLeast(0))) }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            lists.forEach { it.place(0, 0) }
+            bars.forEach { it.place((constraints.maxWidth - it.width) / 2, constraints.maxHeight - it.height) }
+        }
     }
 }
 
@@ -239,19 +239,30 @@ private fun drawerCatalog(
     launcherApps: LauncherAppsRepository,
     launchLog: LaunchLogRepository,
     hiddenApps: HiddenAppRepository,
-): State<DrawerCatalog> = remember(launcherApps, launchLog, hiddenApps) {
-    combine(
-        launcherApps.observeSearchableApps(),
-        launchLog.observeLaunchStats(),
-        hiddenApps.observeHidden(),
-    ) { apps, stats, hidden ->
-        val visible = visibleApps(apps, hidden)
-        DrawerCatalog(
-            index = appSearchIndexOf(visible, stats),
-            vault = vaultOf(visible.map(SearchableApp::app)),
-        )
-    }.flowOn(Dispatchers.Default)
-}.collectAsStateWithLifecycle(initialValue = DrawerCatalog.EMPTY)
+    memory: DrawerMemory,
+): State<DrawerCatalog> {
+    val remembered = remember(memory) { memory.catalogAt(hiddenApps.revision, launcherApps::isCurrent) }
+    return remember(launcherApps, launchLog, hiddenApps, memory) {
+        combine(
+            launcherApps.observeStampedApps(),
+            launchLog.observeLaunchStats(),
+            // Read again after the revision: a revision read after the emitted list could vouch for
+            // a list older than it.
+            hiddenApps.observeHidden().map {
+                val revision = hiddenApps.revision
+                revision to hiddenApps.hidden()
+            },
+        ) { apps, stats, (hiddenRevision, hidden) ->
+            val visible = visibleApps(apps.apps, hidden)
+            DrawerCatalog(
+                index = appSearchIndexOf(visible, stats),
+                vault = vaultOf(visible.map(SearchableApp::app)),
+                stamp = CatalogStamp(apps = apps.stamp, hidden = hiddenRevision),
+            )
+        }.flowOn(Dispatchers.Default)
+            .onEach { memory.catalog = it }
+    }.collectAsStateWithLifecycle(initialValue = remembered)
+}
 
 @Stable
 class DrawerRows(
@@ -280,11 +291,9 @@ private fun DrawerList(
     drag: DrawerDrag,
     onLaunch: (ComponentRef, Rect?) -> Unit,
     onContact: (ContactAction, Contact, Rect?) -> Unit,
-    bottomInset: Dp,
 ) {
     val modifier = Modifier
         .fillMaxSize()
-        .padding(bottom = bottomInset)
         .clip(
             RoundedCornerShape(
                 bottomStart = Tokens.Radius.drawerContentCorner,

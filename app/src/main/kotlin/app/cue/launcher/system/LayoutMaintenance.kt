@@ -98,7 +98,16 @@ class LayoutMaintenance(
                 }
                 launcherApps.refreshPackages(event.packageNames, event.userSerial)
             }
-            is PackageEvent.ProfileRemoved -> event.userSerial?.let { dropProfile(it) } ?: dropRemovedProfiles()
+            is PackageEvent.ProfileRemoved -> {
+                val serial = event.userSerial
+                if (serial != null) {
+                    dropProfile(serial)
+                } else {
+                    // Which profile went is unknown, so no user remembered for a serial is trusted.
+                    launcherApps.profiles.forgetAll()
+                    dropRemovedProfiles()
+                }
+            }
         }
     }
 
@@ -121,6 +130,7 @@ class LayoutMaintenance(
     }
 
     private suspend fun dropProfile(userSerial: Long) {
+        launcherApps.profiles.forget(userSerial)
         val removed = layout.removeProfile(userSerial)
         launchLog.removeProfile(userSerial)
         iconOverrides.removeProfile(userSerial)
@@ -136,7 +146,7 @@ class LayoutMaintenance(
                 iconOverrides.storedProfiles() + hiddenApps.storedProfiles()
             )
             .distinct()
-            .filter { launcherApps.profiles.userOf(it) == null }
+            .filter { launcherApps.profiles.currentUserOf(it) == null }
             .forEach { dropProfile(it) }
     }
 

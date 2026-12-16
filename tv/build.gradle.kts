@@ -102,6 +102,7 @@ android {
 
 // As in :app: the profile is produced on demand with `./gradlew :tv:generateBaselineProfile` and
 // committed, so it reaches the APK even for someone who never runs the benchmark.
+// src/main/baselineProfiles adds by hand what no journey reaches, the home switch's service.
 baselineProfile {
     automaticGenerationDuringBuild = false
     saveInSrc = true
