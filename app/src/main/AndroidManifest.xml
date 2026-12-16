@@ -426,7 +426,7 @@
 
         <!-- The watch's "open on phone", started by the phone's Wear OS app as a link. Exported and
              BROWSABLE for that, so any app or page can open the link; only a single-use token the
-             watch got over the Data Layer runs anything (WatchOpenActivity, SECURITY.md). The host
+             watch got over the Data Layer runs anything (WatchOpenActivity, docs/security.md). The host
              keeps a debug build's link out of the release build beside it. It shows nothing and keeps
              every configuration change: a recreated instance would find its token spent. -->
         <activity

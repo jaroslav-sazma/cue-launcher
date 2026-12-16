@@ -178,17 +178,19 @@ starting with `- `, `+ `, `1. `, `#` or `>`, which Markdown would read as a list
 quote. Editing a sentence in the middle of a paragraph means **re-wrapping that whole paragraph**;
 appending to the line you happened to touch is what leaves 300-character lines behind.
 
-Three files sit outside those two: `SECURITY.md` (how to report a vulnerability, plus the threat
-model), `docs/security-audit.md` (what a security review covered and the state of each area) and
-`PRIVACY.md` (the store-facing privacy policy — no telemetry, on-device processing only). A change
-that alters a control or a data flow any of them names has to update it. Licensing lives in
-`LICENSE` (GPL text, unchanged), `NOTICE` (GPL-3.0-or-later notice, the section 7 terms on marking
-and on trademark rights to the name and icon, the additional permission to link Google Play
-services' client libraries, third-party material) and `LICENSES/`; a new bundled asset or library
-license goes into `NOTICE`, `LICENSES/` and the phone and TV launchers' `LicenseNotice` lists, which
-their two `LicenseNoticesTest`s check. The watch launcher packages the same texts
-(`cue.license-assets`) so they travel with its APK, but has no screen that lists them yet, and so no
-list to update.
+Three files sit outside those two: `SECURITY.md` (how to report a vulnerability, plus the security
+model in brief), `docs/security.md` (the security model: each area's mechanism and its accepted
+risks) and `PRIVACY.md` (the store-facing privacy policy — no telemetry, on-device processing only).
+A change that alters a security mechanism, an entry point, a data flow or an accepted risk updates
+`SECURITY.md` and `docs/security.md` where they describe it, and one that alters a data flow
+`PRIVACY.md` names updates that too; a small guard that hardens a mechanism already described needs
+neither. Licensing lives in `LICENSE` (GPL text, unchanged), `NOTICE` (GPL-3.0-or-later notice, the
+section 7 terms on marking and on trademark rights to the name and icon, the additional permission
+to link Google Play services' client libraries, third-party material) and `LICENSES/`; a new bundled
+asset or library license goes into `NOTICE`, `LICENSES/` and the phone and TV launchers'
+`LicenseNotice` lists, which their two `LicenseNoticesTest`s check. The watch launcher packages the
+same texts (`cue.license-assets`) so they travel with its APK, but has no screen that lists them
+yet, and so no list to update.
 
 ## Build
 ```bash

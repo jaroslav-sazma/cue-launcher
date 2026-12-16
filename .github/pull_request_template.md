@@ -11,5 +11,6 @@
   module
 - [ ] `README.md` and `CONTRIBUTING.md` reviewed and updated where the change touches them
 - [ ] `docs/scenario-format.md` updated if the scenario JSON changed
-- [ ] `SECURITY.md`, `PRIVACY.md` and the audit updated if a control or a data flow changed
+- [ ] `SECURITY.md`, `docs/security.md` and `PRIVACY.md` updated if a security mechanism, an entry
+  point, a data flow or an accepted risk changed
 - [ ] Commit messages follow Conventional Commits, in English

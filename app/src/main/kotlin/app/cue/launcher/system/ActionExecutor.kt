@@ -86,7 +86,7 @@ class ActionExecutor(
     // One prompt covers the whole tap, however many of its actions asked for it: the user confirmed
     // the tap, and a second prompt for the second action would read as the first one failing.
     // confirmedOnWatch is for WatchTaps alone, on a request that came over the Data Layer, which only
-    // the same signed app on the paired watch can send: the wearer confirmed there (SECURITY.md).
+    // the same signed app on the paired watch can send: the wearer confirmed there (docs/security.md).
     // placeFromWatch, also for WatchTaps alone, is where the watch found itself for remember_place,
     // which then saves that instead of reading the phone's location.
     suspend fun perform(

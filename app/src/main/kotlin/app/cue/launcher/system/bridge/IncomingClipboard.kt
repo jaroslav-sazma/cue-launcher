@@ -143,7 +143,7 @@ class IncomingClipboard(
             }
         }
         // SystemUI sends the broadcast from its own uid, which a not-exported receiver does not hear
-        // (the same trap as the Bluetooth module's ACL_DISCONNECTED, see docs/security-audit.md).
+        // (the same trap as the Bluetooth module's ACL_DISCONNECTED, see docs/security.md).
         // It is a protected broadcast that no app can send, and unlocked() reads the keyguard anyway.
         application.registerReceiver(watching, USER_PRESENT, Context.RECEIVER_EXPORTED)
         receiver = watching

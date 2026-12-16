@@ -4,7 +4,7 @@
 
 # Verbose, debug and info logs are diagnostics for development and are stripped from release.
 # Warnings and errors stay, so a bug report still says what went wrong; none of them carries
-# personal data (docs/security-audit.md, "Sensitive data in logs").
+# personal data (docs/security.md, "Backups, storage and logs").
 -assumenosideeffects class android.util.Log {
     public static int v(...);
     public static int d(...);

@@ -2702,10 +2702,11 @@ with the phone, which keeps one connected for its notification dots.
 - [PRIVACY.md](PRIVACY.md) is the privacy policy: what the app reads, what it stores on the phone,
   and the only places it sends anything to — your own Home Assistant, your own paired Mac, your own
   paired TVs and your own paired watch.
-- [SECURITY.md](SECURITY.md) explains how to report a vulnerability privately and the threat model
-  the launcher is built against. Please do not report a vulnerability in a public issue.
-- [docs/security-audit.md](docs/security-audit.md) records what a security review covered and the
-  state of each area.
+- [SECURITY.md](SECURITY.md) explains how to report a vulnerability privately and sums up what the
+  launcher protects against and what it does not. Please do not report a vulnerability in a public
+  issue.
+- [docs/security.md](docs/security.md) is the maintainer's own security review: for each area the
+  mechanism that protects it, the risks it accepts and why, and the tests that hold each claim.
 - The Mac app of the [Mac bridge](#mac-bridge) has its own privacy policy and security documents in
   its repository, [cue-bridge](https://github.com/jaroslav-sazma/cue-bridge), and so has the Mac app
   of the [vault](#vault), Cue Vault, in [cue-vault](https://github.com/jaroslav-sazma/cue-vault).
