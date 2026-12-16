@@ -7,6 +7,7 @@ import app.cue.launcher.data.scenario.Scenario
 import app.cue.launcher.data.scenario.TapAction
 import app.cue.launcher.data.scenario.TileContent
 import app.cue.launcher.system.DeepLinkTarget
+import app.cue.launcher.system.LinkRefusal
 import app.cue.launcher.system.absoluteClassName
 import app.cue.launcher.system.confirmationRequired
 import kotlinx.serialization.json.JsonArray
@@ -67,37 +68,46 @@ fun actionTargetOf(action: TapAction): String? = when (action) {
     is TapAction.App, is TapAction.DeepLink, is TapAction.SystemAction, is TapAction.HaAction -> null
 }
 
-// A file within the size cap can still carry megabytes in one string; laying that out freezes the
-// preview, whatever the import checks let through before.
-fun previewText(text: String, limit: Int = PREVIEW_TEXT_CHARS): String {
-    if (text.length <= limit) return text
-    val end = if (limit > 0 && text[limit - 1].isHighSurrogate()) limit - 1 else limit
-    return text.take(end) + ELLIPSIS
+enum class LinkPart { APP, ACTION, OPENS, TYPE, FALLBACK, EXTRA }
+
+sealed interface LinkFact {
+    data class Part(val part: LinkPart, val value: String) : LinkFact
+
+    // The keys of the extras past the shown ones, each cut short; count includes those past the keys.
+    data class MoreExtras(val count: Int, val keys: List<String>) : LinkFact
 }
-
-enum class LinkPart { APP, ACTION, OPENS, FALLBACK }
-
-data class LinkFact(val part: LinkPart, val value: String)
 
 sealed interface LinkDisclosure {
     data object Invalid : LinkDisclosure
 
-    data class Parsed(val facts: List<LinkFact>, val refused: Boolean) : LinkDisclosure
+    data class Parsed(val facts: List<LinkFact>, val refusal: LinkRefusal?) : LinkDisclosure
 }
 
 // Fields inside an intent: link come in any order, so the raw text can push the component behind
-// any amount of padding. What the link reaches is read from the parsed intent and listed first.
+// any amount of padding, and the extras past the cut of the raw line. What the link reaches and
+// what it hands over are read from the parsed intent and listed before it: each extra cut short, a
+// few of them with their values, and the keys of the rest. Data the launcher refuses as unclear
+// names no address at all: its scheme and host are what a browser may read differently.
 fun linkDisclosureOf(target: DeepLinkTarget?): LinkDisclosure {
     target ?: return LinkDisclosure.Invalid
     val app = target.component ?: target.packageName
-    val opens = target.dataScheme?.let { scheme -> target.dataHost?.let { "$scheme://$it" } ?: "$scheme:" }
+    val opens = target.dataScheme?.takeUnless { target.refusal?.unclearAddress == true }
+        ?.let { scheme -> target.dataHost?.let { "$scheme://$it" } ?: "$scheme:" }
+    val extras = target.extras.entries.take(LINK_EXTRAS_SHOWN).map { (key, value) ->
+        LinkFact.Part(LinkPart.EXTRA, "${previewText(key, LINK_EXTRA_CHARS)}=${previewText(value, LINK_EXTRA_CHARS)}")
+    }
+    val more = target.extras.size - extras.size
+    val moreKeys = target.extras.keys.asSequence().drop(extras.size).take(LINK_MORE_KEYS_SHOWN)
+        .map { previewText(it, LINK_EXTRA_CHARS) }
+        .toList()
     val facts = listOfNotNull(
-        app?.let { LinkFact(LinkPart.APP, it) },
-        target.action?.takeIf { it != Intent.ACTION_VIEW }?.let { LinkFact(LinkPart.ACTION, it) },
-        opens?.let { LinkFact(LinkPart.OPENS, it) },
-        target.fallbackHost?.let { LinkFact(LinkPart.FALLBACK, it) },
-    )
-    return LinkDisclosure.Parsed(facts = facts, refused = !target.allowed)
+        app?.let { LinkFact.Part(LinkPart.APP, it) },
+        target.action?.takeIf { it != Intent.ACTION_VIEW }?.let { LinkFact.Part(LinkPart.ACTION, it) },
+        opens?.let { LinkFact.Part(LinkPart.OPENS, it) },
+        target.mimeType?.let { LinkFact.Part(LinkPart.TYPE, it) },
+        target.fallbackHost?.let { LinkFact.Part(LinkPart.FALLBACK, it) },
+    ) + extras + listOfNotNull(more.takeIf { it > 0 }?.let { LinkFact.MoreExtras(it, moreKeys) })
+    return LinkDisclosure.Parsed(facts = facts, refusal = target.refusal)
 }
 
 private fun entityInData(data: JsonObject): String? = when (val raw = data[HA_ENTITY_KEY]) {
@@ -109,5 +119,7 @@ private fun entityInData(data: JsonObject): String? = when (val raw = data[HA_EN
 private const val HA_ENTITY_KEY = "entity_id"
 private const val HA_TARGET_SUFFIX = "_id"
 private const val HA_DATA_PREVIEW_CHARS = 120
-private const val PREVIEW_TEXT_CHARS = 500
+private const val LINK_EXTRAS_SHOWN = 5
+private const val LINK_EXTRA_CHARS = 40
+private const val LINK_MORE_KEYS_SHOWN = 100
 private const val ELLIPSIS = "…"

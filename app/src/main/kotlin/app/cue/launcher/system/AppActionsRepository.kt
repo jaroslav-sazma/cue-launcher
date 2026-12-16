@@ -134,11 +134,15 @@ class AppActionsRepository(
     private fun activityEntries(packageName: String, creators: Set<String>): List<AppActionEntry> {
         val flags = PackageManager.PackageInfoFlags.of(PackageManager.GET_ACTIVITIES.toLong())
         val activities = try {
-            packageManager.getPackageInfo(packageName, flags).activities.orEmpty()
+            if (activityLaunchAllowed(packageName, application.packageName)) {
+                packageManager.getPackageInfo(packageName, flags).activities.orEmpty()
+            } else {
+                null
+            }
         } catch (missing: PackageManager.NameNotFoundException) {
             Log.w(TAG, "Package $packageName is not visible", missing)
-            return emptyList()
-        }
+            null
+        } ?: return emptyList()
 
         val main = launcherApps.getActivityList(packageName, profiles.own)
             .map { it.componentName.className }

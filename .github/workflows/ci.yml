@@ -58,7 +58,7 @@ jobs:
       # without variants, so lintRelease skips them and their lint is named as :engine:lint and
       # :wearcontract:lint.
       - name: Build + lint + tests + detekt + manifest, dependency floor and license checks
-        run: ./gradlew assembleDebug assembleRelease lintRelease :engine:lint :wearcontract:lint test detekt verifyDebugMergedManifest verifyReleaseDependencyFloors licensee --stacktrace
+        run: ./gradlew assembleDebug assembleRelease lintRelease :engine:lint :wearcontract:lint test detekt verifyDebugMergedManifest verifyReleaseMergedManifest verifyReleaseDependencyFloors licensee --stacktrace
 
       # Screenshot tests render through layoutlib and image parity between macOS (local) and Linux
       # (CI) is not verified yet, so this step does not block the build. Drop continue-on-error once
@@ -119,8 +119,8 @@ jobs:
 
   # Sends the resolved Gradle dependency graph to GitHub, which is what lets Dependabot alerts see
   # vulnerable libraries in a Gradle project at all. Only for the default branch and only the
-  # release runtime of the phone and watch launchers: alerts are about what ships, not about test or
-  # build tooling.
+  # release runtime of the phone, TV and watch launchers, which takes in the modules they share:
+  # alerts are about what ships, not about test or build tooling. The watch face has no code.
   dependencies:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -147,5 +147,5 @@ jobs:
       - name: Submit the dependency graph
         uses: gradle/actions/dependency-submission@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
-          dependency-graph-include-projects: '^:(app|watch)$'
+          dependency-graph-include-projects: '^:(app|tv|watch)$'
           dependency-graph-include-configurations: '^releaseRuntimeClasspath$'

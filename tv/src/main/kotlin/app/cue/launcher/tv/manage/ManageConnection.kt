@@ -7,6 +7,7 @@ import app.cue.launcher.system.tvmanage.ManageFrames
 import app.cue.launcher.system.tvmanage.ManageHandshake
 import app.cue.launcher.system.tvmanage.OpenedChannel
 import app.cue.launcher.system.tvmanage.protocolError
+import app.cue.launcher.system.tvmanage.shownText
 import app.cue.launcher.system.tvmanage.type
 import app.cue.launcher.tv.scenes.ManualChoice
 import kotlinx.coroutines.runBlocking
@@ -48,6 +49,9 @@ interface ManageHost {
 
     suspend fun unpair(pairId: String)
 
+    // Read after the connection is tagged with the phone, see ManageConnection.run.
+    fun isPaired(pairId: String): Boolean
+
     suspend fun state(): JsonObject
 }
 
@@ -57,7 +61,7 @@ interface ManageHost {
 // deadline from the accept, so a peer that trickles a byte at a time cannot hold a slot for longer.
 class ManageConnection(
     private val host: ManageHost,
-    private val onSession: (pairId: String) -> Unit = {},
+    private val tag: (pairId: String) -> Boolean = { true },
     private val handshakeDeadlineMs: Long = HANDSHAKE_DEADLINE_MS,
     private val nowMs: () -> Long = { System.nanoTime() / NANOS_PER_MS },
 ) {
@@ -66,6 +70,11 @@ class ManageConnection(
         val timed = DeadlineInput(input, nowMs() + handshakeDeadlineMs, nowMs, setReadTimeout)
         val channel = ManageHandshake.accept(timed, output, host::candidates)
         try {
+            // Tagged first, checked second: a removal of the phone either finished before the check,
+            // or its drop comes after the tag and closes this connection. The key that opened the
+            // handshake may have been read before the removal.
+            val pairId = channel.pairId
+            if (channel.kind == ChannelKind.Session && !(tag(checkNotNull(pairId)) && host.isPaired(pairId))) return
             converse(channel, timed, setReadTimeout)
         } finally {
             channel.secret?.fill(0)
@@ -117,7 +126,6 @@ class ManageConnection(
     }
 
     private fun session(channel: OpenedChannel, pairId: String, setReadTimeout: (Int) -> Unit) {
-        onSession(pairId)
         setReadTimeout(IDLE_TIMEOUT_MS)
         while (true) {
             val request = ManageFrames.read(channel.input) ?: return
@@ -194,13 +202,13 @@ class ManageConnection(
 
     private fun reply(output: OutputStream, request: JsonObject, type: String, members: JsonObjectBuilder.() -> Unit) {
         send(output, type) {
-            request["id"]?.takeUnless { it is JsonNull }?.let { put("id", it) }
+            echoedId(request)?.let { put("id", it) }
             members()
         }
     }
 
     private fun send(output: OutputStream, request: JsonObject, body: JsonObject) {
-        val echoed = request["id"]?.takeUnless { it is JsonNull }
+        val echoed = echoedId(request)
         ManageFrames.write(output, if (echoed == null) body else JsonObject(body + ("id" to echoed)))
     }
 
@@ -271,11 +279,16 @@ class ManageConnection(
             )
         }
 
-        // A name the phone chose is shown on the TV: no control characters, and short.
+        // A name the phone chose is shown on the TV, so short.
         fun phoneName(raw: String?): String? = raw
-            ?.filterNot { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }
+            ?.let(::shownText)
             ?.trim()
             ?.take(MAX_NAME_CHARS)
             ?.takeIf { it.isNotEmpty() }
     }
 }
+
+// Only a primitive comes back: an object or an array would have the TV serialize a structure of the
+// phone's making.
+private fun echoedId(request: JsonObject): JsonPrimitive? =
+    (request["id"] as? JsonPrimitive)?.takeUnless { it is JsonNull }

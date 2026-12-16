@@ -298,13 +298,16 @@ private fun TvNewsKey(tv: PairedTv, config: TvConfig, actions: TvProfileActions)
     }
 }
 
+// The TV refuses a key with anything but printable ASCII without spaces, which a header could not
+// carry.
 private object NewsKeyInput : InputTransformation {
     override fun TextFieldBuffer.transformInput() {
         val typed = toString()
-        val cleaned = typed.filterNot(Char::isWhitespace).take(MAX_KEY_CHARS)
+        val cleaned = typed.filter { it in NEWS_KEY_CHARS }.take(MAX_KEY_CHARS)
         if (cleaned != typed) replace(0, typed.length, cleaned)
     }
 }
 
 private const val UNTIL_OFF = Long.MIN_VALUE
 private const val MAX_KEY_CHARS = 200
+private val NEWS_KEY_CHARS = '!'..'~'

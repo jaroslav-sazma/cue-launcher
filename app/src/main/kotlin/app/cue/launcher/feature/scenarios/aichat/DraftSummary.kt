@@ -23,6 +23,7 @@ import app.cue.launcher.feature.scenarios.builder.launcherWidgetLabel
 import app.cue.launcher.feature.scenarios.builder.templateLayoutLabel
 import app.cue.launcher.feature.scenarios.builder.tileSizeBadge
 import app.cue.launcher.feature.scenarios.conditionsText
+import app.cue.launcher.feature.scenarios.previewText
 
 @Composable
 internal fun DraftSummary(scenario: Scenario) {
@@ -37,7 +38,7 @@ internal fun DraftSummary(scenario: Scenario) {
             modifier = Modifier.padding(Tokens.Settings.surfacePadding),
             verticalArrangement = Arrangement.spacedBy(Tokens.Settings.cardGap),
         ) {
-            Text(text = scenario.name, style = MaterialTheme.typography.titleMediumEmphasized)
+            Text(text = previewText(scenario.name), style = MaterialTheme.typography.titleMediumEmphasized)
             SummaryLine(
                 label = stringResource(R.string.builder_summary_when),
                 value = if (scenario.isFallback) {
@@ -63,7 +64,7 @@ private fun SummaryLine(label: String, value: String) {
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
         )
-        Text(text = value, style = MaterialTheme.typography.bodyMedium)
+        Text(text = previewText(value, limit = Int.MAX_VALUE), style = MaterialTheme.typography.bodyMedium)
     }
 }
 

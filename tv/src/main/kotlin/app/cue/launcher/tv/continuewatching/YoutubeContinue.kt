@@ -111,7 +111,7 @@ class YoutubeContinueSource(
     override fun state(): Flow<ContinueState> = youtubeStateOf(settings.youtubeResume, ::titles, ::clearLeftovers)
         .catch { failure ->
             if (failure is CancellationException || failure !is Exception) throw failure
-            Log.w(TAG, "The YouTube history could not be read", failure)
+            Log.w(TAG, "The YouTube history could not be read (${failure.javaClass.simpleName})")
             emit(YOUTUBE_NOT_READ)
         }
         .flowOn(Dispatchers.IO)
@@ -130,7 +130,7 @@ class YoutubeContinueSource(
         try {
             history.clearLeftovers()
         } catch (failure: SQLException) {
-            Log.w(TAG, "The YouTube history could not be deleted", failure)
+            Log.w(TAG, "The YouTube history could not be deleted (${failure.javaClass.simpleName})")
         }
     }
 
@@ -138,7 +138,7 @@ class YoutubeContinueSource(
         try {
             history.prune()
         } catch (failure: SQLException) {
-            Log.w(TAG, "The YouTube history could not be pruned", failure)
+            Log.w(TAG, "The YouTube history could not be pruned (${failure.javaClass.simpleName})")
         }
     }
 

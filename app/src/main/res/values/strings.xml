@@ -1018,7 +1018,9 @@
     <string name="action_uri_label">Link</string>
     <string name="action_uri_hint">For example spotify:search or google.navigation:q=Prague.</string>
     <string name="action_error_uri_empty">Add a link.</string>
-    <string name="action_error_uri_unusable">This link cannot be opened — another app cannot read a file link (file://).</string>
+    <string name="action_error_uri_file">This link cannot be opened — another app cannot read a file link (file://).</string>
+    <string name="action_error_uri_unclear_web">Write the address plainly, like https://example.com/page — no \\, @ or space in the site\'s name.</string>
+    <string name="action_error_uri_unusable">This link cannot be opened — it has to start plainly with what it is, like https: or spotify:.</string>
     <string name="action_error_ha_service_empty">Add the service Home Assistant should call.</string>
     <string name="action_error_ha_service_format">A service is written as domain.service, for example light.turn_off.</string>
     <string name="action_error_ha_data">The data must be a JSON object, for example {\"transition\": 2}.</string>
@@ -1105,8 +1107,16 @@
     <string name="import_link_action">action %1$s</string>
     <string name="import_link_opens">opens %1$s</string>
     <string name="import_link_fallback">falls back to %1$s</string>
+    <string name="import_link_type">type %1$s</string>
+    <string name="import_link_extra">passes %1$s</string>
+    <plurals name="import_link_more_extras">
+        <item quantity="one">passes %1$d more value: %2$s</item>
+        <item quantity="other">passes %1$d more values: %2$s</item>
+    </plurals>
     <string name="import_link_refused">The launcher refuses this link, it will not open</string>
+    <string name="import_link_refused_unclear">The launcher refuses this link: its web address could open another site than it shows, it will not open</string>
     <string name="import_link_invalid">Not a valid link, it will not open</string>
+    <string name="import_screen_refused">The launcher refuses this app screen, it will not open</string>
     <plurals name="import_skipped">
         <item quantity="one">%1$d more scenario in the file was skipped — one file brings at most %2$d.</item>
         <item quantity="other">%1$d more scenarios in the file were skipped — one file brings at most %2$d.</item>
@@ -1574,6 +1584,7 @@
     <string name="watch_store_failed">Neither the watch nor this phone can open the Play Store</string>
     <string name="watch_open_needs_launcher">Open Cue: to finish this — it needs a permission or a setting</string>
     <string name="watch_open_locked">Nothing ran from your watch — the phone stayed locked</string>
+    <string name="watch_open_expired">Nothing ran from your watch — more than a minute went by. Try again.</string>
     <string name="watch_open_changed">Nothing ran from your watch — it changed on this phone. Try again.</string>
     <string name="tv_title">TVs</string>
     <string name="tv_intro">Edit the scenes, the dock, News and the look of Cue: React &amp; Act on a TV from here. The TV keeps the settings: what you edit here waits on this phone until the TV takes it.</string>

@@ -35,9 +35,7 @@ import app.cue.launcher.tv.continuewatching.ContinueState
 import app.cue.launcher.tv.continuewatching.ContinueWatchingSource
 import app.cue.launcher.tv.continuewatching.HiddenContinueDao
 import app.cue.launcher.tv.continuewatching.staleHidden
-import app.cue.launcher.tv.homeservice.IN_CUE_EXTRA
-import app.cue.launcher.tv.homeservice.PRESSED_AT_EXTRA
-import app.cue.launcher.tv.homeservice.RESCUE_EXTRA
+import app.cue.launcher.tv.homeservice.homeStartExtrasOf
 import app.cue.launcher.tv.homeservice.isHomeReturn
 import app.cue.launcher.tv.homeservice.pressTimeOf
 import app.cue.launcher.tv.notifications.TvNotifications
@@ -68,7 +66,7 @@ internal fun ContinueEffects(
             try {
                 dao.delete(stale)
             } catch (failure: SQLException) {
-                Log.w(TAG, "The hidden titles could not be pruned", failure)
+                Log.w(TAG, "The hidden titles could not be pruned (${failure.javaClass.simpleName})")
             }
         }
     }
@@ -95,11 +93,12 @@ internal fun HomeIntentEffect(state: TvHomeState) {
         // elapsedRealtime, not uptimeMillis: the gap between two Home presses must keep counting
         // through doze, or a sleep between presses would read as a double press.
         val listener = Consumer<Intent> { intent ->
+            val extras = homeStartExtrasOf(intent)
             state.onNewIntent(
                 action = intent.action,
-                atMillis = pressTimeOf(intent.getLongExtra(PRESSED_AT_EXTRA, 0L), SystemClock.elapsedRealtime()),
-                rescue = intent.getBooleanExtra(RESCUE_EXTRA, false),
-                returning = isHomeReturn(intent.categories, intent.getBooleanExtra(IN_CUE_EXTRA, false)),
+                atMillis = pressTimeOf(extras.pressedAt, SystemClock.elapsedRealtime()),
+                rescue = extras.rescue,
+                returning = isHomeReturn(intent.categories, extras.inCue),
             )
         }
         activity.addOnNewIntentListener(listener)
@@ -146,7 +145,7 @@ internal fun FirstDockEffect(apps: List<TvApp>?, stored: StoredDock?, settings: 
         try {
             settings.initDock(defaultDock(apps.mapTo(HashSet()) { it.packageName }))
         } catch (failure: IOException) {
-            Log.w(TAG, "The default dock could not be stored", failure)
+            Log.w(TAG, "The default dock could not be stored (${failure.javaClass.simpleName})")
         }
     }
 }

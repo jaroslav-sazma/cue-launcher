@@ -116,7 +116,7 @@ class HelperLink : HelperControl {
             } catch (failure: RemoteException) {
                 false.also { Log.w(TAG, "The helper did not take call $code (${failure.javaClass.simpleName})") }
             } catch (failure: RuntimeException) {
-                false.also { Log.w(TAG, "The helper refused call $code", failure) }
+                false.also { Log.w(TAG, "The helper refused call $code (${failure.javaClass.simpleName})") }
             } finally {
                 data.recycle()
                 reply.recycle()

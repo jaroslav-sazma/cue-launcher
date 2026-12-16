@@ -1,5 +1,7 @@
 package app.cue.launcher.system.tvmanage
 
+import app.cue.launcher.data.scenario.SCENARIO_MAX_NESTING
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -17,6 +19,15 @@ object ManageFrames {
 
     const val MAX_BODY_BYTES = 4 * 1024 * 1024
     private const val LENGTH_BYTES = 4
+
+    // The library's own limit of 400 lets a frame through whose tree overflows the stack of the
+    // thread that reads or answers it, and a StackOverflowError ends the launcher, not the connection.
+    // A scene inside a config-put sits three levels down, and may nest as deep as a scenario file.
+    private const val SCENE_DEPTH_IN_FRAME = 3
+    const val MAX_NESTING = SCENARIO_MAX_NESTING + SCENE_DEPTH_IN_FRAME
+
+    @OptIn(ExperimentalSerializationApi::class)
+    private val frameJson = Json { maxNestingDepth = MAX_NESTING }
 
     fun write(output: OutputStream, body: JsonObject) {
         val bytes = body.toString().encodeToByteArray()
@@ -47,7 +58,7 @@ object ManageFrames {
             protocolError("a frame is not UTF-8", e)
         }
         val parsed = try {
-            Json.parseToJsonElement(text)
+            frameJson.parseToJsonElement(text)
         } catch (e: SerializationException) {
             protocolError("a frame is not JSON", e)
         }

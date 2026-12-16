@@ -81,7 +81,7 @@ fun rememberAllowAccess(
                 try {
                     settings.recordWatchNextDenial()
                 } catch (failure: IOException) {
-                    Log.w(TAG, "The denial could not be recorded", failure)
+                    Log.w(TAG, "The denial could not be recorded (${failure.javaClass.simpleName})")
                 }
             }
         }

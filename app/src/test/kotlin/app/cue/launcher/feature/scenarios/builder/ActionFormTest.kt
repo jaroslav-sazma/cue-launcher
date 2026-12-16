@@ -20,7 +20,19 @@ class ActionFormTest {
 
     @Test
     fun `a file link is rejected the same as in the executor`() {
-        assertEquals(ActionFormError.URI_UNUSABLE, uriActionError("file:///sdcard/foto.jpg"))
+        assertEquals(ActionFormError.URI_FILE, uriActionError("file:///sdcard/foto.jpg"))
+    }
+
+    @Test
+    fun `a web address a browser could read another way asks for it plainly`() {
+        assertEquals(ActionFormError.URI_UNCLEAR_WEB, uriActionError("https://evil.example\\@bank.example/"))
+        assertEquals(ActionFormError.URI_UNCLEAR_WEB, uriActionError("https:bank.example"))
+    }
+
+    @Test
+    fun `a link whose scheme is not written plainly gets the general reason`() {
+        assertEquals(ActionFormError.URI_UNUSABLE, uriActionError("ht\ttps://bank.example/"))
+        assertEquals(ActionFormError.URI_UNUSABLE, uriActionError("ht tps://bank.example/"))
     }
 
     @Test

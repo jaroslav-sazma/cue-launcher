@@ -11,13 +11,20 @@ import java.net.URISyntaxException
 // deep link, and they reach no further than any other app could reach the same component.
 fun deepLinkIntent(uri: String, ownPackage: String): Intent? {
     val parsed = parsedDeepLink(uri) ?: return null
-    val allowed = deepLinkAllowed(parsed, ownPackage)
-    if (!allowed) Log.w(DEEP_LINK_TAG, "The link points back into the launcher or at a file")
+    val allowed = deepLinkRefusal(parsed, ownPackage) == null
+    if (!allowed) Log.w(DEEP_LINK_TAG, "The link points back into the launcher, at a file or at an unclear host")
     return parsed.takeIf { allowed }?.apply {
         // A selector replaces the whole target after the checks above, so it never survives.
         selector = null
         flags = sanitizedDeepLinkFlags(flags)
     }
+}
+
+enum class LinkRefusal(val unclearAddress: Boolean = false) {
+    FILE,
+    UNCLEAR_SCHEME(unclearAddress = true),
+    UNCLEAR_WEB(unclearAddress = true),
+    LAUNCHER,
 }
 
 data class DeepLinkTarget(
@@ -27,28 +34,45 @@ data class DeepLinkTarget(
     val dataScheme: String?,
     val dataHost: String?,
     val fallbackHost: String?,
-    val allowed: Boolean,
+    val refusal: LinkRefusal?,
+    val mimeType: String? = null,
+    val extras: Map<String, String> = emptyMap(),
 )
 
 // What deepLinkIntent would start, read through the same parser and the same checks, for showing
-// a link before it is trusted. Starts nothing.
+// a link before it is trusted. Starts nothing. Refused data shows no host: the host Uri reads there
+// is exactly the one a browser may read differently.
 fun deepLinkTargetOf(uri: String, ownPackage: String): DeepLinkTarget? {
     val parsed = parsedDeepLink(uri) ?: return null
+    val fallback = deepLinkFallbackUrl(parsed)
     return DeepLinkTarget(
         component = parsed.component?.flattenToShortString(),
         packageName = parsed.`package`,
         action = parsed.action,
         dataScheme = parsed.data?.scheme,
-        dataHost = parsed.data?.host,
-        fallbackHost = deepLinkFallbackUrl(parsed)?.let { url -> Uri.parse(url).host ?: url },
-        allowed = deepLinkAllowed(parsed, ownPackage),
+        dataHost = parsed.data?.host?.takeIf { linkDataAllowed(parsed.dataString.orEmpty()) },
+        fallbackHost = fallback?.let { url -> Uri.parse(url).host ?: url },
+        refusal = deepLinkRefusal(parsed, ownPackage),
+        mimeType = parsed.type,
+        extras = extrasOf(parsed, shownAsFallback = fallback != null),
     )
 }
 
-private fun deepLinkAllowed(parsed: Intent, ownPackage: String): Boolean = deepLinkTargetAllowed(
+// parseUri only ever puts strings and primitives into the extras, so reading them back unparcels
+// nothing a link could have planted.
+@Suppress("DEPRECATION")
+private fun extrasOf(parsed: Intent, shownAsFallback: Boolean): Map<String, String> {
+    val extras = parsed.extras ?: return emptyMap()
+    return extras.keySet()
+        .filterNot { shownAsFallback && it == BROWSER_FALLBACK_URL }
+        .sorted()
+        .associateWith { key -> extras.get(key).toString() }
+}
+
+private fun deepLinkRefusal(parsed: Intent, ownPackage: String): LinkRefusal? = deepLinkTargetRefusal(
     packageName = parsed.`package`,
     componentPackage = parsed.component?.packageName,
-    dataScheme = parsed.data?.scheme,
+    data = parsed.dataString,
     ownPackage = ownPackage,
 )
 
@@ -69,21 +93,28 @@ private fun parsedDeepLink(uri: String): Intent? = try {
 }
 
 // The convention of the intent: scheme: a link may name a web address to fall back on when the app
-// it targets is not installed.
-fun deepLinkFallbackUrl(intent: Intent): String? {
-    val url = intent.getStringExtra(BROWSER_FALLBACK_URL) ?: return null
-    val scheme = url.substringBefore(':', "").lowercase()
-    return url.takeIf { scheme in WEB_SCHEMES }
-}
+// it targets is not installed. One webLinkAccepted refuses is no fallback at all, here and in the
+// preview alike.
+fun deepLinkFallbackUrl(intent: Intent): String? =
+    intent.getStringExtra(BROWSER_FALLBACK_URL)?.takeIf(::webLinkAccepted)
 
 internal fun deepLinkTargetAllowed(
     packageName: String?,
     componentPackage: String?,
-    dataScheme: String?,
+    data: String?,
     ownPackage: String,
-): Boolean = !dataScheme.equals(FILE_SCHEME, ignoreCase = true) &&
-    packageName != ownPackage &&
-    componentPackage != ownPackage
+): Boolean = deepLinkTargetRefusal(packageName, componentPackage, data, ownPackage) == null
+
+// The data is judged first, so the preview can tell a link whose address it cannot vouch for even
+// when it also points back into the launcher.
+private fun deepLinkTargetRefusal(
+    packageName: String?,
+    componentPackage: String?,
+    data: String?,
+    ownPackage: String,
+): LinkRefusal? = data?.let(::linkDataRefusal) ?: LinkRefusal.LAUNCHER.takeIf {
+    packageName == ownPackage || componentPackage == ownPackage
+}
 
 internal fun sanitizedDeepLinkFlags(flags: Int): Int = flags and DENIED_FLAGS.inv()
 
@@ -95,7 +126,5 @@ private const val DENIED_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION or
     Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
 
 private const val BROWSER_FALLBACK_URL = "browser_fallback_url"
-
-private val WEB_SCHEMES = setOf("http", "https")
 
 private const val DEEP_LINK_TAG = "DeepLinkIntent"

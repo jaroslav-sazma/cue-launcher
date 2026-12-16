@@ -186,6 +186,50 @@ class NewsApiTest {
     }
 
     @Test
+    fun `a redirect is not followed, so the key never reaches the host it names`() = runTest {
+        val hosts = mutableListOf<String>()
+        val client = HttpClient(MockEngine { request ->
+            hosts += request.url.host
+            if (request.url.host == "mock.test") {
+                respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://elsewhere.test/changes"))
+            } else {
+                respondJson("""{"changes":[],"shows":{},"hasMore":false}""")
+            }
+        }) { newsClientConfig() }
+
+        val failure = assertThrows<NewsApiException> { NewsApi(client, "https://mock.test").changes(query(), KEY) }
+
+        assertEquals(NewsApiException.Kind.Transient, failure.kind)
+        assertEquals(listOf("mock.test"), hosts)
+    }
+
+    @ParameterizedTest
+    @CsvSource("abc\u0001def", "klíč-123", "'abc def'")
+    fun `a key no header can carry is rejected before any request instead of failing the worker`(key: String) =
+        runTest {
+            var asked = false
+            val api = api {
+                asked = true
+                respondJson("{}")
+            }
+
+            val failure = assertThrows<NewsApiException> { api.countries(key) }
+
+            assertEquals(NewsApiException.Kind.KeyRejected, failure.kind)
+            assertFalse(asked)
+            assertNull(failure.cause)
+        }
+
+    @Test
+    fun `a failure of the engine or the answer is never taken for a rejected key`() = runTest {
+        val api = api { throw IllegalArgumentException("Unexpected") }
+
+        val failure = assertThrows<IllegalArgumentException> { api.countries(KEY) }
+
+        assertEquals("Unexpected", failure.message)
+    }
+
+    @Test
     fun `the refresh follows the cursor until the last page`() = runTest {
         val cursors = mutableListOf<String?>()
         val api = api { request ->

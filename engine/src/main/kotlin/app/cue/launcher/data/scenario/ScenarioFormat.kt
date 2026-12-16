@@ -19,7 +19,7 @@ val scenarioJson = Json {
     maxNestingDepth = SCENARIO_MAX_NESTING
 }
 
-private const val SCENARIO_MAX_NESTING = 128
+internal const val SCENARIO_MAX_NESTING = 128
 
 internal val scenarioJsonPretty = Json(scenarioJson) {
     prettyPrint = true

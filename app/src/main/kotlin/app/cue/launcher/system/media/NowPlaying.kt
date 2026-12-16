@@ -60,6 +60,15 @@ internal fun <T> pickedSession(sessions: List<T>, isPlaying: (T) -> Boolean): T?
 internal fun firstText(keys: List<String>, text: (String) -> CharSequence?): String? =
     keys.firstNotNullOfOrNull { key -> text(key)?.toString()?.takeIf(String::isNotBlank) }
 
+// Null when the cover fits already. In Long and never under a pixel: a 2048×1 cover would otherwise
+// scale to a height of 0, which Bitmap refuses with an exception.
+internal fun boundedCoverSize(width: Int, height: Int, maxEdge: Int): Pair<Int, Int>? {
+    val longest = maxOf(width, height)
+    if (longest <= maxEdge) return null
+    fun edge(of: Int) = (of.toLong() * maxEdge / longest).toInt().coerceAtLeast(1)
+    return edge(width) to edge(height)
+}
+
 internal fun averageLuminance(pixels: IntArray): Double? {
     if (pixels.isEmpty()) return null
     return pixels.sumOf { relativeLuminance(it and RGB_MASK) } / pixels.size

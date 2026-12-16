@@ -88,7 +88,7 @@ private suspend fun YoutubeHistory.clearOrWarn() {
     try {
         clear()
     } catch (failure: SQLException) {
-        Log.w(TAG, "The YouTube history could not be deleted", failure)
+        Log.w(TAG, "The YouTube history could not be deleted (${failure.javaClass.simpleName})")
     }
 }
 
@@ -109,7 +109,9 @@ internal class ScreenFeatures(
     private val boot: BootSwitch,
     val mainProfile: Boolean,
     private val cleanup: FeatureCleanup = HelperCleanup(helper, boot, mainProfile),
-    private val warn: (String, IOException) -> Unit = { what, failure -> Log.w(TAG, what, failure) },
+    private val warn: (String, IOException) -> Unit = { what, failure ->
+        Log.w(TAG, "$what (${failure.javaClass.simpleName})")
+    },
     private val note: (String) -> Unit = { Log.w(TAG, it) },
     // The system's app ops answer over binder, never on the main thread.
     private val io: CoroutineDispatcher = Dispatchers.IO,

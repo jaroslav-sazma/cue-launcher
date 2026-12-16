@@ -44,7 +44,7 @@ class WifiConditions(private val application: Application) : StateProvider {
         val answered = AtomicBoolean(false)
         val callback = object : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
             override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-                networks[network] = readingOf(networkCapabilities)
+                networks[network] = readingOf(network, networkCapabilities)
                 answered.set(true)
                 trySend(SystemState(wifi = wifiStateOf(networks.values)))
             }
@@ -71,12 +71,13 @@ class WifiConditions(private val application: Application) : StateProvider {
     }
 
     private fun measure(connectivity: ConnectivityManager): WifiState {
-        val capabilities = connectivity.activeNetwork?.let(connectivity::getNetworkCapabilities)
+        val network = connectivity.activeNetwork ?: return WifiState(connected = false)
+        val capabilities = connectivity.getNetworkCapabilities(network)
         val connected = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-        return if (connected) readingOf(capabilities) else WifiState(connected = false)
+        return if (connected) readingOf(network, capabilities) else WifiState(connected = false)
     }
 
-    private fun readingOf(capabilities: NetworkCapabilities): WifiState {
+    private fun readingOf(network: Network, capabilities: NetworkCapabilities): WifiState {
         if (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
             return WifiState(connected = false)
         }
@@ -85,6 +86,10 @@ class WifiConditions(private val application: Application) : StateProvider {
             connected = true,
             ssid = normalizedSsid(info?.ssid),
             bssid = normalizedBssid(info?.bssid),
+            // Trap: a VPN reports the transports of the networks under it, so the active network
+            // can look like Wi-Fi while being a VPN that outlives every Wi-Fi beneath it.
+            networkHandle = network.networkHandle
+                .takeIf { capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) },
         )
     }
 
@@ -102,6 +107,7 @@ internal fun wifiStateOf(readings: Collection<WifiState>): WifiState = WifiState
     connected = readings.isNotEmpty(),
     ssid = readings.firstNotNullOfOrNull(WifiState::ssid),
     bssid = readings.firstNotNullOfOrNull(WifiState::bssid),
+    networkHandle = readings.singleOrNull()?.networkHandle,
 )
 
 internal fun normalizedSsid(raw: String?): String? {

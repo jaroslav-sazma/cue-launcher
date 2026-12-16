@@ -122,10 +122,12 @@ internal class FakeContainers(var file: ByteArray) : SafeContainers {
 internal class FakeHost : SafeHost {
     override val session = MutableStateFlow<SafeSession?>(null)
     var opens = 0
+    var afterOpen: () -> Unit = {}
 
     override fun open(session: SafeSession) {
         opens++
         this.session.value = session
+        afterOpen()
     }
 
     override fun close() {

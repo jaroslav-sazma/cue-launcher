@@ -160,7 +160,7 @@ class WatchContentStore(private val application: Application, private val peerSt
         try {
             shapeFile.writeText(outline)
         } catch (failure: IOException) {
-            Log.w(TAG, "Outline not stored", failure)
+            Log.w(TAG, "Outline not stored: ${failure.javaClass.simpleName}")
         }
     }
 
@@ -168,7 +168,7 @@ class WatchContentStore(private val application: Application, private val peerSt
         val stream = try {
             file.startWrite()
         } catch (failure: IOException) {
-            Log.w(TAG, "Content not stored", failure)
+            Log.w(TAG, "Content not stored: ${failure.javaClass.simpleName}")
             return false
         }
         return try {
@@ -177,7 +177,7 @@ class WatchContentStore(private val application: Application, private val peerSt
             true
         } catch (failure: IOException) {
             file.failWrite(stream)
-            Log.w(TAG, "Content not stored", failure)
+            Log.w(TAG, "Content not stored: ${failure.javaClass.simpleName}")
             false
         }
     }
@@ -216,6 +216,6 @@ internal suspend fun redrawWidget(context: Context) {
     } catch (cancellation: CancellationException) {
         throw cancellation
     } catch (failure: Exception) {
-        Log.w("CueWatch", "The widget could not be redrawn", failure)
+        Log.w("CueWatch", "The widget could not be redrawn: ${failure.javaClass.simpleName}")
     }
 }

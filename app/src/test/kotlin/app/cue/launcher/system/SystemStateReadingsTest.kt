@@ -104,6 +104,16 @@ class SystemStateReadingsTest {
     }
 
     @Test
+    fun `the handle is the one Wi-Fi network's and there is none while two are up`() {
+        val home = WifiState(connected = true, ssid = "Doma-5G", networkHandle = 100L)
+        val other = WifiState(connected = true, ssid = "Local", networkHandle = 200L)
+
+        assertEquals(100L, wifiStateOf(listOf(home)).networkHandle)
+        assertNull(wifiStateOf(listOf(home, other)).networkHandle)
+        assertNull(wifiStateOf(emptyList()).networkHandle)
+    }
+
+    @Test
     fun `ringer mode translates to a condition state`() {
         assertEquals(RingerModeState.SILENT, ringerModeFrom(AudioManager.RINGER_MODE_SILENT))
         assertEquals(RingerModeState.VIBRATE, ringerModeFrom(AudioManager.RINGER_MODE_VIBRATE))

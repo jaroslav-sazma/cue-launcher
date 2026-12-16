@@ -74,7 +74,7 @@ class HomeActivity : ComponentActivity() {
                     task.finishAndRemoveTask()
                 }
             } catch (gone: IllegalArgumentException) {
-                Log.w(TAG, "A task went away before it was closed", gone)
+                Log.w(TAG, "A task went away before it was closed (${gone.javaClass.simpleName})")
             }
         }
     }

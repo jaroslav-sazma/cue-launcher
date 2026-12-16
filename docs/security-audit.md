@@ -35,7 +35,7 @@ Every component in the merged manifest was traced from the entry point to the ef
 | `ZenModeStatusReceiver` | nothing | not exported; the system sends `AUTOMATIC_ZEN_RULE_STATUS_CHANGED` only to the package that owns the mode; it only removes the launcher's own Do Not Disturb mode once that is off |
 | `BridgeCompanionService` (exported service) | nothing | guarded by `BIND_COMPANION_DEVICE_SERVICE`, which only the system holds; declared disabled and enabled only while the Mac bridge is on and paired (section 12) |
 | `SafeDocumentsProvider` (exported documents provider) | while the vault is unlocked, read a file the user picked for it | guarded by `MANAGE_DOCUMENTS`, which only the system's document UI holds, so another app reaches a file only through the per-document read grant a picker hands it; read-only, no tree access; document ids that hold for one unlock, and every grant revoked at the lock; declared disabled and enabled only from an unlock to the lock (section 13) |
-| `WatchOpenActivity` (exported, `VIEW` + `BROWSABLE` on `cue://<applicationId>/watch/open`) | open the link, so start an invisible activity that finishes | the filter is exactly that scheme, host and path (`WatchLinkManifestTest`); the activity reads only a token of the exact shape from the link and redeems it with `WatchOpenTokens` as it is created, which forgets it at the first use and after 60 s; an unknown, used or expired token, a recreated instance or a host other than the build's own finishes it without running or showing anything (`watchOpenTokenOf`); on a locked phone it asks `KeyguardManager.requestDismissKeyguard` for the unlock and runs nothing unless that succeeds; a good one runs only the item it was issued for, once the activity is resumed, again only if the scenario still shows on the watch, the item's key still matches and the item needs the phone's screen, through `ActionExecutor` with its fingerprint prompt as a tap on the home screen; the run continues in the process's scope after the activity finishes, so nothing of it waits behind a screen that is gone |
+| `WatchOpenActivity` (exported, `VIEW` + `BROWSABLE` on `cue://<applicationId>/watch/open`) | open the link, so start an invisible activity that finishes | the filter is exactly that scheme, host and path (`WatchLinkManifestTest`); the activity reads only a token of the exact shape from the link and redeems it with `WatchOpenTokens` as it is created, which forgets it at the first use and after 60 s; an unknown, used or expired token, a recreated instance or a host other than the build's own finishes it without running or showing anything (`watchOpenTokenOf`); the token's 60 s hold until the item starts: on a locked phone it asks `KeyguardManager.requestDismissKeyguard` for the unlock and runs nothing unless that succeeds within them, a phone whose `KeyguardManager` cannot be had counts as locked, the wait for the activity to be resumed ends with them as well, the expiry is checked once more right before the item runs, and an activity that stops between the unlock it asked for and the item finishes without running it, while on a phone without the keyguard the token's 60 s alone bound the wait for the screen; it keeps every configuration change, so a rotation or a change of the UI mode during the wait does not recreate it; a good one runs only the item it was issued for, once the activity is resumed, again only if the scenario still shows on the watch, the item's key still matches and the item needs the phone's screen, through `ActionExecutor` with its fingerprint prompt as a tap on the home screen; the run continues in the process's scope after the activity finishes, so nothing of it waits behind a screen that is gone |
 | `ProcessTextActivity` (exported, `PROCESS_TEXT` and `SEND` on `text/plain`) | while a Mac is paired, send a text to the user's own Mac clipboard | declared disabled and enabled only while the Mac bridge is on and paired; the text is read through the typed getter alone, an unreadable extras bundle is dropped, the text is capped at 100 KB, and the Mac announces it (section 12) |
 | `WatchLinkService` (exported service, Google Play services' Data Layer listener) | nothing | the library's binder admits Google Play services alone, which binds it only for a request on `/cue/hello`, `/cue/content/request`, `/cue/tap`, `/cue/open-token`, `/cue/place` or `/cue/ha/states`, or a change of the `cue_watch` capability, from a paired watch node whose app has the same package and signing key; the hello is decoded as the protocol's or dropped and answered with the protocol version and the app's version code; the content request is answered with the content the phone would put anyway, made from its own scenarios, never from anything in the request — its one field, `shown`, a SHA-256 the watch made of the content it holds, only turns the answer into `WatchContentUnchanged` when it equals the fresh content's own (`watchContentAnswer`) — and, like a hello, arms the wakes; a capability only arms or disarms the watch's wakes. A tap (`WatchTap`) is decoded as the protocol's or dropped and names a scenario and an item's index, never an action: the phone builds that scenario's entry afresh from its own scenarios (`WatchTaps`, `headlessPlan`) and runs the item's actions only while the entry holds now, the item exists, its key — a truncated SHA-256 over the scenario, the label and the resolved actions (`watchItemKey`), which the content carries and the tap echoes — matches the phone's own, and the item is enabled and runs without the phone's screen; a tap with another key or none is answered `stale` and runs nothing; an item that asks for confirmation runs only with `confirmed`, which alone skips `BiometricGate` for that call, and the vault's unlock is refused whatever the projection says; it is run within the binding under a 7 s budget, never queued, and answered with a small result code. A link request is checked the same way (`screenPlan`, only items that need the phone's screen or that the watch could not open, and never *Remember the place*, which reads the location on the phone's own screen alone) and answered with a token of 128 bits from `SecureRandom`, bound to that scenario, index and key, single use, 60 s, in memory only (`WatchOpenTokens`). A place (`WatchPlaceRequest`) is decoded as the protocol's or dropped and checked as a tap (`placePlan`): the item must exist with the same key and remember the place, with every other action of it running without the phone's screen and without a confirmation (`watchReadsPlace`); without a fix it only answers whether a scenario waits for a place, with one the fix must be a finite point within ±90°/±180°, state its accuracy, no rougher than 50 m — a fix without one is refused on both sides — and be stamped within a quarter of an hour of the phone's clock either way, a window that only absorbs the clocks' drift, as the watch itself sends only a fix taken after its search began, by the fix's elapsed-realtime stamp (`isPlausibleAt`, `PlaceFixLimits`, `FixSearch`), and is then saved through `ActionExecutor.perform(placeFromWatch = …)` exactly as a place read on the phone — no second store, no other use — under the same 7 s budget. A request for Home Assistant states (`WatchHaRequest`) is decoded as the protocol's or dropped and names at most 16 scenarios with at most 4 item keys each (`WatchHaLimits`), never an entity: past three requests in any second (`WatchHaPace`) it is answered with nothing; otherwise the phone builds those scenarios' entries afresh (`WatchMirror.liveEntriesNow`, only of scenarios that may show a state), keeps only those that hold now and show a state, takes the entities from its own scenarios (`watchLiveEntities`), reads them once through `HaStateReader` — the same gateway, addresses, credential and home-network rule as the tiles, nothing kept open, nothing written — and answers, within the binding under a 2.5 s budget, only for the items whose key it still has, with the states, the glyph names the states draw, whether each is accented, and the scenario's texts and labels with the states filled in (`watchLiveEntry`). The log names a tap's kind and result, never its actions, a place's kind and result, never its coordinates, and of a request for states how many cards and states and how long it took, never an entity or a state |
 | `WatchBluetoothReceiver` (exported broadcast) | nothing | `ACL_CONNECTED`, `ACL_DISCONNECTED` and the A2DP and headset `CONNECTION_STATE_CHANGED` are protected broadcasts no app can send, and the receiver drops any other action and reads only the device's address, compared with the addresses the watch's `bt_connected` conditions name — any other device ends the broadcast before anything is built; exported for the reason `BluetoothDisconnectReceiver` is; declared disabled and enabled only while a watch with Cue: is connected and a watch scenario reads `bt_connected` |
@@ -89,7 +89,7 @@ release build does not contain it. The benchmark builds the baseline profile plu
 release build add `BenchmarkSeedReceiver`, exported behind `DUMP` in the same way, which stores a
 seed content and makes the app take a phone as present; they are signed with the debug key, and the
 release build contains neither the receiver nor the hook it sets; `verifyReleaseMergedManifest`
-fails the release's packaging should its merged manifest ever carry the receiver. The content is
+fails the release's packaging should its merged manifest ever carry either receiver. The content is
 decoded as the protocol's `WatchContent` or dropped, a content of another protocol version is never
 stored, nor one older than the stored one unless that lies past the watch's clock, and nothing in it
 is run: the watch draws its texts and glyphs, a button opens an app or a link on the watch only
@@ -154,46 +154,77 @@ The preview lists accepted, rejected, skipped and incomplete entries, and for ev
 its tiles do: each action in full rather than its label — an app screen with its package and
 absolute class, a shortcut with its id, a capability with its name; a Home Assistant call with its
 service, its target and every `*_id` key of its data in full, the rest of the data shortened; a link
-parsed by the same code the executor uses, its target app, action, address and fallback shown before
-the raw text, so padding inside an `intent:` link cannot push the target out of view, and a link the
-launcher would refuse or cannot parse marked as such. The parts of a line that name a target are
-never shortened — the import caps bound them — while free text around them is cut for display. A
+parsed by the same code the executor uses, its target app, action, address, MIME type and fallback
+shown before the raw text, then what it hands the app — up to five extras as key and value, each cut
+to 40 characters, then the number of the rest and their keys, cut the same way — so neither padding
+inside an `intent:` link nor extras past the cut of the raw text stay out of view; and a link or an
+app screen the launcher would refuse, or a link it cannot parse, marked as such, where a link
+refused because a browser could read its address differently names no address and says so. The parts
+of a line that name a target are never shortened — the import caps bound them — while free text
+around them is cut for display. Every text the preview, and the AI chat's check of a pasted
+scenario, takes from the file — names, labels, links, Home Assistant calls, notification rules, the
+defects of a rejected entry — is shown on one line and in its own order: line breaks, tabs, other
+control characters and every kind of space become a space, a run of them shows as one, and bidi
+controls, such as a right-to-left override that would reverse the text after it, and invisible
+characters, such as zero-width spaces, the byte order mark or tag characters, are dropped before the
+cut, while the zero-width joiner and non-joiner that emoji and several scripts need stay. So a file
+can neither reorder what a line says nor push its end out of view, and as the read stops 2 048
+characters past the cut, a text of nothing but dropped characters costs no more than a short one. A
 Home Assistant call that will run without the confirmation prompt is marked in red, because the file
 — not the importing device — decides that flag. Each scenario that pulls values out of notifications
 names the app it reads and every rule. A whole configuration additionally names what it replaces:
-the gestures and the actions they run, the hidden apps, icon overrides and the media widget's
-player. Nothing is written before the user confirms. Scenarios that still contain unresolved
-placeholders are stored disabled, and a concrete `appWidgetId` in a file is treated as a
-placeholder, so an import cannot point a tile at a widget the launcher already hosts. Nothing in an
-imported file can overwrite the Home Assistant addresses, credential or pairing secret — those are
-not part of the format.
+the gestures and the actions they run and the media widget's player by name, and the home screen's
+items, the widget page's widgets, the hidden apps and the icon overrides by their number alone —
+which apps it hides is not listed. Nothing is written before the user confirms. Scenarios that still
+contain unresolved placeholders are stored disabled, and a concrete `appWidgetId` in a file is
+treated as a placeholder, so an import cannot point a tile at a widget the launcher already hosts.
+Nothing in an imported file can overwrite the Home Assistant addresses, credential or pairing secret
+— those are not part of the format.
 
 ### 3. Actions built from scenario data
 
 Scenario data decides what a tap does, so it was checked for what it can reach. Activity launches go
 through `ComponentName`, where Android's export rules apply to other apps' components and a
-`SecurityException` is caught and reported as a failed action; the launcher's own only activity is
-the exported `MainActivity`, so nothing internal is reachable that way. Deep links reject the
-`file:` scheme. A deep link may also be a serialized intent (`intent:` or `android-app:`), which is
-parsed back into the intent it describes instead of being opened as an address — that is the only
+`SecurityException` is caught and reported as a failed action. The launcher itself exports three
+activities — `MainActivity`, `ProcessTextActivity` and `WatchOpenActivity` — and an app screen in
+its own package is refused before anything is started, as a deep link into it is: the import preview
+marks such a screen as refused, and the builder does not offer the launcher's own screens. Deep
+links reject the `file:` scheme, and a web address (`http:` or `https:`) passes only in the form
+Android's `Uri` and a browser read alike: `scheme://`, a host and at most a numeric port, with no
+`\`, `@`, whitespace, control or format character in the authority. `Uri` ends the authority only at
+`/`, `?` or `#` and takes everything up to the last `@` for user info, while a browser also ends it
+at `\` and opens `https:host` as a host, so `https://evil.example\@bank.example/` would show
+bank.example in the preview and open evil.example. Whatever stands before the first colon has to be
+a scheme written plainly — a letter, then letters, digits, `+`, `-` or `.` — unless a `/`, `?` or
+`#` there makes the data relative: `Intent.parseUri` decodes the `scheme=` of an `intent:` link and
+trims nothing, so `scheme=%20https` or `scheme=ht%09tps` gives data in which Android reads no web
+scheme at all, while a browser trims the space, drops the tab and opens the host it reads. One check
+decides this for the route of a plain link and for the data of a parsed intent, and so for the
+preview, which marks such a link as refused, says why and names no address for it, and for the
+builder, which asks for a web address written plainly; a refused link is not handed to the watch to
+open there either. A deep link may also be a serialized intent (`intent:` or `android-app:`), which
+is parsed back into the intent it describes instead of being opened as an address — that is the only
 form that reaches an app with a package and extras attached, and it is the form Home Assistant hands
 out. Because such a string can come from anywhere, the parsed intent is cut down before it is
 started: URI permission grants (`FLAG_GRANT_*_URI_PERMISSION`) are cleared, so the target cannot be
 handed access to data only the launcher can read; the selector is dropped, since it would replace
-the target after it was checked; and an intent whose package, component or data points at `file:` or
-back into the launcher itself is refused outright. The `browser_fallback_url` an intent may carry is
-followed only when the target app is missing, and only when it is `http://` or `https://`. Contacts,
-calendar entries and the drawer's web and assistant rows open fixed intents built from the row, not
-from free text, and so does *About → Report a bug*: it opens GitHub's new-issue form in the default
-browser, with only the device model, the Android build and the app version in the address.
+the target after it was checked; and an intent whose package, component or data points at `file:`,
+at a web address the check above refuses, or back into the launcher itself is refused outright. The
+`browser_fallback_url` an intent may carry is followed only when the target app is missing, and only
+when it passes the same check; one that fails it counts as absent, for the executor and the preview
+alike. Contacts, calendar entries and the drawer's web and assistant rows open fixed intents built
+from the row, not from free text, and so does *About → Report a bug*: it opens GitHub's new-issue
+form in the default browser, with only the device model, the Android build and the app version in
+the address.
 
 Shortcut and capability launches go through `LauncherApps`, which enforces its own rules. A shortcut
 that comes from an app's own picker is never executed as the intent that app handed back: the modern
 result is accepted only as a `PinItemRequest` the launcher pins and stores by package, id and
 profile, and a legacy result is mapped into a URI or a component, and only when it carries no extras
 and no action beyond `VIEW`/`MAIN` — anything else is refused, and so is any legacy result of a work
-app. Template values from an event payload are substituted into tile *text* only — the action of a
-tile is never templated, so payload data cannot redirect where a tap goes.
+app and one the executor would refuse — a screen of the launcher itself or a link the checks above
+refuse. Template values from an event payload are substituted into tile *text* only — the action of
+a tile is never templated, so payload data cannot redirect where a tap goes.
 
 An app, shortcut or capability action can name the work profile, picked or imported alike. It then
 starts only what `LauncherApps` starts there — an app's main activity, its shortcuts and its
@@ -255,17 +286,23 @@ the field names the old address until the field is saved or edited.
 
 A cleartext local address is then used only while the device is recognised as being at home — the
 Wi-Fi network is one the user listed, matched by SSID or BSSID, or the instance the user paired
-through the system picker answers on the local network, matched by the `uuid` it publishes. Off that
-network the address is dropped rather than tried, and the cache of "which endpoint worked last"
+through the system picker answers on the local network, matched by the `uuid` it publishes. That
+answer is remembered for half a minute and only for the Wi-Fi network it came from, by the
+platform's handle of that Wi-Fi network, which is new with every network the phone joins and needs
+no location permission — never by the active network's, which an always-on VPN, or mobile data
+beside a Wi-Fi without internet, keeps across a change of Wi-Fi. After a switch the next network is
+asked afresh, an answer that arrives after the Wi-Fi changed under it counts as not at home, and so
+does every answer while there is no single Wi-Fi network to tell by, as with two up at once. Off
+that network the address is dropped rather than tried, and the cache of "which endpoint worked last"
 cannot reinstate it. The same rule governs the live channel and *Test the connection*: a test
 reports a cleartext home address as untried rather than probing it, so the test cannot leak what the
 rule protects. The test also sends a stored credential — the session's refresh token as much as a
 saved long-lived token — only to an address that matches, after normalization, one saved with it:
 any other address is reported as untried and nothing is sent, the token refresh included. A token
 just typed into the field is tested as typed, before any save, and a test with an untried address
-remembers no endpoint as the one that worked. A cleartext home address with neither a listed
-network nor a paired instance cannot be saved. An `https://` home address carries no such
-restriction, since TLS authenticates the host.
+remembers no endpoint as the one that worked. A cleartext home address with neither a listed network
+nor a paired instance cannot be saved. An `https://` home address carries no such restriction, since
+TLS authenticates the host.
 
 Two kinds of credential exist. A **signed-in session** is the preferred one: the OAuth flow of Home
 Assistant's own auth API, with the callback on a loopback socket so no redirect ever leaves the
@@ -426,7 +463,9 @@ are recorded, without the code it claimed). Values pulled from notifications are
 Mac bridge logs its protocol events under `CueBridge` at debug level, stripped from release, with
 message types, key hashes and fingerprint prefixes only, never notification, reply or clipboard
 text, a commitment or a key; its warnings name an exception's class only. Reading it requires
-`READ_LOGS` or `adb`, which no ordinary app has.
+`READ_LOGS` or `adb`, which no ordinary app has. The TV and watch launchers' release builds strip
+the same levels through the same rule; what the TV logs is in section 14, and the watch's warnings
+name an exception's class only.
 
 ### 7. Permissions
 
@@ -483,8 +522,17 @@ waits for. The broadcast receiver reads a bounded amount of a bounded shape (sec
 is bounded in size, count and rendering (section 2), notification value rules by construction
 (section 3), the sign-in callback in time and size (section 4), a pasted scenario in characters
 (section 11), a vault file in its length, its segments and its key derivation's iterations before
-any of it is decrypted (section 13), and every media cover in pixels. The notification badge state
-is bounded by the system's own per-app notification limit.
+any of it is decrypted (section 13), and every media cover in pixels, at least one along each edge,
+a cover that fails to decode or to scale costing only itself. An icon pack's drawable that fails to
+load, whether it throws, is a bitmap too large for the heap or is XML nested deep enough to overflow
+the stack, costs only that icon, and a shortcut picker's result whose extras cannot be read is
+turned down like a result without a shortcut. The frames of the Mac bridge and of TV management are
+bounded in nesting as well as in size — 64 levels for the bridge, 131 for TV management, where a
+scene may nest as deep as a scenario file — so neither can overflow the stack of the thread that
+reads it. The watch's Data Layer payloads carry a limit of 64 levels as well, as defence in depth
+only: they are read into typed messages, none of which holds free-form JSON, and what a message does
+not know is skipped without recursion, so no payload could reach the stack's depth even without it.
+The notification badge state is bounded by the system's own per-app notification limit.
 
 ### 10. Release build and supply chain
 
@@ -520,10 +568,22 @@ BOM and run no network code. Guava arrives only through CameraX, and R8 keeps no
 GHSA-xxph-c9ww-hj94, a memory exhaustion in the Java deserialization of its collections. The app
 deserializes no Java object from outside data in any case (section 1).
 
-A library's own `<provider>` or `androidx.startup` initializer would run in every process before
-any app code, so a Gradle task wired into `check`, `verifyDebugMergedManifest`, fails the build when
-the merged manifest gains either outside a short allowlist; a dependency update cannot bring a
-self-starting entry in unnoticed.
+A library's own `<provider>` or `androidx.startup` initializer would run in every process before any
+app code, a boot receiver it left enabled would wake the app, and a component it exported without a
+permission would open the app to every other. Two Gradle tasks per app, `verifyDebugMergedManifest`
+and `verifyReleaseMergedManifest`, both wired into `check`, fail the build when the merged manifest
+gains any of them outside a short allowlist in the app's build script. The allowlist of exports
+names only the entries other apps must reach: in the phone launcher `MainActivity`,
+`ProcessTextActivity`, `WatchOpenActivity`, `WatchLinkService`, `BluetoothDisconnectReceiver`,
+`WatchBluetoothReceiver` and `HaEventReceiver`, and, present in the debug build alone, Compose's
+`PreviewActivity`, which Android Studio starts to run a preview on a device. The release's task, on
+which its packaging depends as well, also fails when the merged manifest is debuggable, leaves
+`android:allowBackup` anything but `false`, or carries a component of the debug or benchmark builds
+— the phone's bridge fixture receivers and `PreviewActivity`, the watch app's
+`WidgetPreviewReceiver` and `BenchmarkSeedReceiver`. The task reads the merged manifest alone and
+needs no signing key, so it runs on every clone. A dependency update cannot bring a self-starting
+entry, an open export or a debug component into a release unnoticed. The watch face has no code and
+declares no component, and has no such task.
 
 A library the app gets only through another, and that an advisory names before the other has a
 fixed release, is raised by a dependency floor: one line in the `dependencyFloors` block of
@@ -532,11 +592,12 @@ fixed release, is raised by a dependency floor: one line in the `dependencyFloor
 release themselves or stop bringing the module, so no floor outlives its reason unnoticed.
 
 CI builds debug and release, runs Android lint with its security checks promoted to errors and no
-baseline, the unit tests, detekt, `verifyDebugMergedManifest`, `verifyReleaseDependencyFloors` and
-the dependency license check. Its token is read-only, every action is pinned to a commit hash, and
-on `main` the resolved dependency graph is submitted to GitHub so that Dependabot alerts cover the
-Gradle dependencies; Renovate proposes updates and flags those an advisory names. The Gradle
-wrapper is pinned by checksum.
+baseline, the unit tests, detekt, `verifyDebugMergedManifest`, `verifyReleaseMergedManifest`,
+`verifyReleaseDependencyFloors` and the dependency license check. Its token is read-only, every
+action is pinned to a commit hash, and on `main` the resolved release dependencies of the phone, TV
+and watch launchers, with the modules they share, are submitted to GitHub so that Dependabot alerts
+cover the Gradle dependencies that ship; Renovate proposes updates and flags those an advisory
+names. The Gradle wrapper is pinned by checksum.
 
 ### 11. AI chat hand-off and pasted scenarios
 
@@ -689,7 +750,9 @@ keeps a copy that its tests hold byte for byte to this one.
   never redirects the pairing. The Mac keeps at most eight network connections in their handshake
   and at most three from one address; a new one is never refused but closes the oldest, first among
   its own address's, so one device on the network cannot hold the slots, and a flood from many
-  addresses only delays the phone's connection.
+  addresses only delays the phone's connection. The phone holds every frame it reads, a pairing
+  connection's included, to a body of at most 1 MiB nested at most 64 levels deep; a frame past
+  either is malformed and closes the connection.
 - **Sessions over Bluetooth.** Where TCP does not reach the Mac, the phone opens the LE credit-based
   L2CAP channel whose PSM the paired Mac publishes in a GATT characteristic, as the central, without
   bonding and without link-layer security. Each side sends a fresh X25519 public key, and
@@ -839,14 +902,18 @@ cue-vault, keeps a byte-identical copy of.
   `vault_id` and `key_id`, compared with the file's header before the prompt, so a key of another
   vault or of a changed password is never tried. A key that is lost, invalidated or does not decode
   falls back to the password, never to an error, and without a screen lock no key is kept at all.
-  The launcher overwrites the byte arrays it owns: the password's bytes and the KEK as soon as the
-  CEK is unwrapped, and its own copy of the CEK as soon as the session's cipher holds it. The CEK
-  has to stay in memory while the vault is unlocked, since every read decrypts again: it lives in
-  the session's platform key and cipher objects, which the lock drops but nothing can wipe, like
-  every copy the platform's key, MAC and cipher objects make inside — a limit of the JVM. The
-  password field is not saved into the activity's state, its text and undo history are cleared when
-  it is submitted or closed, and the password goes on as a character array that is overwritten after
-  the attempt; its Unicode normalization makes a `String`, which cannot be wiped either.
+  The prompt that seals the key comes once the password proved right, but what it sealed replaces
+  the kept key only after the file opened as a session — every segment verified, the archive passed
+  and no lock came in the meantime — so a damaged or forged file, or an unlock a lock overtook,
+  leaves the key kept before as it was. The launcher overwrites the byte arrays it owns: the
+  password's bytes and the KEK as soon as the CEK is unwrapped, and its own copy of the CEK as soon
+  as the session's cipher holds it. The CEK has to stay in memory while the vault is unlocked, since
+  every read decrypts again: it lives in the session's platform key and cipher objects, which the
+  lock drops but nothing can wipe, like every copy the platform's key, MAC and cipher objects make
+  inside — a limit of the JVM. The password field is not saved into the activity's state, its text
+  and undo history are cleared when it is submitted or closed, and the password goes on as a
+  character array that is overwritten after the attempt; its Unicode normalization makes a `String`,
+  which cannot be wiped either.
 - **The copy and the plaintext.** The copy lies in `noBackupFilesDir/safe/`, which no backup
   includes and the system never clears. When the provider states the file's size, that much room is
   reserved first through `StorageManager.allocateBytes`, which may free other apps' caches, so a
@@ -887,31 +954,37 @@ cue-vault, keeps a byte-identical copy of.
   that name can stay in the picker's recents after the lock (see Residual risks). The lock also
   revokes every app's grant below the authority, persisted ones included, with
   `Context.revokeUriPermission`, which the provider's own app may do and the system honours only
-  while the component resolves, so it comes before the component is disabled. The component is
-  enabled only from the unlock to the lock, with a change notified on its roots and its authority so
-  the document UI drops what it showed; a process that starts with it still enabled, left behind by
-  one that died unlocked, revokes the grants and disables it in `onCreate`, before the application
-  exists, and serves nothing. Disabling the component makes the system kill every process that still
-  holds a descriptor from it (`removeDyingProviderLocked`, `REASON_DEPENDENCY_DIED`), so an app
-  still showing a vault file may be closed at the lock and lose what it had unsaved; the vault's
-  files are read-only, so the vault itself loses nothing. That is accepted for a provider no app can
-  reach past the lock, and the README says so.
+  while the component resolves, so it comes before the component is disabled. Before either, the
+  lock hands the closing of the content — the wipe of its cached segments and the closing of the
+  copy — to the reading thread. The calls to the package manager that enable and disable the
+  component run one at a time, each setting the state the session has when its turn comes, so an
+  unlock and a lock that race leave the component as the session is. The component is enabled only
+  from the unlock to the lock, with a change notified on its roots and its authority so the document
+  UI drops what it showed; a process that starts with it still enabled, left behind by one that died
+  unlocked, revokes the grants and disables it in `onCreate`, before the application exists, and
+  serves nothing. Disabling the component makes the system kill every process that still holds a
+  descriptor from it (`removeDyingProviderLocked`, `REASON_DEPENDENCY_DIED`), so an app still
+  showing a vault file may be closed at the lock and lose what it had unsaved; the vault's files are
+  read-only, so the vault itself loses nothing. That is accepted for a provider no app can reach
+  past the lock, and the README says so.
 - **Automatic lock on one foreground timer.** The session keeps the elapsed-realtime moment of its
   unlock, and the limit of 1 to 60 minutes, 15 by default, counts from it; a changed limit applies
   to the open session at once. While `ForegroundSession.run()` runs — the home screen or the
   launcher's settings started, both in the one activity — one coroutine waits for the open session's
-  limit and locks it then, armed anew whenever the session changes and cancelled with `run()`; the
-  settings screen collects the state with the lifecycle, so it shows the lock as it happens. Beyond
-  that the limit is checked at every start of `run()`, on every provider call, where an expired
-  session is locked on the spot and the call finds nothing, and before every read of a descriptor
-  the provider handed out: the reading thread compares the elapsed clock with the current limit of
-  the session that opened the descriptor and fails the read with `EIO` once that session is past it
-  or gone, posting the lock to the main thread so that it never waits on the package manager itself.
-  The `vault_unlocked` condition reads an expired session as locked, and while something collects it
-  — the home screen, or an event's reading kept for five seconds — it waits for the limit and turns
-  false there by itself, a wait that ends with the collection. Outside `run()` no alarm, job, wake
-  lock or thread waits to lock the vault at its limit, so a vault nobody uses away from the home
-  screen stays unlocked past it until the next use.
+  limit and locks it then — reading the elapsed clock again after each wait and waiting on while the
+  limit is not reached, as a wait can end a millisecond short of it — armed anew whenever the
+  session changes and cancelled with `run()`; the settings screen collects the state with the
+  lifecycle, so it shows the lock as it happens. Beyond that the limit is checked at every start of
+  `run()`, on every provider call, where an expired session is locked on the spot and the call finds
+  nothing, and before every read of a descriptor the provider handed out: the reading thread
+  compares the elapsed clock with the current limit of the session that opened the descriptor and
+  fails the read with `EIO` once that session is past it or gone, posting the lock to the main
+  thread so that it never waits on the package manager itself. The `vault_unlocked` condition reads
+  an expired session as locked, and while something collects it — the home screen, or an event's
+  reading kept for five seconds — it waits for the limit and turns false there by itself, a wait
+  that ends with the collection. Outside `run()` no alarm, job, wake lock or thread waits to lock
+  the vault at its limit, so a vault nobody uses away from the home screen stays unlocked past it
+  until the next use.
 - **Actions.** `vault_toggle`, `vault_unlock` and `vault_lock` run only when the user taps, swipes
   or otherwise starts the item that carries them; a scenario never runs them by itself, its
   `vault_unlocked` condition only reads whether a session is open and within its limit, and an
@@ -936,10 +1009,11 @@ manifest and its resolved release dependencies were read, and its background beh
 on a TV emulator with `scripts/background-audit.sh --tv`, with a key and without one, and with each
 background switch off and on. The module carries the phone's build checks: lint with the same
 security checks promoted to errors and no baseline, the dependency license check against the same
-allowlist, and its own `verifyDebugMergedManifest`, which fails on a provider or startup initializer
-outside the allowlist, a boot receiver not declared disabled, or a component exported without a
-permission other than `HomeActivity`; `TvManifestTest` holds the source manifest's removals and the
-declarations of the listener, the home service, the helper's provider and its boot receiver.
+allowlist, and its own `verifyDebugMergedManifest` and `verifyReleaseMergedManifest`, which fail on
+a provider or startup initializer outside the allowlist, a boot receiver not declared disabled, or a
+component exported without a permission other than `HomeActivity`, and the release's on a debuggable
+or backed-up release; `TvManifestTest` holds the source manifest's removals and the declarations of
+the listener, the home service, the helper's provider and its boot receiver.
 
 | Surface | What a foreign app can do | Control |
 |---|---|---|
@@ -1004,41 +1078,46 @@ declarations of the listener, the home service, the helper's provider and its bo
   answered, and a pairing connection for its whole life — that no trickle of bytes extends, as every
   read waits only for what is left of it and never more than 15 seconds, gives a session 60 seconds
   between requests, and its stop closes the listener, every connection and the DNS-SD advertisement,
-  and wipes the pair keys it opened. A connection is authenticated by the bridge's L2CAP
-  construction: an ephemeral X25519 exchange whose record keys mix a key the two sides already share
-  into the HKDF salt, then ChaCha20-Poly1305 records under per-direction counters. That key is the
-  code's pairing secret — 32 random bytes, drawn when the code page opens and again after each
-  pairing, gone when the page closes or the screen stops, good for one pairing, and not used up by a
-  profile that already has 8 phones and turns the phone away — or a phone's pair key, derived from
-  the pairing's own exchange and sealed with AES-256-GCM under the Keystore alias
-  `cue.tv.manage.pairs`. The TV tries its at most 8 pair keys and the secret on the phone's first
-  record and closes a connection whose record opens under none without a word, the copies of the
-  keys it tried wiped once the handshake is done and the secret once the pairing is; nothing
-  identifies the TV's profile or a phone before that record, and the advertisement carries only the
-  TV's device name and the protocol version. A paired phone reads the configuration — scenes, base
-  dock, accent, the Inputs row, the News genre and country, and whether a key is set, never the key
-  — and writes it whole, with a version the TV checks in the same transaction. A written scene
-  passes the import gate of section 2 like a file, the dock takes package names of the right shape
-  only, the accent one of the palette's, the genre and the country their shapes, and a phone's name
-  is shown only as text, stripped of control characters and cut at 40. A new News key arrives in
-  plain text inside the channel, at most 200 characters without whitespace, and is sealed on
-  arrival, as one typed in; the refresh marking a key turned down is no edit and leaves the version
-  as it is. The code carries an IPv4 address of a private or link-local range only, the ranges the
-  phone accepts; a TV with none shows no code. In a child's profile the code page asks for a parent
-  PIN first, unless a parent turned that off on the page. A child's profile is one whose user
-  restrictions forbid changing accounts (`DISALLOW_MODIFY_ACCOUNTS`, read in `ProfileKind`), as a
-  supervised Google TV kids profile's do, since an app cannot ask for a profile's type; a child's
-  profile the TV does not restrict that way shows the code without a PIN. The PIN is kept as an
-  HMAC-SHA256 over a random salt under the Keystore alias `cue.tv.manage.pin`, so the file alone
-  cannot be tried, and five wrong tries lock it for 30 seconds, twice as long with every further one
-  up to 15 minutes, a count the store keeps across restarts. The lock runs on the time since boot,
-  never the wall clock, so setting the TV's date forward or back does not move it, and a lock set
-  before a reboot, which starts that time over, lasts its full length again after it at the least: a
-  reboot can make a lock longer, never shorter, and it still ends. Only the debug build writes the
-  code's URI into `files/manage-pairing.txt` while the page is open, for a development client. On
-  the emulator, `background-audit.sh --tv` passes with a phone paired: after the screen is left no
-  TCP socket of the package listens and none of the listener's threads is left, which the script
-  checks.
+  and wipes the pair keys it opened; keys whose opening a stop, a pairing or a removal overtook
+  serve the one handshake that asked for them and are never kept. A connection is authenticated by
+  the bridge's L2CAP construction: an ephemeral X25519 exchange whose record keys mix a key the two
+  sides already share into the HKDF salt, then ChaCha20-Poly1305 records under per-direction
+  counters. That key is the code's pairing secret — 32 random bytes, drawn when the code page opens
+  and again after each pairing, gone when the page closes or the screen stops, good for one pairing,
+  and not used up by a profile that already has 8 phones and turns the phone away — or a phone's
+  pair key, derived from the pairing's own exchange and sealed with AES-256-GCM under the Keystore
+  alias `cue.tv.manage.pairs`. The TV tries its at most 8 pair keys and the secret on the phone's
+  first record and closes a connection whose record opens under none without a word, the copies of
+  the keys it tried wiped once the handshake is done and the secret once the pairing is. A
+  connection is tagged with its phone as soon as that record names it, and only then checks that the
+  phone is still paired, so removing a phone ends its access at once, a connection still in its
+  handshake included; nothing identifies the TV's profile or a phone before that record, and the
+  advertisement carries only the TV's device name and the protocol version. A frame is capped at
+  4 MiB and at 131 levels of nesting, room for a scene nested as deep as a scenario file may be, and
+  an answer repeats a request's `id` only when it is a string, a number or a boolean. A paired phone
+  reads the configuration — scenes, base dock, accent, the Inputs row, the News genre and country,
+  and whether a key is set, never the key — and writes it whole, with a version the TV checks in the
+  same transaction. A written scene passes the import gate of section 2 like a file, the dock takes
+  package names of the right shape only, the accent one of the palette's, the genre and the country
+  their shapes, and a phone's name is shown only as text, stripped of control characters and cut at
+  40 characters. A new News key arrives in plain text inside the channel, at most 200 characters of
+  printable ASCII without spaces, as a header can carry it, and is sealed on arrival, as one typed
+  in; the refresh marking a key turned down is no edit and leaves the version as it is. The code
+  carries an IPv4 address of a private or link-local range only, the ranges the phone accepts; a TV
+  with none shows no code. In a child's profile the code page asks for a parent PIN first, unless a
+  parent turned that off on the page. A child's profile is one whose user restrictions forbid
+  changing accounts (`DISALLOW_MODIFY_ACCOUNTS`, read in `ProfileKind`), as a supervised Google TV
+  kids profile's do, since an app cannot ask for a profile's type; a child's profile the TV does not
+  restrict that way shows the code without a PIN. The PIN is kept as an HMAC-SHA256 over a random
+  salt under the Keystore alias `cue.tv.manage.pin`, so the file alone cannot be tried, and five
+  wrong tries lock it for 30 seconds, twice as long with every further one up to 15 minutes, a count
+  the store keeps across restarts. The lock runs on the time since boot, never the wall clock, so
+  setting the TV's date forward or back does not move it, and a lock set before a reboot, which
+  starts that time over, lasts its full length again after it at the least: a reboot can make a lock
+  longer, never shorter, and it still ends. Only the debug build writes the code's URI into
+  `files/manage-pairing.txt` while the page is open, for a development client. On the emulator,
+  `background-audit.sh --tv` passes with a phone paired: after the screen is left no TCP socket of
+  the package listens and none of the listener's threads is left, which the script checks.
 - **The home switch.** `CueHomeService` asks for `typeWindowStateChanged` and
   `flagRequestFilterKeyEvents`, with `canRetrieveWindowContent` false, no gesture, and of the global
   actions only Back, which it performs when Home is pressed over a screensaver, for the
@@ -1125,8 +1204,8 @@ declarations of the listener, the home service, the helper's provider and its bo
   emulator.
 - **Network.** There are two clients on the network: Ktor over OkHttp for the API, built for one run
   and closed after it, and Coil over OkHttp for pictures. The image client gives a fetch 10 seconds
-  to connect, 10 between reads and 15 in all, and fails a body that declares or streams more than 8
-  MiB with an `IOException`, which Coil turns into an error result with nothing left in its disk
+  to connect, 10 between reads and 15 in all, and fails a body that declares or streams more than
+  8 MiB with an `IOException`, which Coil turns into an error result with nothing left in its disk
   cache; every image request names the size it is shown at, so nothing is decoded at its original
   size. A YouTube video's thumbnail comes from `i.ytimg.com` by its video id, through the same image
   loader, which steps down to smaller stills on a 404. The adb client speaks only to the loopback
@@ -1139,15 +1218,18 @@ declarations of the listener, the home service, the helper's provider and its bo
   `files/news-host.txt` to send the refresh there, and `files/fake-inputs.txt` to stand in for the
   TV's inputs. A key that starts with `motn-key-` goes to `api.movieofthenight.com` in `X-API-Key`,
   any other to `streaming-availability.p.rapidapi.com` in `X-RapidAPI-Key`; a key is trimmed and
-  refused with whitespace inside, so it cannot inject a header. The first run for a key asks
-  `/countries`, carrying only the key, and the answer is kept with the key until another is saved;
-  saving the same key again keeps it. A run asks again, once, when the list is two weeks old or
-  after a request for changes was refused with a 400, and an answer that covers no country is never
-  stored. A request for changes carries the catalogue country — the one chosen in the settings, else
-  the region of the system locale, and only one the API's list covers — the subscription catalogues
-  of the mapped services whose apps are installed and which that country has, the start of its
-  window, the output language and a cursor. On the emulator, browsing every page without a key
-  opened no socket and sent the API mock nothing.
+  refused unless it is printable ASCII without spaces, so it cannot inject a header, and a stored
+  key that is anything else is turned down as a rejected key before a request is built, never ending
+  the worker, while any other failure keeps its own kind. The API client follows no redirect, so no
+  3xx can carry the key's header to another host; it is a failure worth retrying. The first run for
+  a key asks `/countries`, carrying only the key, and the answer is kept with the key until another
+  is saved; saving the same key again keeps it. A run asks again, once, when the list is two weeks
+  old or after a request for changes was refused with a 400, and an answer that covers no country is
+  never stored. A request for changes carries the catalogue country — the one chosen in the
+  settings, else the region of the system locale, and only one the API's list covers — the
+  subscription catalogues of the mapped services whose apps are installed and which that country
+  has, the start of its window, the output language and a cursor. On the emulator, browsing every
+  page without a key opened no socket and sent the API mock nothing.
 - **Watch Next.** Rows are read in full, without a selection, which the provider refuses without a
   signature permission, and filtered in code; an app may write anything into its own rows, so a row
   is untrusted input. A row needs an id and a package to exist, a repeated key is dropped rather
@@ -1193,13 +1275,15 @@ declarations of the listener, the home service, the helper's provider and its bo
   WorkManager's own database once a key was set, and the picture cache under `cache/artwork`, at
   most 100 MB. No identifier is read or made: no Android ID, advertising ID or generated install id.
 - **Logs.** No notification text or title, no Watch Next or YouTube title or video id, nothing of
-  the adb key and nothing of the key, the pair keys, the pairing secret or the PIN reaches logcat;
-  the phone listener's lines name its port and why a connection ended. The launcher's lines name
-  packages, counts, routes and exception classes, and a few the exception's message as well: a
-  failed adb connection's line carries what failed, which for a command adbd refused is the whole
-  `exec:` command — the helper's start with the APK's path, the package and its signing digest, or
-  an `appops` or accessibility command with package and service names — and Watch Next's refusal of
-  a projection the provider's own message; none of it is a secret. WorkManager's name its worker
+  the adb key and nothing of the key, the pair keys, the pairing secret or the PIN reaches logcat.
+  The release build strips verbose, debug and info logging through the same R8 rule as the phone's,
+  so only warnings and errors are left there. The phone listener's lines name its port and the class
+  of the failure a connection ended on. The launcher's lines name packages, counts, routes and
+  exception classes, never with a stack trace, and a few the exception's message as well: a failed
+  adb connection's line carries what failed, which for a command adbd refused is the whole `exec:`
+  command — the helper's start with the APK's path, the package and its signing digest, or an
+  `appops` or accessibility command with package and service names — and Watch Next's refusal of a
+  projection the provider's own message; none of it is a secret. WorkManager's name its worker
   class; Coil, Ktor and OkHttp log nothing as configured — no logger, no logging plugin, no
   interceptor.
 
@@ -1214,9 +1298,10 @@ The phone's side of [the TV configuration protocol](tv-config-protocol.md) is th
   by hand, *Unpair*, pairing — runs in a scope that `LifecycleStartEffect` cancels on `onStop`, and
   `TvManagement` closes a contact's sockets the moment its coroutine is cancelled, since a blocking
   socket ignores cancellation. Nothing is scheduled, no receiver or service exists for it, and the
-  search for a TV that moved is one `NsdManager` discovery of at most three seconds whose resolvers
-  and discovery stop with it. Edits made while no TV answers wait in the phone's store until the
-  next contact the user starts; there is no background sync.
+  search for a TV that moved is one `NsdManager` discovery of at most three seconds and at most 16
+  TVs, each at a port that can exist, whose resolvers and discovery stop with it. Edits made while
+  no TV answers wait in the phone's store until the next contact the user starts; there is no
+  background sync.
 - **The code is untrusted input.** `PairingOffer.parse` takes only a whole `cuetv:pair` URI of
   version 1, at most 2 048 characters, each field once, with valid escapes; the port as up to five
   digits in 1–65 535; the secret as base64url of exactly 32 bytes; the host only as an IPv4 dotted
@@ -1233,11 +1318,14 @@ The phone's side of [the TV configuration protocol](tv-config-protocol.md) is th
   the text of a code found leaves it; whatever a frame throws there skips the frame rather than end
   the process. `android.hardware.camera` and its autofocus are declared not required, so devices
   without a camera keep the launcher.
-- **What a TV answers is untrusted too.** Frames are capped at 4 MiB by the shared framing; an
-  answer must carry the id of its request; `TvStateCodec` and `TvConfigCodec` take each member only
-  in its type and leave out the rest, cap lists at 1 000 entries and texts at 200 characters, accept
-  accents as `#RRGGBB` and countries as two letters, and the names a TV gives are stripped of
-  control and format characters; a pairing id is taken only as 16 hex digits, and a `hello` of
+- **What a TV answers is untrusted too.** Frames are capped at 4 MiB and at 131 levels of nesting by
+  the shared framing; an answer must carry the id of its request; `TvStateCodec` takes each member
+  only in its type and leaves out the rest, caps lists at 1 000 entries and texts at 200 characters
+  and accepts accents as `#RRGGBB` and countries as two letters, `TvConfigCodec` takes each member
+  only in its type, and every text a TV gives to be shown, the names of its `hello` and the names
+  and labels its state lists, is stripped of control and format characters, while the identifiers
+  its state lists are kept as sent, so that they still match, and an app whose package name carries
+  such a character is left out; a pairing id is taken only as 16 hex digits, and a `hello` of
   another version is a mismatch. A scene the TV sends is read through `readSceneDocument`, the
   import gate of section 2; one this phone cannot read is kept as it came and offered for deletion
   only. Everything a TV said is shown as text.
@@ -1566,10 +1654,12 @@ The properties above are not left to a future reader's memory:
   recognised as local before the launcher offers the permission for it.
 - `HaInstanceTest` — what an instance publishes over mDNS is validated like typing, so a cleartext
   address to a host outside the network is never offered to be saved.
-- `HaEndpointTest` — a cleartext home address is never selected off the home network, not even from
-  the cache, a blocked local connection is told apart from an instance that is switched off, a
-  service call is only ever tried on the second address when the first connection never happened,
-  and a TLS failure after the request left is never read as "never sent".
+- `HaEndpointTest`, `HaPresenceMemoryTest`, `SystemStateReadingsTest` — a cleartext home address is
+  never selected off the home network, not even from the cache, and the paired instance's answer is
+  reused only on the Wi-Fi network it came from, never without that network's own handle, which is
+  none while two Wi-Fi networks are up, a blocked local connection is told apart from an instance
+  that is switched off, a service call is only ever tried on the second address when the first
+  connection never happened, and a TLS failure after the request left is never read as "never sent".
 - `HaConnectionTesterTest` — a stored credential is sent only to saved addresses: a changed address
   reports untried and gets no request, the token refresh included, a typed token is tested before
   any save, the cleartext rule still holds, and an untried address never makes the other one the
@@ -1616,7 +1706,8 @@ The properties above are not left to a future reader's memory:
   keeps them from reaching into a request path, and only validated entity ids are ever read.
 - `ActionRoutingTest`, `ActionFormTest` — a tap asks for confirmation exactly when one of its
   actions is a Home Assistant action marked for it, and the builder's test of a marked action sends
-  nothing until the prompt passes.
+  nothing until the prompt passes; the builder gives a file link, a web address a browser could read
+  differently and a scheme not written plainly each its own reason.
 - `BootManifestTest` — no boot permission and no boot receiver survive the manifest merge.
 - `TvManifestTest` — the TV launcher's manifest removes the WorkManager, OkHttp and EmojiCompat
   initializers, exports only `HomeActivity`, the notification listener, the home service and the
@@ -1624,7 +1715,11 @@ The properties above are not left to a future reader's memory:
   system's own binding of it turned off and the home service behind `BIND_ACCESSIBILITY_SERVICE`
   without window content, holds the provider to the launcher's own authority, and gives a boot
   action only to the helper's receiver, declared disabled and not exported;
-  `verifyDebugMergedManifest` checks what the merge then adds.
+  `verifyDebugMergedManifest` and `verifyReleaseMergedManifest` check what the merge then adds.
+- `VerifyMergedManifestTest` — the merged manifest check fails a release that is debuggable or
+  leaves backup on, a component exported without a permission outside the allowlist and a release
+  that carries a component it forbids, and it takes a boolean given as a resource reference for
+  `true`, so only a literal `false` turns debugging or an export off.
 - `AdbMessageTest`, `AdbClientTest`, `AdbKeyFormatTest`, `AdbLinkTest` — nothing is dialled while
   USB debugging is off; a message with a wrong checksum, a broken magic or an oversized payload ends
   the connection; the key is never offered unless the user's step allows it, and a refresh or a
@@ -1649,11 +1744,11 @@ The properties above are not left to a future reader's memory:
   behind stay bounded; a record out of shape is never stored, and the history keeps only what its
   rules allow; the Continue database migrates to version 2 with its hidden titles kept.
 - `HomeGuardTest`, `HomeServiceTest` — the home service swallows only Home, and Back on the
-  Assistant's results, and lets everything else through; Home over a screensaver ends it first,
-  and over the launcher does nothing more; without the consent every key passes and nothing opens;
-  a Google TV that renames its activities leaves only Home handled; the key path holds only plain
-  state; the `AUTO_START` grant and the service's rebind quote what they write and survive a cut
-  connection.
+  Assistant's results, and lets everything else through; Home over a screensaver ends it first, and
+  over the launcher does nothing more; without the consent every key passes and nothing opens; a
+  Google TV that renames its activities leaves only Home handled; the key path holds only plain
+  state; a start of the screen whose extras cannot be unparcelled reads as one without them; the
+  `AUTO_START` grant and the service's rebind quote what they write and survive a cut connection.
 - `TvConfigTest` — the background switches never reach a phone, and no write of a phone changes
   them.
 - `BluetoothDisconnectManifestTest` — the disconnect receiver listens for `ACL_DISCONNECTED` alone,
@@ -1664,25 +1759,26 @@ The properties above are not left to a future reader's memory:
   that shows now, a protected one only confirmed, nothing that needs the screen headless and never
   the vault's unlock; a tap whose item was edited, reordered or re-triggered since the watch drew
   it, or that carries no key, is stale and runs nothing, confirmed or not; a token opens its item
-  once and within a minute, and any other link, another build's host or a recreated trampoline
-  yields no token. `PhoneTapsTest` and `TapRouteTest` on the watch: a phone away, a lookup or an
-  answer that never comes ends the tap within its budget, late only once the request went out; a
-  stale answer comes through as such; a button the content changed under is stale before it is sent.
-  A place from the watch is taken only for an unchanged item that remembers the place and needs
-  nothing else of the phone's screen, only while a scenario waits for one and only as a real point
-  stamped around now and precise enough by the accuracy it states, and nothing is saved otherwise;
-  on the watch `PlaceSessionTest` asks the phone before the permission, sends no fix after a denial,
-  with the approximate location alone, a missing fix or a stopped screen, and `PlaceFixTest` keeps
-  only fixes taken after the search began that state their accuracy, the tightest of them, and saves
-  nothing rougher than 50 m. `WatchHaStatesTest`, `WatchLiveTest`, `LiveFollowTest` and
-  `StackModelTest`: a request for states past three a second is refused; a scenario that does not
-  show on the watch now, or a card that shows no state, is not read, and a request is cut to its
-  first 16 cards and their first 4 items; the answer is built from the phone's own scenario, for the
-  items whose key the watch still has, with a state only for an entity that holds one; a value the
-  event supplied and a button's script or scene are never read; the pushed content carries a dash,
-  never a state; the watch asks at its pace, faster after a tap, never closer than 600 ms, never
-  once its screen stopped, asks for nothing without a card that shows a state, and drops an answer 7
-  seconds past the next request's due time — 10 seconds at the shortest wait, 19 at the longest.
+  once and within a minute, and the minute goes on counting for the wait that follows, and any other
+  link, another build's host or a recreated trampoline yields no token. `PhoneTapsTest` and
+  `TapRouteTest` on the watch: a phone away, a lookup or an answer that never comes ends the tap
+  within its budget, late only once the request went out; a stale answer comes through as such; a
+  button the content changed under is stale before it is sent. A place from the watch is taken only
+  for an unchanged item that remembers the place and needs nothing else of the phone's screen, only
+  while a scenario waits for one and only as a real point stamped around now and precise enough by
+  the accuracy it states, and nothing is saved otherwise; on the watch `PlaceSessionTest` asks the
+  phone before the permission, sends no fix after a denial, with the approximate location alone, a
+  missing fix or a stopped screen, and `PlaceFixTest` keeps only fixes taken after the search began
+  that state their accuracy, the tightest of them, and saves nothing rougher than 50 m.
+  `WatchHaStatesTest`, `WatchLiveTest`, `LiveFollowTest` and `StackModelTest`: a request for states
+  past three a second is refused; a scenario that does not show on the watch now, or a card that
+  shows no state, is not read, and a request is cut to its first 16 cards and their first 4 items;
+  the answer is built from the phone's own scenario, for the items whose key the watch still has,
+  with a state only for an entity that holds one; a value the event supplied and a button's script
+  or scene are never read; the pushed content carries a dash, never a state; the watch asks at its
+  pace, faster after a tap, never closer than 600 ms, never once its screen stopped, asks for
+  nothing without a card that shows a state, and drops an answer 7 seconds past the next request's
+  due time — 10 seconds at the shortest wait, 19 at the longest.
 - `LauncherConfigTest` — an exported configuration is the same, byte for byte, with the AI chat
   switch on or off, whatever the user chose to share and with or without an answer pending.
 - `LauncherSettingsSerializerTest`, `AiChatPendingTest` — the AI chat switch is off by default, the
@@ -1726,11 +1822,27 @@ The properties above are not left to a future reader's memory:
   length cap rejects by naming the field and admits a value at the cap, a too-long gesture action
   refuses the whole configuration, a deeply nested payload is refused instead of overflowing, and
   links arrive trimmed, in scenarios and in a configuration's gestures alike.
+- `WearCodecTest` — a Data Layer payload that is not the message reads as none, and an unknown
+  member nested 100 000 levels deep is skipped without overflowing the stack.
+- `NowPlayingTest` — a cover of any shape is scaled to at most 1 024 pixels along its longest edge
+  and never below one along the other.
 - `ImportDisclosureTest` — the preview discloses every action of every item, names an app screen's
-  package and class and a shortcut's id, flags a Home Assistant call that runs without
-  confirmation, names its target and data with every entity id uncut, shows a padded `intent:`
-  link as the intent it parses into, cuts long free text without splitting a surrogate pair, and
-  lists the gestures a configuration sets.
+  package and class and a shortcut's id, flags a Home Assistant call that runs without confirmation,
+  names its target and data with every entity id uncut, shows a padded `intent:` link as the intent
+  it parses into, lists a link's MIME type and at most five of its extras, each cut short, with the
+  number and the keys of the rest, so decoys sorted first cannot hide one, names no address for a
+  link refused as unclear, cuts long free text without splitting a surrogate pair, puts what the
+  file wrote on one line with a run of spaces as one and without bidi controls and invisible
+  characters, which do not count against the cut, keeps the joiners emoji need, stops reading a text
+  of nothing but such characters soon past the cut, and lists the gestures a configuration sets.
+- `DeepLinkIntentTest`, `ActionRoutingTest`, `WatchContentMappingTest` — a web address Android's
+  `Uri` and a browser could split differently — a `\`, user info, whitespace, a control or format
+  character in the authority, no `//`, no host — is refused by the route of a plain link and by the
+  check of a parsed intent's data alike and never reaches the watch, while a plain one passes; data
+  whose scheme is not written plainly — with a space or a tab in it, as `parseUri` decodes
+  `scheme=%20https` — is refused too, while `mailto:`, `tel:`, `geo:`, `market:`, `sms:`, `content:`
+  and serialized intents pass; an app screen of the launcher itself is refused, and
+  `ShortcutConfigTest` turns down a legacy shortcut into it or with a refused link.
 - `ExtractAnchorTest`, `ExtractFieldsTest` and one class per kind (`ExtractNumberTest` …
   `ExtractUntilTest`) — every kind reads what it promises in Czech and English text, anchors match
   whole words regardless of case, diacritics and spacing, the 2000- and 200-character caps hold,
@@ -1778,8 +1890,9 @@ The properties above are not left to a future reader's memory:
   target; none, one and several found lead to the hint, the pairing and the pick.
 - `CryptoVectorsTest`, `BleFrameVectorsTest`, `BridgeMessageVectorsTest` — the primitives match
   their RFC vectors and refuse a tampered tag or a small-order key, the frames and the messages
-  match the shared vectors, a rejected frame fails for its stated reason, the replay window decides
-  every shared case as expected, and the sequence number stops at its limit.
+  match the shared vectors, a rejected frame fails for its stated reason, a body nested past
+  64 levels is malformed, the replay window decides every shared case as expected, and the sequence
+  number stops at its limit.
 - `L2capChannelTest`, `L2capVectorsTest` — the channel keys, records and transcripts match the
   shared vectors, a low-order key aborts the handshake, a record from another pairing fails
   authentication, an oversized or truncated record is fatal, and a silent Mac is given up on with
@@ -1828,16 +1941,19 @@ The properties above are not left to a future reader's memory:
 - `SafeVaultTest`, `SafeAutoLockTest`, `SafeCopiesTest` — nothing is set up until a file is chosen,
   without a kept key the password is asked for before anything is read, a wrong password keeps
   nothing and copies nothing, a key of another vault or of a changed password asks for the password
-  without a prompt, a lost or undecodable key falls back to the password, a lost grant asks for the
-  file again, a damaged file, a cut file or a broken archive opens nothing and leaves no copy, a
-  file cut short is refused before anything is copied when the descriptor states its length, every
-  negative vector ends in its category's state — exactly that with the descriptor's length, its
-  alternative allowed for a pipe, whose size the provider's column does not stand in for — a file of
-  unknown length is copied all the same, a lock or forgetting during the copy or as the index pass
-  starts stops the unlock at once and frees the copy, a vault the storage has no room for says so
-  and leaves nothing behind, as does a provider that fails or an unlock that is cancelled during the
-  copy, the copy keeps no name and the session reads it rather than the original, the vault locks
-  once its time since the unlock has passed and only then, a shorter limit applies to the open
+  without a prompt, a lost or undecodable key falls back to the password, a password unlock keeps
+  the key it sealed only once the file opened, so a damaged file or a lock during the prompt leaves
+  the key kept before, a lost grant asks for the file again, a damaged file, a cut file or a broken
+  archive opens nothing and leaves no copy, a file cut short is refused before anything is copied
+  when the descriptor states its length, every negative vector ends in its category's state —
+  exactly that with the descriptor's length, its alternative allowed for a pipe, whose size the
+  provider's column does not stand in for — a file of unknown length is copied all the same, a lock
+  or forgetting during the copy or as the index pass starts stops the unlock at once and frees the
+  copy, a lock right after the session opened ends the unlock locked, a vault the storage has no
+  room for says so and leaves nothing behind, as does a provider that fails or an unlock that is
+  cancelled during the copy, the copy keeps no name and the session reads it rather than the
+  original, the vault locks once its time since the unlock has passed and only then, the timer locks
+  it even when its wait ends a millisecond short of the limit, a shorter limit applies to the open
   session, and locking, expiring and forgetting close the copy, forgetting also releasing the file
   and deleting the key. Every unlock draws a new document token, which a changed limit keeps; a
   descriptor reads only until the current limit of the session that opened it, then fails and asks
@@ -1857,41 +1973,48 @@ The properties above are not left to a future reader's memory:
   released when the last one stops, a binding nobody wants is released at once and reads nothing, a
   callback after the release or from another instance is ignored, and revoked access clears the
   list.
-- `ManageChannelTest`, `ManageConnectionTest`, `TvConfigTest`, `PinGateTest`, `PairingOfferTest` —
-  the phone channel opens only under a paired phone's key or the code's secret, each in its own kind
-  of connection, and both sides derive one pair key; its salt and records are byte for byte those of
-  the bridge's L2CAP vectors, and its record and pair keys match known answers worked out apart from
-  this code for its own labels; a handshake trickled in a byte at a time is cut off at its deadline
-  while a session past its `hello` is not; a tampered or reordered record and a malformed frame end
-  the connection; the code's secret pairs once, a full profile turns a phone away without using the
-  code up, and a phone removed on the TV is refused from then on; a write over an older version, or
-  with a member of the wrong type, an accent off the palette or a scene the validator turns down, or
-  a key over 200 characters, changes nothing and says why; a key arrives sealed and is never read
-  back, and its rejection by the API moves no version; the PIN is salted, five wrong tries lock it
-  with a growing wait that runs on the time since boot and that a reboot restarts rather than ends,
-  and a lost Keystore key reads as unreadable, not as wrong; and the code's URI and its QR code read
-  back whole.
+- `ManageChannelTest`, `ManageConnectionTest`, `PairKeyCacheTest`, `TvConfigTest`, `PinGateTest`,
+  `PairingOfferTest` — the phone channel opens only under a paired phone's key or the code's secret,
+  each in its own kind of connection, and both sides derive one pair key; its salt and records are
+  byte for byte those of the bridge's L2CAP vectors, and its record and pair keys match known
+  answers worked out apart from this code for its own labels; a handshake trickled in a byte at a
+  time is cut off at its deadline while a session past its `hello` is not; a tampered or reordered
+  record and a malformed frame end the connection, a frame nested too deep among them, while a scene
+  as deep as a scenario file still fits; an answer repeats only a primitive `id`; the code's secret
+  pairs once, a full profile turns a phone away without using the code up, and a phone removed on
+  the TV is refused from then on, one removed between its handshake and its `hello` included, and a
+  load of the pair keys that a removal or a stop overtook is never cached; a write over an older
+  version, or with a member of the wrong type, an accent off the palette or a scene the validator
+  turns down, or a key over 200 characters, changes nothing and says why; a key arrives sealed and
+  is never read back, and its rejection by the API moves no version; the PIN is salted, five wrong
+  tries lock it with a growing wait that runs on the time since boot and that a reboot restarts
+  rather than ends, and a lost Keystore key reads as unreadable, not as wrong; and the code's URI
+  and its QR code read back whole.
 - `PairingOfferTest` (phone), `TvLinkTest`, `TvSyncFlowTest`, `TvStateCodecTest`,
-  `TvSceneDraftTest`, `QrDecoderTest` — a code of another scheme, version, port or secret, a host
-  name or an address outside the private and link-local ranges, a field given twice, a broken escape
-  or an oversized code is refused, and its names lose control and direction characters; the phone
-  pairs and opens sessions against a TV built from the shared handshake over loopback, derives the
-  TV's pair key, and reads a TV that knows none of its keys as rejected, another version — its `bye`
-  or its `hello` — as a mismatch and a closed port as unreachable; its first bytes and its first
-  record are those of the bridge's L2CAP vectors; one contact puts the edits over the version they
-  were made on, with a waiting key only, a conflict or a refusal drops them and reads the TV again,
-  and edits the phone's own check turns down are never sent and stay; a TV's state of the wrong
-  shape is left out rather than thrown; a scene made in the editor passes the shared scene reader,
-  and one with a condition a TV cannot measure is no scene; a camera frame with the code reads back
-  as the offer, and one of impossible geometry as nothing.
+  `TvSceneDraftTest`, `QrDecoderTest`, `TvDiscoveryTest` — a code of another scheme, version, port
+  or secret, a host name or an address outside the private and link-local ranges, a field given
+  twice, a broken escape or an oversized code is refused, and its names lose control and direction
+  characters, as does every text of a TV's state it shows, while its identifiers come through as
+  sent; a TV found on the network is tried only at a port that can exist; the phone pairs and opens
+  sessions against a TV built from the shared handshake over loopback, derives the TV's pair key,
+  and reads a TV that knows none of its keys as rejected, another version — its `bye` or its `hello`
+  — as a mismatch and a closed port as unreachable; its first bytes and its first record are those
+  of the bridge's L2CAP vectors; one contact puts the edits over the version they were made on, with
+  a waiting key only, a conflict or a refusal drops them and reads the TV again, and edits the
+  phone's own check turns down are never sent and stay; a TV's state of the wrong shape is left out
+  rather than thrown; a scene made in the editor passes the shared scene reader, and one with a
+  condition a TV cannot measure is no scene; a camera frame with the code reads back as the offer,
+  and one of impossible geometry as nothing.
 - `WatchNextRowsTest`, `ContinueLaunchTest` — a Watch Next row's artwork is kept only as a server or
   provider address, rows repeating a key collapse into one, and a link that does not parse or start,
   a `file:` one included, falls back to the app or is reported, never thrown.
 - `NewsApiTest`, `NewsRefreshTest`, `NewsTextTest`, `NewsKeyTest` — the key goes to its provider's
   host in its own header with the documented parameters, error statuses map to what they mean for
   the refresh, an answer past the 4 MiB cap is a failure worth retrying, a show's pictures are kept
-  only as web addresses, a title's link is followed only when it is `https:`, and a key with
-  whitespace inside is no key.
+  only as web addresses, a title's link is followed only when it is `https:`, a redirect is not
+  followed, a key with whitespace, a control character or anything but ASCII is no key, and a key no
+  header can carry is rejected without a request, while no other failure is taken for a rejected
+  key.
 - `TvImageLoaderTest` — the image client's timeouts and size limit are set, and a picture whose body
   declares or streams more than 8 MiB fails as an `IOException`.
 - `ScreenFeaturesKeyTest`, `KeyUnneededTest`, `FeatureSwitchesTest` — switching YouTube resume

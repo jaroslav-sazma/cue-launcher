@@ -48,7 +48,7 @@ class TvNotifications(private val context: Application) {
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (failure: RuntimeException) {
-        Log.w(TAG, "The notification access screen did not open", failure)
+        Log.w(TAG, "The notification access screen did not open (${failure.javaClass.simpleName})")
         false
     }
 
@@ -77,7 +77,7 @@ class TvNotifications(private val context: Application) {
         try {
             service.cancelNotifications(keys.toTypedArray())
         } catch (denied: SecurityException) {
-            Log.w(TAG, "Notifications cannot be cancelled", denied)
+            Log.w(TAG, "Notifications cannot be cancelled (${denied.javaClass.simpleName})")
         }
     }
 
@@ -86,7 +86,7 @@ class TvNotifications(private val context: Application) {
         return try {
             service.getActiveNotifications(arrayOf(key))?.firstOrNull()
         } catch (denied: SecurityException) {
-            Log.w(TAG, "The notification cannot be read", denied)
+            Log.w(TAG, "The notification cannot be read (${denied.javaClass.simpleName})")
             null
         }
     }
@@ -98,10 +98,10 @@ class TvNotifications(private val context: Application) {
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (gone: PendingIntent.CanceledException) {
-        Log.w(TAG, "The notification's intent was cancelled", gone)
+        Log.w(TAG, "The notification's intent was cancelled (${gone.javaClass.simpleName})")
         false
     } catch (failure: RuntimeException) {
-        Log.w(TAG, "The notification's intent did not start", failure)
+        Log.w(TAG, "The notification's intent did not start (${failure.javaClass.simpleName})")
         false
     }
 
@@ -123,7 +123,7 @@ private class AndroidListenerSystem(private val context: Context, private val co
             NotificationListenerService.requestRebind(component)
             Log.i(TAG, "Requesting a listener rebind")
         } catch (denied: SecurityException) {
-            Log.w(TAG, "Rebind was denied", denied)
+            Log.w(TAG, "Rebind was denied (${denied.javaClass.simpleName})")
         }
     }
 
@@ -132,7 +132,7 @@ private class AndroidListenerSystem(private val context: Context, private val co
             NotificationListenerService.requestUnbind(component)
             Log.i(TAG, "Requesting a listener unbind")
         } catch (denied: SecurityException) {
-            Log.w(TAG, "Unbind was denied", denied)
+            Log.w(TAG, "Unbind was denied (${denied.javaClass.simpleName})")
         }
     }
 }

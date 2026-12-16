@@ -79,6 +79,14 @@ class WatchContentMappingTest {
     }
 
     @Test
+    fun `a link the phone refuses is not handed to the watch to open`() {
+        val spoof = TapAction.DeepLink("https://evil.example\\@bank.example/")
+        val item = mapped(WatchItem(null, "mdi:web", actions = listOf(spoof), run = WatchRun.WATCH_FIRST))
+
+        assertNull(item.open)
+    }
+
+    @Test
     fun `an item that remembers the place reads it on the watch, unless something in it needs the phone`() {
         val remember = system(SystemActionType.REMEMBER_PLACE)
         val alone = WatchItem(null, null, actions = listOf(remember), run = WatchRun.PHONE_SCREEN)

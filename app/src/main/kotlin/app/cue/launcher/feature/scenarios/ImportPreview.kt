@@ -172,12 +172,17 @@ private fun IncompleteRow(entry: ImportEntry, modifier: Modifier = Modifier) {
 
 @Composable
 private fun RejectedRow(rejected: RejectedScenario, modifier: Modifier = Modifier) {
+    // A line of its own per defect: previewText flattens line breaks, so one joined detail would run
+    // the defects together.
     ImportDetailRow(
         title = rejected.name ?: rejected.id ?: stringResource(R.string.import_scenario_unnamed),
-
-        detail = rejected.defects.map { defect -> previewText(defectText(defect)) }.joinToString(separator = "\n"),
+        detail = null,
         modifier = modifier,
-    )
+    ) {
+        rejected.defects.forEach { defect ->
+            ImportSupportingLine(previewText(defectText(defect)), maxLines = Int.MAX_VALUE)
+        }
+    }
 }
 
 private const val KEY_HEADER = "header"

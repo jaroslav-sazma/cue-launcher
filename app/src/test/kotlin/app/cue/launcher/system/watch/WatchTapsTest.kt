@@ -309,7 +309,7 @@ class WatchTapsTest {
         val token = tokens.issue(door)
 
         assertEquals(token, WatchOpenLink.tokenOf("cue", "app.cue.launcher", WatchOpenLink.PATH, "t=$token"))
-        assertEquals(door, tokens.redeem(token))
+        assertEquals(door, tokens.redeem(token)?.item)
         assertNull(tokens.redeem(token)) { "a token is good for one use" }
 
         val late = tokens.issue(door)
@@ -326,7 +326,21 @@ class WatchTapsTest {
         assertEquals(issued.size, issued.toSet().size)
         assertNotEquals(issued[0], issued[1])
         assertNull(tokens.redeem(issued.first())) { "the oldest outstanding token makes way" }
-        assertTrue(tokens.redeem(issued.last()) == WatchOpenItem("door", 19, null))
+        assertTrue(tokens.redeem(issued.last())?.item == WatchOpenItem("door", 19, null))
+    }
+
+    @Test
+    fun `a redeemed token keeps counting down its minute for the wait that follows`() {
+        var now = 1_000L
+        val tokens = WatchOpenTokens(clock = { now })
+        val token = tokens.issue(WatchOpenItem("door", 2, "k"))
+
+        now += 45_000L
+        val open = tokens.redeem(token)!!
+        assertEquals(15_000L, open.remainingMillis(now))
+        assertEquals(1L, open.remainingMillis(now + 14_999L))
+        assertEquals(0L, open.remainingMillis(now + 15_000L)) { "the minute ends for the unlock too" }
+        assertEquals(0L, open.remainingMillis(now + 30 * 60_000L)) { "an unlock much later runs nothing" }
     }
 
     @Test

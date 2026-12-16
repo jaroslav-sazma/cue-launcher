@@ -103,6 +103,9 @@ data class WifiState(
     val connected: Boolean,
     val ssid: String? = null,
     val bssid: String? = null,
+    // The platform's handle of the one Wi-Fi network the phone is on — never of a VPN over it, and
+    // none while two are up. A new one with every network joined.
+    val networkHandle: Long? = null,
 )
 
 enum class StateAspect { CLOCK, POWER, AUDIO, BLUETOOTH, WIFI, RINGER, CALENDAR, MEDIA, HA, MAC, VAULT }

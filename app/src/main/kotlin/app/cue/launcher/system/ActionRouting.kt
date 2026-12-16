@@ -142,17 +142,11 @@ private fun activityRoute(action: TapAction.ActivityLaunch): ActionRoute {
 // Home Assistant hands out, and the only one that carries a target package and extras.
 private fun deepLinkRoute(uri: String): ActionRoute {
     val target = uri.nonBlank() ?: return ActionRoute.Malformed
-    return when (schemeOf(target)?.lowercase()) {
-        FILE_SCHEME -> ActionRoute.Malformed
-        INTENT_SCHEME, ANDROID_APP_SCHEME -> ActionRoute.IntentUri(target)
+    return when {
+        !linkDataAllowed(target) -> ActionRoute.Malformed
+        schemeOf(target)?.lowercase() in SERIALIZED_INTENT_SCHEMES -> ActionRoute.IntentUri(target)
         else -> ActionRoute.ViewUri(target)
     }
-}
-
-private fun schemeOf(uri: String): String? {
-    val colon = uri.indexOf(':')
-    if (colon <= 0) return null
-    return uri.take(colon).takeIf { scheme -> scheme.all { it.isLetterOrDigit() || it in SCHEME_CHARS } }
 }
 
 private fun pair(first: String, second: String): Pair<String, String>? {
@@ -163,10 +157,4 @@ private fun pair(first: String, second: String): Pair<String, String>? {
 
 private fun String.nonBlank(): String? = trim().takeIf { it.isNotEmpty() }
 
-internal const val FILE_SCHEME = "file"
-
-private const val INTENT_SCHEME = "intent"
-
-private const val ANDROID_APP_SCHEME = "android-app"
-
-private const val SCHEME_CHARS = "+-."
+private val SERIALIZED_INTENT_SCHEMES = setOf("intent", "android-app")

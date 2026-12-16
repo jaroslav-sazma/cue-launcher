@@ -21,6 +21,22 @@ class HomeGuardTest {
     }
 
     @Test
+    fun `a start whose extras cannot be unparcelled reads as one without extras`() {
+        val extras = mapOf(PRESSED_AT_EXTRA to 5L, RESCUE_EXTRA to true)
+        val read = homeStartExtrasOf(
+            long = { name, default -> extras[name] as? Long ?: default },
+            flag = { name, default -> extras[name] as? Boolean ?: default },
+        )
+        val corrupt = homeStartExtrasOf(
+            long = { _, _ -> throw IllegalStateException("malformed parcel") },
+            flag = { _, default -> default },
+        )
+
+        assertEquals(HomeStartExtras(pressedAt = 5, rescue = true), read)
+        assertEquals(HomeStartExtras(), corrupt)
+    }
+
+    @Test
     fun `2x Home is two presses, each opening the launcher`() {
         val guard = consented()
         guard.window(NETFLIX, NETFLIX_ACTIVITY)

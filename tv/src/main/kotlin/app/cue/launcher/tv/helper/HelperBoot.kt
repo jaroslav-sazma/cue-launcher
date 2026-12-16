@@ -75,7 +75,9 @@ class HelperBootWorker(
 
     override suspend fun doWork(): Result {
         val starter = HelperStarter.of(adb, link, build)
-        HelperBoot(settings, link, starter::start, receiver) { what, failure -> Log.w(TAG, what, failure) }
+        HelperBoot(settings, link, starter::start, receiver) { what, failure ->
+            Log.w(TAG, "$what (${failure.javaClass.simpleName})")
+        }
             .run(applicationContext.isMainProfile())
         return Result.success()
     }

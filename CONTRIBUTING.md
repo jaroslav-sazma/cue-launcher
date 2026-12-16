@@ -84,11 +84,12 @@ this file's `adb -e` commands then take `adb -s <serial>` instead, with the seri
 ### Before a pull request
 
 Run `./gradlew test detekt lintRelease :engine:lint :wearcontract:lint` and
-`./gradlew verifyDebugMergedManifest licensee`, with `verifyReleaseDependencyFloors` when a
-dependency changed, and those of the other checks under [Tests and checks](#tests-and-checks) that
-the change touches. Check both locales as [Translations](#translations) asks, review the README and
-this file as [Documentation](#documentation) describes, and write the commits and the pull request
-as [Commits and pull requests](#commits-and-pull-requests) asks.
+`./gradlew verifyDebugMergedManifest verifyReleaseMergedManifest licensee`, with
+`verifyReleaseDependencyFloors` when a dependency changed, and those of the other checks under
+[Tests and checks](#tests-and-checks) that the change touches. Check both locales as
+[Translations](#translations) asks, review the README and this file as
+[Documentation](#documentation) describes, and write the commits and the pull request as
+[Commits and pull requests](#commits-and-pull-requests) asks.
 
 ---
 
@@ -256,15 +257,15 @@ What the modules' build scripts have in common lives in seven convention plugins
 a build that `settings.gradle.kts` includes: `cue.jvm-target` sets the bytecode level of every
 module (`CUE_JVM_TARGET`), `cue.detekt` applies detekt with `config/detekt/detekt.yml` and pins its
 `jvmTarget`, `cue.junit5` runs the unit tests on JUnit Jupiter and adds its libraries,
-`cue.manifest-verify` adds the merged manifest check of the three apps, each keeping its allowlist
-in its own build script, and of the release too for an app that names what its release must not
-carry (`forbiddenInRelease`, the watch app's benchmark seed), `cue.dependency-floors` turns an app's
-dependency floors into constraints and checks that each still raises something, `cue.license-assets`
-packages `LICENSE`, `NOTICE` and `LICENSES/` into the three apps' assets, where the phone's and the
-TV's lists of licenses read them, and `cue.watchface` generates the watch face from
-`watchface/design/` (see [The watch face](#the-watch-face)). They take their versions from
-`gradle/libs.versions.toml`, as the modules do; whatever only one module needs stays in its build
-script. `build-logic/` has unit tests of its own, the watch face generator's, which the root
+`cue.manifest-verify` adds the merged manifest checks of the three apps' debug and release builds,
+each app keeping its allowlist and what its release must not carry (`forbiddenInRelease`) in its own
+build script, `cue.dependency-floors` turns an app's dependency floors into constraints and checks
+that each still raises something, `cue.license-assets` packages `LICENSE`, `NOTICE` and `LICENSES/`
+into the three apps' assets, where the phone's and the TV's lists of licenses read them, and
+`cue.watchface` generates the watch face from `watchface/design/` (see
+[The watch face](#the-watch-face)). They take their versions from `gradle/libs.versions.toml`, as
+the modules do; whatever only one module needs stays in its build script. `build-logic/` has unit
+tests of its own, the watch face generator's and the merged manifest check's, which the root
 project's `test` runs along with every module's.
 
 ### Repository layout
@@ -1890,7 +1891,8 @@ bridge protocol is, and lives here too.
 ./gradlew lintRelease                     # Android lint on the release variant, every app
 ./gradlew :engine:lint                    # Android lint on the shared engine, a JVM module
 ./gradlew :wearcontract:lint              # the same on the phone↔watch protocol, a JVM module
-./gradlew verifyDebugMergedManifest       # no library starts code of its own, in any app
+./gradlew verifyDebugMergedManifest       # no library starts code of its own, no open export or live boot receiver, in any app
+./gradlew verifyReleaseMergedManifest     # the same, and the release is not debuggable, not backed up and carries no debug-only component
 ./gradlew verifyReleaseDependencyFloors   # every dependency floor still raises something
 ./gradlew licensee                        # every library's license has its text in LICENSES/
 scripts/background-audit.sh               # on an emulator: nothing may run behind the home screen
@@ -1971,38 +1973,46 @@ the one to audit.
 be checked by hand from the Actions tab (*Run workflow*):
 
 ```bash
-./gradlew assembleDebug assembleRelease lintRelease :engine:lint :wearcontract:lint test detekt verifyDebugMergedManifest verifyReleaseDependencyFloors licensee
+./gradlew assembleDebug assembleRelease lintRelease :engine:lint :wearcontract:lint test detekt verifyDebugMergedManifest verifyReleaseMergedManifest verifyReleaseDependencyFloors licensee
 ```
 
 The release build is in there on purpose: R8 and resource shrinking only happen in release, and a
 missing keep rule breaks the release build while the debug build stays green. It comes out unsigned
 and goes nowhere — CI never publishes anything; a release is the separate, manual step under
-[Publishing a release](#publishing-a-release). `verifyDebugMergedManifest` fails when a library
-brings a provider or startup initializer into the merged manifest outside the allowlist in
-`app/build.gradle.kts`; the TV launcher's own, in `tv/build.gradle.kts`, also fails on a boot
-receiver that is not declared disabled and on a component exported without a permission other than
-its home screen, and `TvManifestTest` holds what its source manifest removes. The watch app also has
-a `verifyReleaseMergedManifest`, which its release packaging and `check` depend on, so
-`assembleRelease` runs it: besides its allowlist it fails when the release's merged manifest carries
-a component `forbiddenInRelease` in `watch/build.gradle.kts` names — the benchmark builds'
-`BenchmarkSeedReceiver`. `verifyReleaseDependencyFloors` fails when a floor in the
-`dependencyFloors` block of `app/build.gradle.kts` no longer raises anything, because the libraries
-that bring the module ask for that release themselves or no longer bring it, so a floor goes with
-the update that made it pointless. `licensee` (the Licensee plugin) reads the license every library
-in each app declares and fails on any outside the allowed list in the same files, which hold exactly
-the licenses whose texts are in `LICENSES/` — so a dependency update that switches license, or pulls
-in a library under a new one, cannot slip through. All three are named on their own because `check`
-would pull in the screenshot tests as well. Lint fails the build on any error in any app, and its
-security checks (unsafe intent launches, mutable pending intents, receivers without an export flag,
-trust-all TLS, backup rules, among others) are promoted to errors. The shared `:engine` and
-`:wearcontract`, JVM modules without variants, have no `lintRelease`: `:engine:lint` and
-`:wearcontract:lint` check their sources with lint's default severities, and fail on any error just
-the same, while an app's lint sees them only as compiled jars, through checks that read bytecode,
-trust-all TLS among them. There is no lint baseline: an error is fixed, or suppressed at the line
-with the reason next to it, never hidden in bulk. Warnings stay visible in the report; the ones a
-security reader will look for — the exported `HaEventReceiver` and cleartext traffic — are
-deliberate and explained in `SECURITY.md` and `docs/security-audit.md`. Screenshot tests run too but
-do not block yet, until rendering on Linux and macOS is known to match.
+[Publishing a release](#publishing-a-release). `verifyDebugMergedManifest` and
+`verifyReleaseMergedManifest` check each app's merged manifest against the `mergedManifest` block of
+its build script — `app/build.gradle.kts`, `tv/build.gradle.kts`, `watch/build.gradle.kts`: they
+fail when a library brings a provider or startup initializer outside the allowlist, and when any
+component, the app's own as much as a library's, is a boot receiver that is not declared disabled or
+is exported without a permission outside `allowedExported` — an `exported` given as a resource
+reference counts as `true`. `allowedExported` names every entry another app must reach — in the
+phone launcher its home screen, *Send to Mac*, the watch's link, the Data Layer service, the two
+Bluetooth receivers and `HaEventReceiver`, plus the debug build's Compose `PreviewActivity`, which
+Android Studio starts to run a preview on a device. `BootManifestTest` and `TvManifestTest` hold
+what the source manifests remove. The release's check also fails when its merged manifest is
+debuggable, by `true` or a resource reference, leaves `android:allowBackup` anything but `false`, or
+carries a component `forbiddenInRelease` names — the phone's bridge fixtures and `PreviewActivity`,
+the watch app's `WidgetPreviewReceiver` and the benchmark builds' `BenchmarkSeedReceiver`; each
+app's release packaging and `check` depend on it, so `assembleRelease` runs it as well. It reads
+only the merged manifest, so it needs no signing key.
+`verifyReleaseDependencyFloors` fails when a floor in the `dependencyFloors` block of
+`app/build.gradle.kts` no longer raises anything, because the libraries that bring the module ask
+for that release themselves or no longer bring it, so a floor goes with the update that made it
+pointless. `licensee` (the Licensee plugin) reads the license every library in each app declares and
+fails on any outside the allowed list in the same files, which hold exactly the licenses whose texts
+are in `LICENSES/` — so a dependency update that switches license, or pulls in a library under a new
+one, cannot slip through. All of them are named on their own because `check` would pull in the
+screenshot tests as well. Lint fails the build on any error in any app, and its security checks
+(unsafe intent launches, mutable pending intents, receivers without an export flag, trust-all TLS,
+backup rules, among others) are promoted to errors. The shared `:engine` and `:wearcontract`, JVM
+modules without variants, have no `lintRelease`: `:engine:lint` and `:wearcontract:lint` check their
+sources with lint's default severities, and fail on any error just the same, while an app's lint
+sees them only as compiled jars, through checks that read bytecode, trust-all TLS among them. There
+is no lint baseline: an error is fixed, or suppressed at the line with the reason next to it, never
+hidden in bulk. Warnings stay visible in the report; the ones a security reader will look for — the
+exported `HaEventReceiver` and cleartext traffic — are deliberate and explained in `SECURITY.md` and
+`docs/security-audit.md`. Screenshot tests run too but do not block yet, until rendering on Linux
+and macOS is known to match.
 
 A second job, beside the build, runs in a `python:3.9-slim` container pinned by digest, because 3.9
 is the oldest Python the vault format's reference script supports: it installs the script's pinned
@@ -2012,11 +2022,12 @@ Gradle and takes seconds. `renovate.json` lets the image take digest updates onl
 Python.
 
 On `main` another job submits the resolved dependency graph to GitHub, which is what lets Dependabot
-alerts see vulnerable libraries in a Gradle project. Renovate (`renovate.json`) proposes the updates
-themselves and opens an update with a `security` label as soon as an advisory names a version in
-use. Every action in the workflow is pinned as [When the build changes](#when-the-build-changes)
-describes. The workflow's token is read-only, except for the dependency job, which needs to write
-the graph.
+alerts see vulnerable libraries in a Gradle project: the release runtime classpath of the phone, TV
+and watch launchers, which takes in the modules they share; the watch face has no code and nothing
+to submit. Renovate (`renovate.json`) proposes the updates themselves and opens an update with a
+`security` label as soon as an advisory names a version in use. Every action in the workflow is
+pinned as [When the build changes](#when-the-build-changes) describes. The workflow's token is
+read-only, except for the dependency job, which needs to write the graph.
 
 ---
 
@@ -2077,12 +2088,12 @@ What has to follow a change to the build, and when:
 | A dependency update — a Renovate pull request or by hand | CI green, release build included. After a Compose BOM, AGP, Kotlin or R8 update, also run the release APK on a device: a keep-rule problem can compile and only fail at runtime. Regenerate the baseline profile when Compose or anything on the startup path moved. After a Compose BOM update, check that foundation's `ContentInViewNode` still animates with `BringIntoViewSpec.scrollAnimationSpec`: the TV rows' held-arrow jump (`PinnedLeftSpec`) overrides that deprecated member, and once foundation stops reading it the rows glide on every press without any error. A Kotlin update goes in only together with a Metro release that has an adapter for that Kotlin version (Metro is a compiler plugin), and only once Room's codegen is seen to run under it with KSP: the `*Dao_Impl` classes have to be in the APK. |
 | An update of the watch face validator (`watchFaceValidator`) | The `:watch` build checks the validator jar's SHA-256 before running it, so a new version fails until `watchFaceValidatorSha256` in `gradle/libs.versions.toml` is restated: take the jar's SHA-256 from the Gradle cache (`shasum -a 256`) and check its SHA-1 against the `.sha1` Google Maven publishes beside it (`https://dl.google.com/dl/android/maven2/com/google/android/wearable/watchface/validator/validator-push-cli/<version>/`). |
 | An advisory on a library the app gets only through another | When the library that brings it has no release with the fix yet, a line `floor(module, first fixed version, because = advisory)` in the `dependencyFloors` block of `app/build.gradle.kts` raises it: the plugin `cue.dependency-floors` turns it into a dependency constraint, and `./gradlew :app:dependencyInsight --configuration releaseRuntimeClasspath --dependency <module>` shows the result. The floor names the first fixed release, not the newest, so nothing has to keep it current. Whether the release APK was exposed — R8 may have stripped the affected classes, the mapping in `app/build/outputs/mapping/release/` tells — goes into `docs/security-audit.md`. `verifyReleaseDependencyFloors` fails as soon as the libraries ask for that release themselves or stop bringing the module, typically on the Renovate pull request that updates them; the floor and the audit's note are removed then. |
-| A new library | `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` shows what it pulls in. Nothing that reports anywhere — analytics, crash reporting, ads — belongs in the app, and of Google Play services only `play-services-wearable`, for the Data Layer to the watch, with the libraries it brings: each is allowed by exact version in the `licensee` blocks of `:app` and `:watch`, on the strength of the additional permission in `NOTICE`, which names them, and `:app`'s `LicenseNoticesTest` checks that `NOTICE` names every one `:app` pins and that `:watch` pins the same ones at the same versions — it compares only these Play services pins, not the rest of the two blocks. A provider or startup initializer such a library adds to start itself fails `check` until it is removed in the manifest or allowlisted, and no library may bring a boot receiver or the boot permission into the phone launcher, which `BootManifestTest` holds; in `:tv` a boot receiver a library brings has to stay declared disabled, which its `verifyDebugMergedManifest` holds. If it talks to the network, `PRIVACY.md`, `SECURITY.md` and the audit change with it. If it needs keep rules its own artifact does not ship, they go into `app/proguard-rules.pro`, `tv/proguard-rules.pro` for the TV launcher or `watch/proguard-rules.pro` for the watch app, with the reason. Its license goes into `NOTICE`, and its license text into `LICENSES/` and the phone and TV launchers' lists of licenses (`LicenseNotice` in `:app` and in `:tv`, with its title and covers line in both languages) if it is not there yet; each of the two `LicenseNoticesTest`s keeps its list and `LICENSES/` in step. The watch app has no such list: it packages every text in `LICENSES/` as it is (`cue.license-assets`). A license that is new to the project fails `licensee` until it is added to the `licensee` block in `app/build.gradle.kts` together with its text, in `tv/build.gradle.kts` too when the TV launcher uses the library, and in `watch/build.gradle.kts` when the watch app does — its `licensee` block allows only Apache-2.0, MIT and BSD-3-Clause besides the Play services libraries it pins. |
+| A new library | `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` shows what it pulls in. Nothing that reports anywhere — analytics, crash reporting, ads — belongs in the app, and of Google Play services only `play-services-wearable`, for the Data Layer to the watch, with the libraries it brings: each is allowed by exact version in the `licensee` blocks of `:app` and `:watch`, on the strength of the additional permission in `NOTICE`, which names them, and `:app`'s `LicenseNoticesTest` checks that `NOTICE` names every one `:app` pins and that `:watch` pins the same ones at the same versions — it compares only these Play services pins, not the rest of the two blocks. A provider or startup initializer such a library adds to start itself, or a component it exports without a permission, fails `check` in every app until it is removed in the manifest or allowlisted in the app's `mergedManifest` block; no library may bring a boot receiver or the boot permission into the phone launcher, which `BootManifestTest` holds, and in `:tv` and `:watch` a boot receiver a library brings has to stay declared disabled, which their merged manifest checks hold. If it talks to the network, `PRIVACY.md`, `SECURITY.md` and the audit change with it. If it needs keep rules its own artifact does not ship, they go into `app/proguard-rules.pro`, `tv/proguard-rules.pro` for the TV launcher or `watch/proguard-rules.pro` for the watch app, with the reason. Its license goes into `NOTICE`, and its license text into `LICENSES/` and the phone and TV launchers' lists of licenses (`LicenseNotice` in `:app` and in `:tv`, with its title and covers line in both languages) if it is not there yet; each of the two `LicenseNoticesTest`s keeps its list and `LICENSES/` in step. The watch app has no such list: it packages every text in `LICENSES/` as it is (`cue.license-assets`). A license that is new to the project fails `licensee` until it is added to the `licensee` block in `app/build.gradle.kts` together with its text, in `tv/build.gradle.kts` too when the TV launcher uses the library, and in `watch/build.gradle.kts` when the watch app does — its `licensee` block allows only Apache-2.0, MIT and BSD-3-Clause besides the Play services libraries it pins. |
 | `compileSdk`, `compileSdkMinor` or build-tools | The `packages:` line in **both** jobs of `ci.yml` installs the same platform and build-tools. |
 | The JDK | `./gradlew updateDaemonJvm --jvm-version=<n>`, `CUE_JVM_TARGET` in `build-logic/` — the bytecode level of every module and detekt's `jvmTarget` — and `java-version` in both CI jobs move together. detekt 1.23.8 cannot run on JVM 25 or newer. Renovate does not propose a new major JDK, so the move is always made by hand. |
 | The Gradle version | `./gradlew wrapper --gradle-version <x> --gradle-distribution-sha256-sum <sum>`, with the sum from [gradle.org/release-checksums](https://gradle.org/release-checksums) — the task refuses to drop the `distributionSha256Sum` that pins the download — and then `./gradlew wrapper` once more, so that the new version writes its own `gradle-wrapper.jar` and scripts. Never a hand edit of the URL; a Renovate pull request does exactly that and leaves the old jar behind. |
 | A Room entity or DAO query that changes the schema | The database version goes up, a migration comes with it, and the schema exported into `app/schemas/` is committed. A user's database is never thrown away. The TV launcher's Continue database holds the titles the user hid there and the YouTube history, and follows the same rule, its schema in `tv/schemas/`; a new version adds its step to `ContinueMigrationTest` (see [TV background switches](#tv-background-switches)), which runs the migrations on a real SQLite file built from the exported schemas. Its News database is a cache the next refresh fills again: its version goes up, it starts empty — the titles hidden from News, which live beside the cache and go with their shows, included — and its schema in `tv/schemas/` is committed with it. |
-| The manifest — a permission, a component, an intent filter, an `exported` flag | `SECURITY.md` (the threat model), `docs/security-audit.md` (entry points, permissions), `PRIVACY.md` when data flows change, and the README's [Permissions](README.md#permissions) table. |
+| The manifest — a permission, a component, an intent filter, an `exported` flag | `SECURITY.md` (the threat model), `docs/security-audit.md` (entry points, permissions), `PRIVACY.md` when data flows change, and the README's [Permissions](README.md#permissions) table. A component exported without a permission goes into `allowedExported` in the app's `mergedManifest` block, or the merged manifest check fails; every debug-only component goes into `forbiddenInRelease`, which keeps it out of the release — nothing fails when one is forgotten there. |
 | A GitHub Action, new or updated | Pinned to a full commit hash with the version as a comment, because a tag can be moved to other code and a commit cannot; Renovate keeps existing pins current. `gradle/actions` is held on v5 on purpose: from v6 its caching is a proprietary component under Gradle's own terms of use, and `renovate.json` keeps it below 6. |
 | Startup or the first interactions | Regenerate the baseline profiles, see below — the phone's with `:app:generateBaselineProfile`, the TV's with `:tv:generateBaselineProfile`, the watch app's with `:watch:generateBaselineProfile`, also after a change to its stack's screens or to the seed of `watch/src/benchmark`. Over the TV's stress set, `build/tv-seed/suite.sh` stays within the budgets under [TV performance](#tv-performance). |
 | What the TV's helper and launcher say to each other — `HelperProtocol`, `HelperArgs`, the provider's calls | `HelperProtocol.VERSION` goes up; no older counterpart is ever served (see [TV background switches](#tv-background-switches)). A new class the helper runs joins the list in `HelperClassesTest`, which keeps coroutines, Metro and Compose out of them, and the entry point and its lock field stay kept in `tv/proguard-rules.pro`. A change to what the helper reads or may do updates `SECURITY.md`, `PRIVACY.md` and the audit. |
@@ -2101,8 +2112,9 @@ What has to follow a change to the build, and when:
 
 The release build is minified and shrunk by R8, and it carries the baseline profile — it behaves
 differently from the debug build, so anything meant for real use is worth testing in this form. It
-also strips verbose, debug and info logging (`app/proguard-rules.pro`); warnings and errors stay so
-that a bug report still says what went wrong.
+also strips verbose, debug and info logging, through the same rule in the `proguard-rules.pro` of
+`app/`, `tv/` and `watch/`; warnings and errors stay so that a bug report still says what went
+wrong.
 
 Two settings shape what gets published. The APK carries no dependency list: by default AGP embeds
 one encrypted with Google's key, which nobody else can read and which stands between a published APK

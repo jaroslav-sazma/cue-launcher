@@ -34,7 +34,7 @@ internal suspend fun readLicenseNotice(assets: AssetManager, notice: LicenseNoti
         try {
             reflowLicense(assets.open("$LICENSE_ASSET_DIR/${notice.asset}").bufferedReader().use { it.readText() })
         } catch (failure: IOException) {
-            Log.w(TAG, "The license text ${notice.asset} cannot be read", failure)
+            Log.w(TAG, "The license text ${notice.asset} cannot be read (${failure.javaClass.simpleName})")
             null
         }
     }

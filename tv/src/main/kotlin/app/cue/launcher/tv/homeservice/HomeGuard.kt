@@ -18,6 +18,28 @@ internal const val IN_CUE_EXTRA = "cue.in_cue"
 // own time tells 2× Home from presses seconds apart.
 internal const val PRESSED_AT_EXTRA = "cue.pressed_at"
 
+internal data class HomeStartExtras(val pressedAt: Long = 0L, val rescue: Boolean = false, val inCue: Boolean = false)
+
+internal fun homeStartExtrasOf(intent: Intent): HomeStartExtras =
+    homeStartExtrasOf(intent::getLongExtra, intent::getBooleanExtra)
+
+// Trap: the screen is exported, so any app can start it with extras of its own. Reading one unparcels
+// the bundle, and while values of unknown classes stay lazy, a malformed parcel throws
+// (BadParcelableException); such a start reads as one without extras rather than ending the launcher.
+@Suppress("TooGenericExceptionCaught")
+internal fun homeStartExtrasOf(
+    long: (String, Long) -> Long,
+    flag: (String, Boolean) -> Boolean,
+): HomeStartExtras = try {
+    HomeStartExtras(
+        pressedAt = long(PRESSED_AT_EXTRA, 0L),
+        rescue = flag(RESCUE_EXTRA, false),
+        inCue = flag(IN_CUE_EXTRA, false),
+    )
+} catch (_: RuntimeException) {
+    HomeStartExtras()
+}
+
 // The time a Home start counts at: its press's, never later than now; without one, its arrival's.
 internal fun pressTimeOf(pressedAt: Long, nowMillis: Long): Long =
     if (pressedAt in 1..nowMillis) pressedAt else nowMillis

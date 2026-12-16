@@ -55,6 +55,14 @@ class WearCodecTest {
     }
 
     @Test
+    fun `an unknown member nested far deeper than any stack is skipped without overflowing it`() {
+        val deep = "[".repeat(100_000) + "]".repeat(100_000)
+        val payload = """{"protocolVersion":1,"x":$deep,"versionCode":14}""".encodeToByteArray()
+
+        assertEquals(HelloReply(1, 14), WearCodec.decode(HelloReply.serializer(), payload))
+    }
+
+    @Test
     fun `a hello request is answered with this side's version, anything else not at all`() {
         val request = WearCodec.encode(HelloRequest.serializer(), HelloRequest(versionCode = 13))
 

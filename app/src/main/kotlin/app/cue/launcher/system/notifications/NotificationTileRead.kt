@@ -34,7 +34,7 @@ private val PROGRESS_TEMPLATE: String = Notification.ProgressStyle::class.java.n
 
 private fun recoveredStyle(context: Context, notification: Notification): Notification.Style? =
     runCatching { Notification.Builder.recoverBuilder(context, notification).style }
-        .onFailure { Log.w(NOTIFICATION_LISTENER_TAG, "The notification style cannot be read", it) }
+        .onFailure { Log.w(NOTIFICATION_LISTENER_TAG, "The style cannot be read: ${it.javaClass.simpleName}") }
         .getOrNull()
 
 private fun Notification.ProgressStyle.toTileProgress(): TileProgress = TileProgress(

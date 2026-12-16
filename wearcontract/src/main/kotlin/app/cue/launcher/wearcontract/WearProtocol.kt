@@ -1,5 +1,6 @@
 package app.cue.launcher.wearcontract
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -59,12 +60,18 @@ fun compatibilityWith(peerProtocolVersion: Int): PeerCompatibility = when {
 object WearCodec {
 
     // encodeDefaults, or a protocolVersion left at its default would not be written at all, and the
-    // reader would take its own version for the sender's.
+    // reader would take its own version for the sender's. The nesting limit is defence in depth: no
+    // message carries a JsonElement, and what a message does not know is skipped without recursion,
+    // so today nothing a payload holds can reach it.
+    @OptIn(ExperimentalSerializationApi::class)
     private val json = Json {
         ignoreUnknownKeys = true
         explicitNulls = false
         encodeDefaults = true
+        maxNestingDepth = MAX_NESTING
     }
+
+    private const val MAX_NESTING = 64
 
     fun <T> encode(serializer: KSerializer<T>, value: T): ByteArray =
         json.encodeToString(serializer, value).encodeToByteArray()

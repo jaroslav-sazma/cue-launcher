@@ -40,11 +40,16 @@ interface SafeHost {
     // The vault's one timer, for ForegroundSession.run() alone: with the home screen started an
     // unlock locks right at its limit, re-armed whenever the session changes. Everywhere else the
     // expiry stays a lazy check. The elapsed clock counts deep sleep and delay() does not, so the
-    // delay never ends before the limit.
+    // delay ends at the limit or later — but rounding can still end it a millisecond early, so the
+    // clock is read again after every pass.
     suspend fun lockWhenDue(nowElapsed: () -> Long) {
         session.collectLatest { open ->
             if (open != null) {
-                delay(open.remainingMillis(nowElapsed()))
+                var remaining = open.remainingMillis(nowElapsed())
+                while (remaining > 0) {
+                    delay(remaining)
+                    remaining = open.remainingMillis(nowElapsed())
+                }
                 lockIfExpired(nowElapsed())
             }
         }
@@ -127,6 +132,11 @@ internal object OpenSafe {
 
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
+    // The package manager's calls run outside the session's lock, so an open and a close can race to
+    // them; one at a time, each reading the session only once it holds this lock, the last one leaves
+    // the component as the session is.
+    private val toggles = Any()
+
     fun open(context: Context, session: SafeSession) {
         val reads = SafeReads(session.content)
         val previous = synchronized(this) {
@@ -136,7 +146,7 @@ internal object OpenSafe {
             }
         }
         previous?.reads?.close()
-        setProviderEnabled(context, true)
+        followSession(context)
     }
 
     // With reads, only the session they belong to: a read that failed late must not lock a newer one.
@@ -147,8 +157,8 @@ internal object OpenSafe {
                 sessions.value = null
             }
         } ?: return
-        setProviderEnabled(context, false)
         closing.reads.close()
+        followSession(context)
     }
 
     fun update(transform: (SafeSession) -> SafeSession) = synchronized(this) {
@@ -176,8 +186,12 @@ internal object OpenSafe {
 
     // For a provider the system created in a process without a session: one that died unlocked left
     // the component enabled.
-    fun disableIfLocked(context: Context) {
+    fun disableIfLocked(context: Context) = synchronized(toggles) {
         if (synchronized(this) { opened } == null) setProviderEnabled(context, false)
+    }
+
+    private fun followSession(context: Context) = synchronized(toggles) {
+        setProviderEnabled(context, synchronized(this) { opened != null })
     }
 
     // The roots for the document UI's list of places, the whole authority for a folder still on screen.

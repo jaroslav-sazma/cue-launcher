@@ -88,5 +88,9 @@ class KeystoreCipher(private val alias: String, private val tag: String) {
 }
 
 // What a pasted or typed key is stored as: trimmed, and nothing at all when it is blank or carries
-// whitespace inside, which no RapidAPI key does.
-fun normalizedNewsKey(input: String): String? = input.trim().takeIf { it.isNotEmpty() && it.none(Char::isWhitespace) }
+// anything but printable ASCII without spaces, which no key of either provider does and which a
+// header could not carry.
+fun normalizedNewsKey(input: String): String? =
+    input.trim().takeIf { key -> key.isNotEmpty() && key.all { it in NEWS_KEY_CHARS } }
+
+private val NEWS_KEY_CHARS = '!'..'~'

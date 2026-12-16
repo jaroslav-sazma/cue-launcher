@@ -237,7 +237,7 @@ internal fun newsInputOf(
 private suspend fun neverFetched(database: NewsDatabase): Boolean = try {
     database.news().coverage().isEmpty()
 } catch (failure: SQLException) {
-    Log.w(TAG, "The News cache could not be read", failure)
+    Log.w(TAG, "The News cache could not be read (${failure.javaClass.simpleName})")
     false
 }
 

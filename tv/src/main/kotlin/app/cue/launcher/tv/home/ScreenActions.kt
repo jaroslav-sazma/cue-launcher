@@ -54,7 +54,7 @@ internal class ScreenActions(
             try {
                 settings.updateDock(edit)
             } catch (failure: IOException) {
-                Log.w(TAG, "The dock could not be stored", failure)
+                Log.w(TAG, "The dock could not be stored (${failure.javaClass.simpleName})")
             }
         }
     }
@@ -68,7 +68,7 @@ internal class ScreenActions(
             try {
                 settings.setAccent(rgb)
             } catch (failure: IOException) {
-                Log.w(TAG, "The accent could not be stored", failure)
+                Log.w(TAG, "The accent could not be stored (${failure.javaClass.simpleName})")
             }
         }
     }
@@ -80,7 +80,7 @@ internal class ScreenActions(
             val saved = try {
                 settings.setNewsKey(key)
             } catch (failure: IOException) {
-                Log.w(TAG, "The API key could not be stored", failure)
+                Log.w(TAG, "The API key could not be stored (${failure.javaClass.simpleName})")
                 NewsKeySave.Failed
             }
             if (saved != NewsKeySave.Failed) {
@@ -96,7 +96,7 @@ internal class ScreenActions(
             try {
                 settings.setNewsGenre(genre)
             } catch (failure: IOException) {
-                Log.w(TAG, "The genre could not be stored", failure)
+                Log.w(TAG, "The genre could not be stored (${failure.javaClass.simpleName})")
             }
         }
     }
@@ -108,7 +108,7 @@ internal class ScreenActions(
                 settings.setNewsCountry(country)
                 if (refresh) scheduler.refreshNow()
             } catch (failure: IOException) {
-                Log.w(TAG, "The catalogue country could not be stored", failure)
+                Log.w(TAG, "The catalogue country could not be stored (${failure.javaClass.simpleName})")
             }
         }
     }
@@ -120,7 +120,7 @@ internal class ScreenActions(
                 scheduler.cancel()
                 true
             } catch (failure: IOException) {
-                Log.w(TAG, "The API key could not be removed", failure)
+                Log.w(TAG, "The API key could not be removed (${failure.javaClass.simpleName})")
                 false
             }
             done(removed)
@@ -148,7 +148,7 @@ internal class ScreenScenes(
             try {
                 change()
             } catch (failure: IOException) {
-                Log.w(TAG, "The scene could not be $what", failure)
+                Log.w(TAG, "The scene could not be $what (${failure.javaClass.simpleName})")
             }
         }
     }
@@ -172,7 +172,7 @@ private class ScreenTitleActions(
             try {
                 hiddenContinue.hide(HiddenContinueEntity(item.key, item.lastEngagementMillis))
             } catch (failure: SQLException) {
-                Log.w(TAG, "The hidden title could not be stored", failure)
+                Log.w(TAG, "The hidden title could not be stored (${failure.javaClass.simpleName})")
             }
         }
     }
@@ -182,7 +182,7 @@ private class ScreenTitleActions(
             try {
                 newsDatabase.hidden().hide(NewsHiddenEntity(showId))
             } catch (failure: SQLException) {
-                Log.w(TAG, "The hidden title could not be stored", failure)
+                Log.w(TAG, "The hidden title could not be stored (${failure.javaClass.simpleName})")
             }
         }
     }
@@ -192,7 +192,7 @@ private class ScreenTitleActions(
             try {
                 settings.setNewsFilter(choice)
             } catch (failure: IOException) {
-                Log.w(TAG, "The News filter could not be stored", failure)
+                Log.w(TAG, "The News filter could not be stored (${failure.javaClass.simpleName})")
             }
         }
     }
@@ -210,7 +210,7 @@ private class ScreenInputActions(
             try {
                 settings.setInputsRow(on)
             } catch (failure: IOException) {
-                Log.w(TAG, "The Inputs row could not be switched", failure)
+                Log.w(TAG, "The Inputs row could not be switched (${failure.javaClass.simpleName})")
             }
         }
     }

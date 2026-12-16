@@ -101,7 +101,7 @@ object ConfigCodec {
             problem("news.country", "null or a two-letter country code")
         }
         val setKey = optionalString(news, "setKey", { it.length <= MAX_KEY_CHARS && normalizedNewsKey(it) == it }) {
-            problem("news.setKey", "a key without whitespace, at most $MAX_KEY_CHARS characters")
+            problem("news.setKey", "a key of printable ASCII without spaces, at most $MAX_KEY_CHARS characters")
         }
         val removeKey = when (val value = news?.get("removeKey")) {
             null, JsonNull -> false

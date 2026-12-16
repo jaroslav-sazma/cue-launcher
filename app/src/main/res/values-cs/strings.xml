@@ -1025,7 +1025,9 @@
     <string name="action_uri_label">Odkaz</string>
     <string name="action_uri_hint">Například spotify:search nebo google.navigation:q=Praha.</string>
     <string name="action_error_uri_empty">Doplň odkaz.</string>
-    <string name="action_error_uri_unusable">Tenhle odkaz otevřít nejde — odkaz na soubor (file://) cizí aplikace nepřečte.</string>
+    <string name="action_error_uri_file">Tenhle odkaz otevřít nejde — odkaz na soubor (file://) cizí aplikace nepřečte.</string>
+    <string name="action_error_uri_unclear_web">Napiš adresu jednoduše, třeba https://example.com/stranka — bez \\, @ a mezery v názvu webu.</string>
+    <string name="action_error_uri_unusable">Tenhle odkaz otevřít nejde — musí na začátku jednoduše říct, co je zač, třeba https: nebo spotify:.</string>
     <string name="action_error_ha_service_empty">Doplň službu, kterou má Home Assistant zavolat.</string>
     <string name="action_error_ha_service_format">Služba se píše jako doména.služba, třeba light.turn_off.</string>
     <string name="action_error_ha_data">Data musí být JSON objekt, třeba {\"transition\": 2}.</string>
@@ -1114,8 +1116,18 @@
     <string name="import_link_action">akce %1$s</string>
     <string name="import_link_opens">otevře %1$s</string>
     <string name="import_link_fallback">náhradně otevře %1$s</string>
+    <string name="import_link_type">typ %1$s</string>
+    <string name="import_link_extra">předá %1$s</string>
+    <plurals name="import_link_more_extras">
+        <item quantity="one">předá ještě %1$d hodnotu: %2$s</item>
+        <item quantity="few">předá ještě %1$d hodnoty: %2$s</item>
+        <item quantity="many">předá ještě %1$d hodnoty: %2$s</item>
+        <item quantity="other">předá ještě %1$d hodnot: %2$s</item>
+    </plurals>
     <string name="import_link_refused">Launcher tento odkaz odmítne, neotevře se</string>
+    <string name="import_link_refused_unclear">Launcher tento odkaz odmítne: jeho webová adresa může otevřít jiný web, než ukazuje, neotevře se</string>
     <string name="import_link_invalid">Neplatný odkaz, neotevře se</string>
+    <string name="import_screen_refused">Launcher tuto obrazovku aplikace odmítne, neotevře se</string>
     <plurals name="import_skipped">
         <item quantity="one">%1$d další scénář v souboru se přeskočil — jeden soubor jich přinese nejvýš %2$d.</item>
         <item quantity="few">%1$d další scénáře v souboru se přeskočily — jeden soubor jich přinese nejvýš %2$d.</item>
@@ -1609,6 +1621,7 @@
     <string name="watch_store_failed">Obchod Play nejde otevřít v hodinkách ani v tomhle telefonu</string>
     <string name="watch_open_needs_launcher">Otevři Cue: a dokonči to tam — chybí oprávnění nebo nastavení</string>
     <string name="watch_open_locked">Z hodinek se nic nespustilo — telefon zůstal zamčený</string>
+    <string name="watch_open_expired">Z hodinek se nic nespustilo — uběhla víc než minuta. Zkus to znovu.</string>
     <string name="watch_open_changed">Z hodinek se nic nespustilo — v telefonu se to mezitím změnilo. Zkus to znovu.</string>
     <string name="tv_title">Televize</string>
     <string name="tv_intro">Tady upravíš scény, dok, Novinky a vzhled Cue: React &amp; Act na televizi. Nastavení drží televize: co tu upravíš, počká v telefonu, dokud si to televize nepřevezme.</string>

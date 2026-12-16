@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
 import java.io.ByteArrayInputStream
 import java.io.InputStream
+import java.nio.ByteBuffer
 
 class BridgeMessageVectorsTest {
 
@@ -162,6 +163,23 @@ class BridgeMessageVectorsTest {
 
         assertEquals(BRIDGE_LENGTH_BYTES + BRIDGE_MAX_BODY_BYTES, frame.size)
         assertEquals(message, (BridgeFraming.read(ByteArrayInputStream(frame)) as BridgeInbound.Message).message)
+    }
+
+    @Test
+    fun `a body nested past the limit is malformed, one just inside it is read`() {
+        fun frame(arrays: Int): ByteArray {
+            val body = """{"type":"bye","x":${"[".repeat(arrays)}${"]".repeat(arrays)}}""".encodeToByteArray()
+            return ByteBuffer.allocate(BRIDGE_LENGTH_BYTES + body.size).putInt(body.size).put(body).array()
+        }
+
+        val inside = BridgeFraming.read(ByteArrayInputStream(frame(BRIDGE_MAX_NESTING - 1)))
+        assertEquals(BridgeMessage.Bye(), (inside as BridgeInbound.Message).message)
+        assertThrows(BridgeProtocolException::class.java) {
+            BridgeFraming.read(ByteArrayInputStream(frame(BRIDGE_MAX_NESTING)))
+        }
+        assertThrows(BridgeProtocolException::class.java) {
+            BridgeFraming.read(ByteArrayInputStream(frame(BRIDGE_MAX_BODY_BYTES / 2 - 32)))
+        }
     }
 
     @Test

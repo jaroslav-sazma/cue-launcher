@@ -48,6 +48,7 @@ import app.cue.launcher.designsystem.codeStyle
 import app.cue.launcher.feature.scenarios.ImportExtractLine
 import app.cue.launcher.feature.scenarios.ImportTapLines
 import app.cue.launcher.feature.scenarios.extractDisclosuresOf
+import app.cue.launcher.feature.scenarios.previewText
 import app.cue.launcher.feature.scenarios.tapDisclosuresOf
 import app.cue.launcher.system.aichat.aiChatCorrection
 
@@ -201,7 +202,7 @@ private fun ValidDraft(
 private fun Problems(invalid: CandidateCheck.Invalid, onCopyFix: () -> Unit) {
     SectionLabel(title = stringResource(R.string.ai_chat_problems_title))
     invalid.problems.forEach { problem ->
-        Message(text = stringResource(R.string.ai_chat_problem_item, problemText(problem)))
+        Message(text = stringResource(R.string.ai_chat_problem_item, previewText(problemText(problem))))
     }
     Note(text = stringResource(R.string.ai_chat_fix_note))
     MediumOutlinedButton(

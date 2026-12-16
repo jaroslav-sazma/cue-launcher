@@ -19,18 +19,24 @@ data class LegacyShortcut(
 )
 
 // A legacy CREATE_SHORTCUT result carries a whole Intent; schemaVersion 1 stores only a URI or a
-// component, so anything richer than that has to be turned down instead of saved half-way.
-fun legacyShortcutAction(shortcut: LegacyShortcut): TapAction? {
+// component, so anything richer than that has to be turned down instead of saved half-way. So is
+// what the executor would refuse to run: a screen of the launcher itself, or a link it reads as
+// malformed.
+fun legacyShortcutAction(shortcut: LegacyShortcut, ownPackage: String): TapAction? {
     if (shortcut.hasExtras) return null
     val uri = shortcut.uri?.trim()?.takeIf { it.isNotEmpty() }
     val packageName = shortcut.packageName?.trim()?.takeIf { it.isNotEmpty() }
     val className = shortcut.className?.trim()?.takeIf { it.isNotEmpty() }
-    return when {
+    val action = when {
         uri != null && shortcut.action in VIEWING_ACTIONS -> TapAction.DeepLink(uri)
         uri == null && packageName != null && className != null && shortcut.action in LAUNCHING_ACTIONS ->
             TapAction.ActivityLaunch(packageName = packageName, component = className)
 
         else -> null
+    }
+    return action?.takeIf { runnable ->
+        actionRouteOf(runnable) !is ActionRoute.Malformed &&
+            (runnable !is TapAction.ActivityLaunch || activityLaunchAllowed(runnable.packageName, ownPackage))
     }
 }
 

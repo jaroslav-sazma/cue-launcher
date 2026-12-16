@@ -19,6 +19,8 @@ import app.cue.launcher.engine.watchReadsPlace
 import app.cue.launcher.feature.home.macLockGlyphs
 import app.cue.launcher.feature.home.templateGlyphName
 import app.cue.launcher.feature.home.templateIconApp
+import app.cue.launcher.system.ActionRoute
+import app.cue.launcher.system.actionRouteOf
 import app.cue.launcher.wearcontract.WatchContent
 import app.cue.launcher.wearcontract.WatchContentEntry
 import app.cue.launcher.wearcontract.WatchContentItem
@@ -81,10 +83,10 @@ private fun itemOf(scenarioId: String, item: WatchItem, index: Int, place: Saved
 }
 
 // The place reaches the watch only in the content, on the items that show it, and leaves it once no
-// running tile holds one.
+// running tile holds one. A link the phone would refuse never reaches the watch to be opened there.
 private fun openHintOf(action: TapAction?, place: SavedPlace?): WatchOpenHint? = when {
     action is TapAction.App -> WatchOpenHint(packageName = action.packageName)
-    action is TapAction.DeepLink -> WatchOpenHint(uri = action.uri)
+    action is TapAction.DeepLink && actionRouteOf(action) != ActionRoute.Malformed -> WatchOpenHint(uri = action.uri)
     action is TapAction.SystemAction && action.action == SystemActionType.SHOW_PLACE ->
         place?.let { WatchOpenHint(uri = placeUri(it), walkUri = placeWalkUri(it)) }
 

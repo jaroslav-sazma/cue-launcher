@@ -102,7 +102,7 @@ class TvAppsSource(private val context: Application) {
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (failure: Exception) {
-        Log.w(TAG, "No ${kind.name.lowercase()} for ${app.packageName}", failure)
+        Log.w(TAG, "No ${kind.name.lowercase()} for ${app.packageName} (${failure.javaClass.simpleName})")
         null
     }
 

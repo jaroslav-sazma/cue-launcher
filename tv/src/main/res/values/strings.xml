@@ -143,7 +143,7 @@
     <string name="tv_toast_news_key_saved">News on</string>
     <string name="tv_toast_news_key_failed">The key can\'t be stored</string>
     <string name="tv_toast_news_key_removed">News off – without a key there is no News row or Discover</string>
-    <string name="tv_toast_news_key_invalid">A key can\'t contain spaces</string>
+    <string name="tv_toast_news_key_invalid">A key can\'t contain spaces, accents or invisible characters</string>
     <string name="tv_toast_news_key_remove_failed">The key can\'t be removed</string>
     <string name="tv_discover_no_key_title">Discover needs an API key</string>
     <string name="tv_discover_no_key_meta">Enter your Streaming Availability API key in Settings.</string>

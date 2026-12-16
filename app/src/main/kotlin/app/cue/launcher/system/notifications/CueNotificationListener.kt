@@ -19,6 +19,7 @@ import app.cue.launcher.engine.notificationEndCandidates
 import app.cue.launcher.engine.notificationListeners
 import app.cue.launcher.engine.notificationPackages
 import app.cue.launcher.engine.watchScenarios
+import app.cue.launcher.system.logUnexpected
 import app.cue.launcher.system.watch.WatchTrigger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -171,7 +172,7 @@ class CueNotificationListener : NotificationListenerService() {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                Log.w(NOTIFICATION_LISTENER_TAG, "A notification event could not be handled", failure)
+                logUnexpected(NOTIFICATION_LISTENER_TAG, "A notification event could not be handled", failure)
             }
         }
 

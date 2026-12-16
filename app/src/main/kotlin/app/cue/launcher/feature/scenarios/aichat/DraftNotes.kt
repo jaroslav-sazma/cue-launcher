@@ -12,6 +12,7 @@ import app.cue.launcher.designsystem.Message
 import app.cue.launcher.designsystem.Note
 import app.cue.launcher.designsystem.SectionLabel
 import app.cue.launcher.designsystem.Tokens
+import app.cue.launcher.feature.scenarios.previewText
 
 @Composable
 internal fun DraftNotes(
@@ -47,7 +48,7 @@ internal fun DraftNotes(
     }
     if (widgetUnbound) Message(text = stringResource(R.string.ai_chat_widget_unbound_text))
     if (placeholders.isNotEmpty()) {
-        Message(text = stringResource(R.string.ai_chat_placeholders_text, placeholders.joinToString()))
+        Message(text = stringResource(R.string.ai_chat_placeholders_text, previewText(placeholders.joinToString())))
     }
     if (needs.blueprint) {
         Message(text = stringResource(R.string.ai_chat_ha_event_text))

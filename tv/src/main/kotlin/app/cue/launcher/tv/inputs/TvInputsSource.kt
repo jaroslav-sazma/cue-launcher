@@ -104,7 +104,7 @@ class TvInputsSource(private val context: Application) {
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (failure: RuntimeException) {
-        Log.w(TAG, "No label for ${info.id}", failure)
+        Log.w(TAG, "No label for ${info.id} (${failure.javaClass.simpleName})")
         info.id
     }
 

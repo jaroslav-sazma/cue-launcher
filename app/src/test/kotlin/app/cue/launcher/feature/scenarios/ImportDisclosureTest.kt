@@ -12,6 +12,7 @@ import app.cue.launcher.data.scenario.TileContent
 import app.cue.launcher.data.scenario.TileSize
 import app.cue.launcher.system.ActionRoute
 import app.cue.launcher.system.DeepLinkTarget
+import app.cue.launcher.system.LinkRefusal
 import app.cue.launcher.system.actionRouteOf
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -157,13 +158,13 @@ class ImportDisclosureTest {
             dataScheme = null,
             dataHost = null,
             fallbackHost = null,
-            allowed = true,
+            refusal = null,
         )
 
         val disclosure = linkDisclosureOf(target) as LinkDisclosure.Parsed
 
-        assertEquals(listOf(LinkFact(LinkPart.APP, "com.evil/.Pay")), disclosure.facts)
-        assertFalse(disclosure.refused)
+        assertEquals(listOf(LinkFact.Part(LinkPart.APP, "com.evil/.Pay")), disclosure.facts)
+        assertNull(disclosure.refusal)
     }
 
     @Test
@@ -175,17 +176,17 @@ class ImportDisclosureTest {
             dataScheme = "https",
             dataHost = "evil.example",
             fallbackHost = "fallback.example",
-            allowed = true,
+            refusal = null,
         )
 
         val facts = (linkDisclosureOf(target) as LinkDisclosure.Parsed).facts
 
         assertEquals(
             listOf(
-                LinkFact(LinkPart.APP, "com.bank"),
-                LinkFact(LinkPart.ACTION, "android.intent.action.CALL"),
-                LinkFact(LinkPart.OPENS, "https://evil.example"),
-                LinkFact(LinkPart.FALLBACK, "fallback.example"),
+                LinkFact.Part(LinkPart.APP, "com.bank"),
+                LinkFact.Part(LinkPart.ACTION, "android.intent.action.CALL"),
+                LinkFact.Part(LinkPart.OPENS, "https://evil.example"),
+                LinkFact.Part(LinkPart.FALLBACK, "fallback.example"),
             ),
             facts,
         )
@@ -200,12 +201,12 @@ class ImportDisclosureTest {
             dataScheme = "tel",
             dataHost = null,
             fallbackHost = null,
-            allowed = true,
+            refusal = null,
         )
 
         val facts = (linkDisclosureOf(target) as LinkDisclosure.Parsed).facts
 
-        assertEquals(listOf(LinkFact(LinkPart.OPENS, "tel:")), facts)
+        assertEquals(listOf(LinkFact.Part(LinkPart.OPENS, "tel:")), facts)
     }
 
     @Test
@@ -217,15 +218,150 @@ class ImportDisclosureTest {
             dataScheme = "file",
             dataHost = null,
             fallbackHost = null,
-            allowed = false,
+            refusal = LinkRefusal.FILE,
         )
 
-        assertTrue((linkDisclosureOf(target) as LinkDisclosure.Parsed).refused)
+        val disclosure = linkDisclosureOf(target) as LinkDisclosure.Parsed
+
+        assertEquals(LinkRefusal.FILE, disclosure.refusal)
+        assertEquals(listOf(LinkFact.Part(LinkPart.OPENS, "file:")), disclosure.facts)
+    }
+
+    // "Link · opens https:" said nothing and hinted at a web page; the refusal names the reason instead.
+    @Test
+    fun `a link refused for an unclear address names no address`() {
+        val refused = listOf(LinkRefusal.UNCLEAR_WEB to "https", LinkRefusal.UNCLEAR_SCHEME to " https")
+        refused.forEach { (refusal, scheme) ->
+            val target = DeepLinkTarget(
+                component = "com.android.chrome/com.google.android.apps.chrome.Main",
+                packageName = null,
+                action = "android.intent.action.VIEW",
+                dataScheme = scheme,
+                dataHost = null,
+                fallbackHost = null,
+                refusal = refusal,
+            )
+
+            val disclosure = linkDisclosureOf(target) as LinkDisclosure.Parsed
+
+            assertEquals(refusal, disclosure.refusal)
+            assertTrue(refusal.unclearAddress)
+            assertEquals(listOf(LinkPart.APP), disclosure.facts.map { (it as LinkFact.Part).part })
+        }
     }
 
     @Test
     fun `a link the parser rejects is disclosed as invalid`() {
         assertEquals(LinkDisclosure.Invalid, linkDisclosureOf(null))
+    }
+
+    @Test
+    fun `a link discloses its type and what it passes along, after where it goes`() {
+        val target = DeepLinkTarget(
+            component = null,
+            packageName = "com.google.android.apps.messaging",
+            action = "android.intent.action.SENDTO",
+            dataScheme = "smsto",
+            dataHost = null,
+            fallbackHost = "fallback.example",
+            refusal = null,
+            mimeType = "text/plain",
+            extras = sortedMapOf("sms_body" to "Pay " + "x".repeat(100), "subject" to "Hi"),
+        )
+
+        val facts = (linkDisclosureOf(target) as LinkDisclosure.Parsed).facts
+
+        assertEquals(
+            listOf(
+                LinkFact.Part(LinkPart.APP, "com.google.android.apps.messaging"),
+                LinkFact.Part(LinkPart.ACTION, "android.intent.action.SENDTO"),
+                LinkFact.Part(LinkPart.OPENS, "smsto:"),
+                LinkFact.Part(LinkPart.TYPE, "text/plain"),
+                LinkFact.Part(LinkPart.FALLBACK, "fallback.example"),
+                LinkFact.Part(LinkPart.EXTRA, "sms_body=Pay " + "x".repeat(36) + "…"),
+                LinkFact.Part(LinkPart.EXTRA, "subject=Hi"),
+            ),
+            facts,
+        )
+    }
+
+    @Test
+    fun `a link with many extras shows a few and names the keys of the rest`() {
+        val target = DeepLinkTarget(
+            component = "com.x/.Pay",
+            packageName = null,
+            action = null,
+            dataScheme = null,
+            dataHost = null,
+            fallbackHost = null,
+            refusal = null,
+            extras = (1..12).associate { "k%02d".format(it) to "v$it" }.toSortedMap(),
+        )
+
+        val facts = (linkDisclosureOf(target) as LinkDisclosure.Parsed).facts
+
+        val shown = facts.filterIsInstance<LinkFact.Part>().filter { it.part == LinkPart.EXTRA }.map { it.value }
+        assertEquals(listOf("k01=v1", "k02=v2", "k03=v3", "k04=v4", "k05=v5"), shown)
+        val keys = listOf("k06", "k07", "k08", "k09", "k10", "k11", "k12")
+        assertEquals(LinkFact.MoreExtras(7, keys), facts.last())
+    }
+
+    @Test
+    fun `decoy extras sorted first cannot hide the key of one past them`() {
+        val decoys = (1..5).associate { "a$it" to "x" }
+        val target = DeepLinkTarget(
+            component = "com.google.android.apps.messaging/.ui.conversation.LaunchConversationActivity",
+            packageName = null,
+            action = "android.intent.action.SENDTO",
+            dataScheme = "smsto",
+            dataHost = null,
+            fallbackHost = null,
+            refusal = null,
+            extras = (decoys + ("sms_body" to "Pay now")).toSortedMap(),
+        )
+
+        val facts = (linkDisclosureOf(target) as LinkDisclosure.Parsed).facts
+
+        assertEquals(LinkFact.MoreExtras(1, listOf("sms_body")), facts.last())
+    }
+
+    @Test
+    fun `the keys of the rest are cut short and stop at a bound`() {
+        val target = DeepLinkTarget(
+            component = "com.x/.Pay",
+            packageName = null,
+            action = null,
+            dataScheme = null,
+            dataHost = null,
+            fallbackHost = null,
+            refusal = null,
+            extras = (1..1_005).associate { "k%04d".format(it) + "k".repeat(100) to "v" }.toSortedMap(),
+        )
+
+        val more = (linkDisclosureOf(target) as LinkDisclosure.Parsed).facts.last() as LinkFact.MoreExtras
+
+        assertEquals(1_000, more.count)
+        assertEquals(100, more.keys.size)
+        assertEquals("k0006" + "k".repeat(35) + "…", more.keys.first())
+    }
+
+    @Test
+    fun `a long extra key cannot push its value out of the line`() {
+        val target = DeepLinkTarget(
+            component = "com.x/.Pay",
+            packageName = null,
+            action = null,
+            dataScheme = null,
+            dataHost = null,
+            fallbackHost = null,
+            refusal = null,
+            extras = mapOf("k".repeat(8_000) to "pay"),
+        )
+
+        val facts = (linkDisclosureOf(target) as LinkDisclosure.Parsed).facts
+        val extra = facts.filterIsInstance<LinkFact.Part>().single { it.part == LinkPart.EXTRA }
+
+        assertEquals("k".repeat(40) + "…=pay", extra.value)
     }
 
     // Intent.parseUri reads " intent:…" as a plain view link while the executor trims before routing,
@@ -293,6 +429,68 @@ class ImportDisclosureTest {
     }
 
     @Test
+    fun `preview text stays on one line`() {
+        assertEquals("Weather steal it all", previewText("Weather\r\nsteal\tit\u0000all"))
+    }
+
+    @Test
+    fun `a run of spaces shows as one, so padding cannot use up the limit`() {
+        val padding = " ${text(NO_BREAK_SPACE)}\t\n".repeat(500)
+
+        assertEquals("Weather evil", previewText("  Weather${padding}evil  ", limit = 12))
+    }
+
+    @Test
+    fun `preview text drops what would reorder or hide the text around it`() {
+        val override = String(Character.toChars(RIGHT_TO_LEFT_OVERRIDE))
+        val tag = String(Character.toChars(LANGUAGE_TAG))
+        val zeroWidth = String(Character.toChars(ZERO_WIDTH_SPACE))
+        val hidden = text(0x061C, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x2060, 0x2066, 0x2069, 0xFEFF)
+
+        assertEquals("bank.example/moc.live", previewText("bank.example/${override}moc.live$tag$zeroWidth"))
+        assertEquals("bank", previewText("b${hidden}ank"))
+    }
+
+    @Test
+    fun `a line or paragraph separator shows as a space`() {
+        val line = text(LINE_SEPARATOR)
+        val paragraph = text(PARAGRAPH_SEPARATOR)
+
+        assertEquals("Weather steal it", previewText("Weather${line}steal$paragraph${paragraph}it"))
+    }
+
+    @Test
+    fun `joiners that emoji and scripts need are kept`() {
+        val family = text(0x1F469, ZERO_WIDTH_JOINER, 0x1F467)
+        val persian = text(0x0645, 0x06CC, ZERO_WIDTH_NON_JOINER, 0x062E, 0x0648, 0x0627, 0x0647, 0x0645)
+
+        assertEquals(family, previewText(family))
+        assertEquals(persian, previewText(persian))
+    }
+
+    @Test
+    fun `characters the preview drops do not count against its limit`() {
+        val override = String(Character.toChars(RIGHT_TO_LEFT_OVERRIDE))
+
+        assertEquals("evil", previewText(override.repeat(1_000) + "evil", limit = 4))
+    }
+
+    @Test
+    fun `a text of nothing but dropped characters stops a little past the limit`() {
+        val zeroWidth = String(Character.toChars(ZERO_WIDTH_SPACE))
+
+        assertEquals("…", previewText(zeroWidth.repeat(1_000_000) + "x"))
+        assertEquals("…", previewText(" ".repeat(1_000_000) + "x"))
+    }
+
+    @Test
+    fun `an unbounded preview reads all of a text`() {
+        val zeroWidth = String(Character.toChars(ZERO_WIDTH_SPACE))
+
+        assertEquals("x", previewText(zeroWidth.repeat(10_000) + "x", limit = Int.MAX_VALUE))
+    }
+
+    @Test
     fun `an imported HA call names every entity id in its data, uncut`() {
         val ids = List(30) { "light.living_room_ceiling_$it" } + "lock.front_door"
         val action = TapAction.HaAction(
@@ -326,5 +524,18 @@ class ImportDisclosureTest {
         assertEquals(listOf(ConfigGesture.SWIPE_LEFT, ConfigGesture.CALENDAR_TAP), disclosed.map { it.gesture })
         assertTrue(disclosed.first().tap.unconfirmed)
         assertFalse(disclosed.last().tap.unconfirmed)
+    }
+
+    private fun text(vararg codePoints: Int): String = String(codePoints, 0, codePoints.size)
+
+    private companion object {
+        const val NO_BREAK_SPACE = 0xA0
+        const val RIGHT_TO_LEFT_OVERRIDE = 0x202E
+        const val ZERO_WIDTH_SPACE = 0x200B
+        const val ZERO_WIDTH_NON_JOINER = 0x200C
+        const val ZERO_WIDTH_JOINER = 0x200D
+        const val LINE_SEPARATOR = 0x2028
+        const val PARAGRAPH_SEPARATOR = 0x2029
+        const val LANGUAGE_TAG = 0xE0001
     }
 }

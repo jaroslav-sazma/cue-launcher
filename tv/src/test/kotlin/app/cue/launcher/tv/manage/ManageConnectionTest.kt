@@ -12,7 +12,9 @@ import app.cue.launcher.tv.scenes.SceneStore
 import app.cue.launcher.tv.settings.SealedSecret
 import app.cue.launcher.tv.settings.TvSettings
 import app.cue.launcher.tv.settings.TvSettingsRepository
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -190,6 +192,56 @@ class ManageConnectionTest {
         }
     }
 
+    @Test
+    fun `a phone removed between its handshake and its hello gets no session`() {
+        val host = FakeHost(dir).apply { phones["p1"] = KEY }
+        val tagged = AtomicReference<String?>()
+        val connection = ManageConnection(
+            host,
+            tag = { pairId ->
+                tagged.set(pairId)
+                host.phones.remove(pairId)
+                true
+            },
+        )
+
+        val answer = Loopback { socket -> val _ = runCatching { connection.serve(socket) } }.use { link ->
+            runCatching { link.phone(ChannelKind.Session, KEY).receive() }
+        }
+
+        assertEquals("p1", tagged.get())
+        assertTrue(answer.exceptionOrNull() is IOException || answer.getOrNull() == null)
+    }
+
+    @Test
+    fun `a connection the listener let go of gets no session`() {
+        val host = FakeHost(dir).apply { phones["p1"] = KEY }
+        val connection = ManageConnection(host, tag = { false })
+
+        val answer = Loopback { socket -> val _ = runCatching { connection.serve(socket) } }.use { link ->
+            runCatching { link.phone(ChannelKind.Session, KEY).receive() }
+        }
+
+        assertTrue(answer.exceptionOrNull() is IOException || answer.getOrNull() == null)
+    }
+
+    @Test
+    fun `only a primitive id is repeated in the answer`() {
+        val host = FakeHost(dir).apply { phones["p1"] = KEY }
+
+        connect(host, ChannelKind.Session, KEY) { phone ->
+            phone.receive()
+            phone.send("state") { put("id", "a") }
+            assertEquals("a", checkNotNull(phone.receive()).str("id"))
+            phone.send("launch-rockets") { put("id", buildJsonObject { put("nested", 1) }) }
+            val error = checkNotNull(phone.receive())
+            assertEquals("unknown-request", error.str("code"))
+            assertNull(error["id"])
+            phone.send("state") { put("id", JsonArray(listOf(JsonPrimitive(1)))) }
+            assertNull(checkNotNull(phone.receive())["id"])
+        }
+    }
+
     private fun connection(host: FakeHost, deadlineMs: Long) = ManageConnection(host, handshakeDeadlineMs = deadlineMs)
 
     private fun ManageConnection.serve(socket: Socket) =
@@ -243,6 +295,8 @@ class ManageConnectionTest {
         override suspend fun unpair(pairId: String) {
             phones.remove(pairId)
         }
+
+        override fun isPaired(pairId: String) = phones.containsKey(pairId)
 
         override suspend fun state(): JsonObject = buildJsonObject {
             put("type", "state")

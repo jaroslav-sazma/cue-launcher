@@ -173,11 +173,25 @@ class IconPackRepository(
             return if (id == 0) null else drawableForDensity(resources, id, densityDpi)
         }
 
+        // A broken pack's drawable throws whatever its inflation or decoding meets, an oversized
+        // bitmap fails its one allocation, which leaves the rest of the heap as it was, and XML
+        // nested without end overflows only the stack of its own inflation: each is a missing icon,
+        // not a reason to take the home screen down.
+        @Suppress("TooGenericExceptionCaught")
         private fun drawableForDensity(resources: Resources, id: Int, densityDpi: Int): Drawable? =
             try {
                 resources.getDrawableForDensity(id, densityDpi, null)
             } catch (missing: Resources.NotFoundException) {
                 Log.w(TAG, "Drawable $id is missing in $packageName", missing)
+                null
+            } catch (broken: RuntimeException) {
+                Log.w(TAG, "Drawable $id in $packageName cannot be loaded (${broken::class.java.simpleName})")
+                null
+            } catch (oversized: OutOfMemoryError) {
+                Log.w(TAG, "Drawable $id in $packageName is too large (${oversized::class.java.simpleName})")
+                null
+            } catch (nested: StackOverflowError) {
+                Log.w(TAG, "Drawable $id in $packageName is nested too deeply (${nested::class.java.simpleName})")
                 null
             }
     }

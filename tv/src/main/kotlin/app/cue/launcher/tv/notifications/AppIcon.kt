@@ -32,6 +32,6 @@ internal fun appIconOf(context: Context, notification: TvNotification, sizePx: I
 } catch (cancelled: CancellationException) {
     throw cancelled
 } catch (failure: RuntimeException) {
-    Log.w(TAG, "No icon for ${notification.packageName}", failure)
+    Log.w(TAG, "No icon for ${notification.packageName} (${failure.javaClass.simpleName})")
     null
 }

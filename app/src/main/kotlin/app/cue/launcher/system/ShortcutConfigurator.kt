@@ -98,10 +98,17 @@ class ShortcutConfigurator(
             )
         }
 
+    // The result's extras are the configuring app's to fill, and a bundle that cannot be unparcelled
+    // throws out of the first getter that touches it, here or in legacyShortcut(): such a result is
+    // as unusable as an empty one.
+    @Suppress("TooGenericExceptionCaught")
     private fun pinRequest(result: Intent): LauncherApps.PinItemRequest? = try {
         launcherApps.getPinItemRequest(result)
     } catch (denied: SecurityException) {
         Log.w(TAG, "The launcher is not allowed to read the shortcut the app handed back", denied)
+        null
+    } catch (unreadable: RuntimeException) {
+        Log.w(TAG, "The shortcut the app handed back cannot be read (${unreadable::class.java.simpleName})")
         null
     }
 
@@ -117,26 +124,25 @@ class ShortcutConfigurator(
         null
     }
 
-    @Suppress("DEPRECATION")
-    private fun legacyShortcut(result: Intent): ConfiguredShortcut? =
-        result.getParcelableExtra(Intent.EXTRA_SHORTCUT_INTENT, Intent::class.java)
-            ?.let { intent ->
-                legacyShortcutAction(
-                    LegacyShortcut(
-                        action = intent.action,
-                        uri = intent.data?.toString(),
-                        packageName = intent.component?.packageName,
-                        className = intent.component?.className,
-                        hasExtras = intent.extras?.isEmpty == false,
-                    ),
-                )
+    @Suppress("DEPRECATION", "TooGenericExceptionCaught")
+    private fun legacyShortcut(result: Intent): ConfiguredShortcut? {
+        val (shortcut, label) = try {
+            result.getParcelableExtra(Intent.EXTRA_SHORTCUT_INTENT, Intent::class.java)?.let { intent ->
+                LegacyShortcut(
+                    action = intent.action,
+                    uri = intent.data?.toString(),
+                    packageName = intent.component?.packageName,
+                    className = intent.component?.className,
+                    hasExtras = intent.extras?.isEmpty == false,
+                ) to result.getStringExtra(Intent.EXTRA_SHORTCUT_NAME)
             }
-            ?.let { action ->
-                ConfiguredShortcut(
-                    label = result.getStringExtra(Intent.EXTRA_SHORTCUT_NAME)?.takeIf { it.isNotBlank() },
-                    action = action,
-                )
-            }
+        } catch (unreadable: RuntimeException) {
+            Log.w(TAG, "The shortcut the app handed back cannot be read (${unreadable::class.java.simpleName})")
+            null
+        } ?: return null
+        return legacyShortcutAction(shortcut, ownPackage = application.packageName)
+            ?.let { action -> ConfiguredShortcut(label = label?.takeIf { it.isNotBlank() }, action = action) }
+    }
 
     private companion object {
         const val TAG = "ShortcutConfigurator"

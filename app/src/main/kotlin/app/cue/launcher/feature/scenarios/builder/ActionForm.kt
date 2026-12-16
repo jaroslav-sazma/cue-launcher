@@ -9,14 +9,20 @@ import app.cue.launcher.data.ha.haEntityIdOrNull
 import app.cue.launcher.data.scenario.TapAction
 import app.cue.launcher.system.ActionRoute
 import app.cue.launcher.system.ConfirmationResult
+import app.cue.launcher.system.LinkRefusal
 import app.cue.launcher.system.actionRouteOf
 import app.cue.launcher.system.confirmationRequired
+import app.cue.launcher.system.linkDataRefusal
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
 enum class ActionFormError {
 
     URI_EMPTY,
+
+    URI_FILE,
+
+    URI_UNCLEAR_WEB,
 
     URI_UNUSABLE,
 
@@ -31,12 +37,14 @@ enum class ActionFormError {
 
 fun uriActionError(uri: String): ActionFormError? {
     val trimmed = uri.trim()
-    if (trimmed.isEmpty()) return ActionFormError.URI_EMPTY
-
-    return if (actionRouteOf(TapAction.DeepLink(trimmed)) is ActionRoute.Malformed) {
-        ActionFormError.URI_UNUSABLE
-    } else {
-        null
+    return when {
+        trimmed.isEmpty() -> ActionFormError.URI_EMPTY
+        actionRouteOf(TapAction.DeepLink(trimmed)) !is ActionRoute.Malformed -> null
+        else -> when (linkDataRefusal(trimmed)) {
+            LinkRefusal.FILE -> ActionFormError.URI_FILE
+            LinkRefusal.UNCLEAR_WEB -> ActionFormError.URI_UNCLEAR_WEB
+            else -> ActionFormError.URI_UNUSABLE
+        }
     }
 }
 

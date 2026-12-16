@@ -609,7 +609,11 @@ Assistant hands out, and the only one that can name a target app. So
 opens the Google Home controller. Everything such an intent could reach beyond opening an app is
 taken away first: file permission grants are stripped, a link to a `file:` or back into the launcher
 itself is refused, and when the intent names a `browser_fallback_url` and its app is not installed,
-that web address opens instead.
+that web address opens instead. A web address, as a link or as that fallback, has to be written
+plainly — `https://` and the site's name, as in `https://example.com/page`: one with a `\`, an `@`
+before the site's name, or a space in the site's name or in its `https:` is refused, and the
+scenario builder asks you to write it plainly, while such a fallback is ignored, because a browser
+could open another site than the one the link seems to name.
 
 #### System actions
 
@@ -2333,9 +2337,10 @@ watch, a tap on the widget asks you to unlock the watch before the app opens.
 - **What needs the phone's screen** — the quick settings panels, the system settings, the TV remote,
   an app's shortcut or screen, an app in the work profile — opens on the phone: the watch shows
   *Check your phone*, the phone's screen turns on and the action runs there. On a locked phone the
-  unlock prompt comes up first and the action runs once you unlock; if you do not unlock within a
-  few seconds, nothing runs. The watch hands the phone a link for it that works once and only for a
-  minute, so a link left over from an earlier tap does nothing.
+  unlock prompt comes up first and the action runs once you unlock; if you do not unlock while the
+  prompt shows, and within a minute of the tap at the latest, nothing runs, and the phone says so.
+  The watch hands the phone a link for it that works once and only for a minute, so a link left over
+  from an earlier tap does nothing.
 - **An action that asks you to confirm** — a Home Assistant action with confirmation — asks on the
   watch: *Open gate?* under the scenario's name. Pinch twice with your thumb and index finger to
   confirm, or turn your wrist away and back to cancel; on a watch that does not detect these
@@ -2523,7 +2528,7 @@ on the *Scenarios* tab adds scenarios from a file.
 Restoring a whole configuration **replaces** the home screen, the docks, the widget page, the
 appearance, the gestures, the hidden apps and the media widget's player; scenarios are only ever
 **added** alongside the ones you have, never overwritten. The preview names everything that will
-change.
+change, and of the hidden apps and the icons kept native it gives the number.
 
 ### Placeholders and portability
 
@@ -2546,10 +2551,13 @@ granted, never as a `file:` path or from a web page. A file that overdoes it —
 its field allows, JSON nested absurdly deep — is refused with the field named. The preview lists
 what every tile will **do**: each action with its real target — an app screen with its package and
 class, a shortcut with its id, a Home Assistant call with its service, its target and every `*_id`
-in its data, and a link with the app and the address it opens — with a link the launcher would
-refuse marked as such. A Home Assistant call that will run without a confirmation prompt is marked
-in red, because the file decides that, and so is a *TV remote* on a phone without the Google TV
-app.
+in its data, and a link with the app and the address it opens, its type, the first few values it
+passes to the app and the names of the rest — with a link or an app screen the launcher would refuse
+marked as such, and a link whose web address could open another site than it shows saying so. Text
+from the file is shown on one line, with line breaks and runs of spaces turned into one space and
+the invisible characters that could reorder or hide it dropped. A Home Assistant call that will run
+without a confirmation prompt is marked in red, because the file decides that, and so is a *TV
+remote* on a phone without the Google TV app.
 
 ### The scenario file
 

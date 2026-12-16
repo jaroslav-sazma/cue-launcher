@@ -11,6 +11,7 @@ data class HaNetwork(
     val connected: Boolean = false,
     val ssid: String? = null,
     val bssid: String? = null,
+    val wifiHandle: Long? = null,
 )
 
 fun haNetworkKey(network: HaNetwork?): String? =

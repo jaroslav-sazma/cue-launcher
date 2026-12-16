@@ -427,9 +427,11 @@
         <!-- The watch's "open on phone", started by the phone's Wear OS app as a link. Exported and
              BROWSABLE for that, so any app or page can open the link; only a single-use token the
              watch got over the Data Layer runs anything (WatchOpenActivity, SECURITY.md). The host
-             keeps a debug build's link out of the release build beside it. -->
+             keeps a debug build's link out of the release build beside it. It shows nothing and keeps
+             every configuration change: a recreated instance would find its token spent. -->
         <activity
             android:name=".system.watch.WatchOpenActivity"
+            android:configChanges="colorMode|density|fontScale|fontWeightAdjustment|grammaticalGender|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
             android:excludeFromRecents="true"
             android:exported="true"
             android:noHistory="true"

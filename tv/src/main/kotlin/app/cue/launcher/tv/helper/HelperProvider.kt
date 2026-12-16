@@ -68,9 +68,9 @@ class HelperProvider : ContentProvider() {
         try {
             runBlocking(Dispatchers.IO) { withTimeoutOrNull(WRITE_MILLIS) { step() } }
         } catch (failure: IOException) {
-            Log.w(TAG, "The switch could not be read", failure)
+            Log.w(TAG, "The switch could not be read (${failure.javaClass.simpleName})")
         } catch (failure: SQLException) {
-            Log.w(TAG, "The YouTube history could not be written", failure)
+            Log.w(TAG, "The YouTube history could not be written (${failure.javaClass.simpleName})")
         }
     }
 
@@ -106,7 +106,7 @@ class HelperProvider : ContentProvider() {
                 withTimeoutOrNull(READ_MILLIS) { HelperFeatures.of(settings.youtubeResume.first()) }
             } ?: HelperFeatures.NONE
         } catch (failure: IOException) {
-            HelperFeatures.NONE.also { Log.w(TAG, "The switches could not be read", failure) }
+            HelperFeatures.NONE.also { Log.w(TAG, "The switches could not be read (${failure.javaClass.simpleName})") }
         }
     }
 

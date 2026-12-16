@@ -232,6 +232,9 @@ the [conventions](#conventions).
   range, or a known message lacks a required member or carries a member of the wrong JSON type
   (including `null` for a required member). Types are strict: `"1"` is not an int, `"true"` is not
   a boolean and `1` is not a string.
+- A receiver MAY also treat a body whose objects and arrays nest more than 64 levels deep, the body
+  itself counting as the first, as malformed. No message of this version nests more than three, and
+  the phone applies the limit to every frame it reads, a pairing connection's included.
 
 ## TCP messages
 

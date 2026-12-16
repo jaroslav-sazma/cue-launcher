@@ -72,6 +72,46 @@ class ActionRoutingTest {
         assertEquals(ActionRoute.Malformed, actionRouteOf(TapAction.DeepLink(uri)))
     }
 
+    // The preview refuses these through the same check, so the two cannot disagree.
+    @ParameterizedTest
+    @ValueSource(
+        strings = ["https://evil.example\\@bank.example/", "https:evil.example", " https://user@bank.example "],
+    )
+    fun `a web address a browser could read another way is rejected`(uri: String) {
+        assertEquals(ActionRoute.Malformed, actionRouteOf(TapAction.DeepLink(uri)))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["ht\ttps://evil.example\\@bank.example/", "ht tps://bank.example/", "1https://x/"])
+    fun `a scheme that is not written plainly is rejected`(uri: String) {
+        assertEquals(ActionRoute.Malformed, actionRouteOf(TapAction.DeepLink(uri)))
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "mailto:a@b.example",
+            "tel:+420123456789",
+            "geo:0,0?q=a@b",
+            "market://details?id=x",
+            "sms:+420123456789",
+            "smsto:+420123456789",
+            "content://com.android.calendar/time/1",
+            "intent://www.youtube.com/watch?v=x#Intent;scheme=https;package=com.google.android.youtube;end",
+            "android-app://com.google.android.youtube/https/www.youtube.com/watch?v=x",
+        ],
+    )
+    fun `links of other schemes still pass`(uri: String) {
+        assertNotEquals(ActionRoute.Malformed, actionRouteOf(TapAction.DeepLink(uri)))
+    }
+
+    @Test
+    fun `a plain web address opens as a uri`() {
+        val uri = "https://www.seznam.cz/?q=a@b"
+
+        assertEquals(ActionRoute.ViewUri(uri), actionRouteOf(TapAction.DeepLink(uri)))
+    }
+
     // A serialized intent is not an address: ACTION_VIEW over it would resolve to nothing, so it
     // takes the route that parses it back into the intent it describes.
     @Test

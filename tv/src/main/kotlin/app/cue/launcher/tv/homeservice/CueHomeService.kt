@@ -181,7 +181,7 @@ private class Kept(val value: Int?)
 private suspend fun TvSettingsRepository.keepBoot(current: Int): Kept? = try {
     Kept(swapHomeBoot(current))
 } catch (failure: IOException) {
-    Log.w(TAG, "The boot count could not be kept", failure)
+    Log.w(TAG, "The boot count could not be kept (${failure.javaClass.simpleName})")
     null
 }
 

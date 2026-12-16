@@ -1,5 +1,6 @@
 package app.cue.launcher.tv.manage
 
+import app.cue.launcher.data.scenario.scenarioJson
 import app.cue.launcher.system.bridge.X25519
 import app.cue.launcher.system.bridge.X25519KeyPair
 import app.cue.launcher.system.bridge.X25519_KEY_BYTES
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicReference
 
@@ -143,6 +145,31 @@ class ManageChannelTest {
         ManageFrames.write(out, buildJsonObject { put("type", "state") })
         assertEquals("state", ManageFrames.read(ByteArrayInputStream(out.toByteArray()))?.type)
     }
+
+    @Test
+    fun `a frame nested past the limit is refused, one just inside it is read`() {
+        fun framed(arrays: Int): ByteArrayInputStream {
+            val body = """{"type":"state","x":${"[".repeat(arrays)}${"]".repeat(arrays)}}""".encodeToByteArray()
+            return ByteArrayInputStream(ByteBuffer.allocate(4 + body.size).putInt(body.size).put(body).array())
+        }
+
+        assertEquals("state", ManageFrames.read(framed(ManageFrames.MAX_NESTING - 1))?.type)
+        refused { ManageFrames.read(framed(ManageFrames.MAX_NESTING)) }
+        refused { ManageFrames.read(framed(ManageFrames.MAX_BODY_BYTES / 2 - 32)) }
+    }
+
+    @Test
+    fun `a scene nested as deep as a scenario file may be still fits a config frame`() {
+        var arrays = 0
+        while (runCatching { scenarioJson.parseToJsonElement(nestedScene(arrays + 1)) }.isSuccess) arrays++
+        val scene = nestedScene(arrays)
+        val body = """{"type":"config-put","config":{"scenes":[$scene]}}""".encodeToByteArray()
+        val frame = ByteBuffer.allocate(4 + body.size).putInt(body.size).put(body).array()
+
+        assertEquals("config-put", ManageFrames.read(ByteArrayInputStream(frame))?.type)
+    }
+
+    private fun nestedScene(arrays: Int) = """{"id":"deep","x":${"[".repeat(arrays)}${"]".repeat(arrays)}}"""
 
     // The salt and the records are the bridge's L2CAP ones under other labels, so its vectors hold.
     @Test

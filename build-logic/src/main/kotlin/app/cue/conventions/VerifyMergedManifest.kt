@@ -40,6 +40,9 @@ abstract class VerifyMergedManifest : DefaultTask() {
     abstract val checkComponents: Property<Boolean>
 
     @get:Input
+    abstract val release: Property<Boolean>
+
+    @get:Input
     abstract val forbidden: SetProperty<String>
 
     @get:Input
@@ -58,6 +61,8 @@ abstract class VerifyMergedManifest : DefaultTask() {
             return (0 until nodes.length).map { nodes.item(it) as Element }
         }
         fun Element.attr(name: String): String = getAttributeNS(android, name)
+        // A boolean may be a resource reference such as "@bool/x", so anything but "false" counts.
+        fun Element.on(name: String): Boolean = attr(name).let { it.isNotEmpty() && it != "false" }
         fun Element.actions(): List<String> {
             val nodes = getElementsByTagName("action")
             return (0 until nodes.length).map { (nodes.item(it) as Element).attr("name") }
@@ -74,7 +79,7 @@ abstract class VerifyMergedManifest : DefaultTask() {
             components.filter { component -> component.actions().any { it.endsWith("BOOT_COMPLETED") } }
                 .filter { it.attr("enabled") != "false" }
                 .map { "boot receiver ${it.attr("name")} not declared enabled=\"false\"" } +
-                components.filter { it.attr("exported") == "true" && it.attr("permission").isEmpty() }
+                components.filter { it.on("exported") && it.attr("permission").isEmpty() }
                     .map { it.attr("name") }
                     .filterNot { it in allowedExported.get() }
                     .map { "component $it exported without a permission" }
@@ -87,6 +92,18 @@ abstract class VerifyMergedManifest : DefaultTask() {
                 "The merged manifest carries what ${allowlistFile.get()} forbids in it:\n" +
                     carried.joinToString("\n") { "  component $it" },
             )
+        }
+        if (release.get()) {
+            val application = elements("application").single()
+            val unsafe = listOfNotNull(
+                "android:debuggable not \"false\"".takeIf { application.on("debuggable") },
+                "android:allowBackup not \"false\"".takeIf { application.attr("allowBackup") != "false" },
+            )
+            if (unsafe.isNotEmpty()) {
+                throw GradleException(
+                    "The release's merged manifest has on <application>:\n" + unsafe.joinToString("\n") { "  $it" },
+                )
+            }
         }
         if (unexpected.isNotEmpty() || unexpectedComponents.isNotEmpty()) {
             val breaks = if (checkComponents.get()) "breaks the allowlist" else "starts code outside the allowlist"

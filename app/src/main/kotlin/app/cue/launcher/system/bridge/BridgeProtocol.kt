@@ -1,5 +1,6 @@
 package app.cue.launcher.system.bridge
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.util.Base64
@@ -14,6 +15,7 @@ internal const val BRIDGE_TXT_PAIR_ON = "1"
 internal const val BRIDGE_MAX_BODY_BYTES = 1_048_576
 internal const val BRIDGE_MAX_BINARY_BYTES = 1_048_576
 internal const val BRIDGE_LENGTH_BYTES = 4
+internal const val BRIDGE_MAX_NESTING = 64
 
 internal const val PAIRING_CONFIRM_TIMEOUT_MS = 120_000L
 internal const val PAIRING_STEP_TIMEOUT_MS = 15_000L
@@ -52,7 +54,14 @@ internal const val REPLY_ERROR_SEND_FAILED = "send-failed"
 
 internal open class BridgeProtocolException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
-internal val bridgeJson = Json { ignoreUnknownKeys = true }
+// The library's own limit of 400 lets a body through whose tree overflows the stack of the thread
+// that reads it, and a StackOverflowError is not a protocol error anyone catches. Too deep fails the
+// parse like any malformed body; no message of version 1 nests more than three levels.
+@OptIn(ExperimentalSerializationApi::class)
+internal val bridgeJson = Json {
+    ignoreUnknownKeys = true
+    maxNestingDepth = BRIDGE_MAX_NESTING
+}
 
 internal fun encodeBase64(bytes: ByteArray): String = Base64.getEncoder().encodeToString(bytes)
 

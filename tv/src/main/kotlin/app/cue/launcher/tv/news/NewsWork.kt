@@ -27,6 +27,7 @@ import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import okhttp3.OkHttp as OkHttpPlatform
@@ -218,13 +219,18 @@ class NewsScheduler(private val context: Application) {
 // before the client exists.
 private fun newsHttpClient(context: Context): HttpClient {
     OkHttpPlatform.initialize(context)
-    return HttpClient(OkHttp) {
-        expectSuccess = false
-        install(HttpTimeout) {
-            connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS
-            requestTimeoutMillis = REQUEST_TIMEOUT_MILLIS
-            socketTimeoutMillis = REQUEST_TIMEOUT_MILLIS
-        }
+    return HttpClient(OkHttp) { newsClientConfig() }
+}
+
+// Ktor's redirect plugin would carry the key's own header to whatever host a 3xx names, so a 3xx
+// stays a failure for NewsApi. The OkHttp engine already keeps OkHttp's own redirects off.
+internal fun HttpClientConfig<*>.newsClientConfig() {
+    expectSuccess = false
+    followRedirects = false
+    install(HttpTimeout) {
+        connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS
+        requestTimeoutMillis = REQUEST_TIMEOUT_MILLIS
+        socketTimeoutMillis = REQUEST_TIMEOUT_MILLIS
     }
 }
 

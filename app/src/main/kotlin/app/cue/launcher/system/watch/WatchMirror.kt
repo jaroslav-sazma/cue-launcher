@@ -24,6 +24,7 @@ import app.cue.launcher.engine.watchWakes
 import app.cue.launcher.system.CalendarRepository
 import app.cue.launcher.system.ha.HaIconAttributeStore
 import app.cue.launcher.system.ha.HaIconReader
+import app.cue.launcher.system.logUnexpected
 import app.cue.launcher.wearcontract.PeerCompatibility
 import app.cue.launcher.wearcontract.WatchContent
 import app.cue.launcher.wearcontract.WatchContentRequest
@@ -303,7 +304,7 @@ class WatchMirror(
     } catch (cause: CancellationException) {
         throw cause
     } catch (cause: Exception) {
-        Log.w(WATCH_TAG, "The watch's content could not be made", cause)
+        logUnexpected(WATCH_TAG, "The watch's content could not be made", cause)
         null
     }
 

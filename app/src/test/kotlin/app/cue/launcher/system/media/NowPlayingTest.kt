@@ -105,4 +105,13 @@ class NowPlayingTest {
         assertEquals(0.0, averageLuminance(intArrayOf(black))!!, 1e-9)
         assertNull(averageLuminance(IntArray(0)))
     }
+
+    @Test
+    fun `a cover is scaled to fit its longest edge, never below a pixel`() {
+        assertNull(boundedCoverSize(1024, 300, 1024))
+        assertEquals(1024 to 512, boundedCoverSize(4096, 2048, 1024))
+        assertEquals(1024 to 1, boundedCoverSize(2048, 1, 1024))
+        assertEquals(1 to 1024, boundedCoverSize(1, 1_000_000, 1024))
+        assertEquals(1024 to 1024, boundedCoverSize(Int.MAX_VALUE, Int.MAX_VALUE, 1024))
+    }
 }

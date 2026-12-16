@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import app.cue.launcher.R
@@ -20,6 +21,7 @@ import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.designsystem.supportingInk
 import app.cue.launcher.designsystem.supportingStyle
 import app.cue.launcher.feature.scenarios.builder.actionSummary
+import app.cue.launcher.system.activityLaunchAllowed
 import app.cue.launcher.system.deepLinkTargetOf
 import app.cue.launcher.system.unavailableSystemActions
 
@@ -36,10 +38,10 @@ internal fun ImportDetailRow(
             .padding(horizontal = Tokens.Settings.screenPadding),
         verticalArrangement = Arrangement.spacedBy(Tokens.Settings.rowGap),
     ) {
-        Text(text = previewText(title), style = MaterialTheme.typography.bodyLarge)
+        Text(text = remember(title) { previewText(title) }, style = MaterialTheme.typography.bodyLarge)
         detail?.let {
             Text(
-                text = previewText(it, limit = SUPPORTING_LINE_MAX_CHARS),
+                text = remember(it) { previewText(it, limit = SUPPORTING_LINE_MAX_CHARS) },
                 style = supportingStyle,
                 color = supportingInk(),
             )
@@ -58,6 +60,12 @@ internal fun ImportTapLines(tap: TapDisclosure) {
         when (action) {
             is TapAction.DeepLink -> ImportLinkLines(action.uri)
             is TapAction.HaAction -> ImportHaLine(action)
+            is TapAction.ActivityLaunch -> {
+                ImportSupportingLine(actionSummary(action))
+                if (!activityLaunchAllowed(action.packageName, context.packageName)) {
+                    ImportWarningLine(stringResource(R.string.import_screen_refused))
+                }
+            }
             else -> ImportSupportingLine(actionSummary(action))
         }
     }
@@ -88,7 +96,7 @@ internal fun ImportSupportingLine(
     maxChars: Int = SUPPORTING_LINE_MAX_CHARS,
 ) {
     Text(
-        text = previewText(text, limit = maxChars),
+        text = remember(text, maxChars) { previewText(text, limit = maxChars) },
         style = supportingStyle,
         color = supportingInk(),
         maxLines = maxLines,
@@ -122,7 +130,13 @@ private fun ImportLinkLines(uri: String) {
                     maxLines = Int.MAX_VALUE,
                 )
             }
-            if (disclosure.refused) ImportWarningLine(stringResource(R.string.import_link_refused))
+            disclosure.refusal?.let { refusal ->
+                val reason = when {
+                    refusal.unclearAddress -> R.string.import_link_refused_unclear
+                    else -> R.string.import_link_refused
+                }
+                ImportWarningLine(stringResource(reason))
+            }
         }
     }
     ImportSupportingLine(stringResource(R.string.builder_action_deeplink, previewText(uri)))
@@ -148,15 +162,24 @@ private fun joinedSummary(parts: List<String>): String =
     parts.reduce { joined, part -> stringResource(R.string.builder_summary_value, joined, part) }
 
 @Composable
-private fun linkFactText(fact: LinkFact): String = stringResource(
-    when (fact.part) {
-        LinkPart.APP -> R.string.import_link_app
-        LinkPart.ACTION -> R.string.import_link_action
-        LinkPart.OPENS -> R.string.import_link_opens
-        LinkPart.FALLBACK -> R.string.import_link_fallback
-    },
-    previewText(fact.value),
-)
+private fun linkFactText(fact: LinkFact): String = when (fact) {
+    is LinkFact.Part -> linkPartText(fact.part, previewText(fact.value))
+    is LinkFact.MoreExtras -> {
+        val keys = fact.keys + listOfNotNull(MORE_KEYS_ELIDED.takeIf { fact.keys.size < fact.count })
+        pluralStringResource(R.plurals.import_link_more_extras, fact.count, fact.count, keys.joinToString())
+    }
+}
+
+@Composable
+private fun linkPartText(part: LinkPart, value: String): String = when (part) {
+    LinkPart.APP -> stringResource(R.string.import_link_app, value)
+    LinkPart.ACTION -> stringResource(R.string.import_link_action, value)
+    LinkPart.OPENS -> stringResource(R.string.import_link_opens, value)
+    LinkPart.TYPE -> stringResource(R.string.import_link_type, value)
+    LinkPart.FALLBACK -> stringResource(R.string.import_link_fallback, value)
+    LinkPart.EXTRA -> stringResource(R.string.import_link_extra, value)
+}
 
 private const val ACTION_MAX_LINES = 4
 private const val SUPPORTING_LINE_MAX_CHARS = 4000
+private const val MORE_KEYS_ELIDED = "…"

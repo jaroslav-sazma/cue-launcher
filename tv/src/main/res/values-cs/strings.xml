@@ -149,7 +149,7 @@
     <string name="tv_toast_news_key_saved">Novinky zapnuty</string>
     <string name="tv_toast_news_key_failed">Klíč nejde uložit</string>
     <string name="tv_toast_news_key_removed">Novinky vypnuty – bez klíče není řádek ani sekce Objevit</string>
-    <string name="tv_toast_news_key_invalid">Klíč nesmí obsahovat mezery</string>
+    <string name="tv_toast_news_key_invalid">Klíč nesmí obsahovat mezery, diakritiku ani neviditelné znaky</string>
     <string name="tv_toast_news_key_remove_failed">Klíč nejde odebrat</string>
     <string name="tv_discover_no_key_title">Objevit potřebuje API klíč</string>
     <string name="tv_discover_no_key_meta">Zadej svůj klíč Streaming Availability API v Nastavení.</string>

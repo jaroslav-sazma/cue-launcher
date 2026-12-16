@@ -80,7 +80,7 @@ object GlyphVectors {
     private fun index(context: Context): GlyphIndex = glyphs ?: try {
         GlyphIndex(context.assets.open(MDI_INDEX_ASSET).use { it.readBytes() })
     } catch (failure: IOException) {
-        Log.w(TAG, "The glyph index cannot be read", failure)
+        Log.w(TAG, "The glyph index cannot be read: ${failure.javaClass.simpleName}")
         GlyphIndex(ByteArray(0))
     }.also { glyphs = it }
 

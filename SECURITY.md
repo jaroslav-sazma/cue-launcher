@@ -174,8 +174,11 @@ What Cue: React & Act defends against:
 - **A link the user pasted in.** A deep link may be a serialized intent, which is a target and not
   just an address. It is parsed, but never started as it arrived: permission grants are stripped
   from it, a selector is dropped, and a link aimed at the launcher's own components or at a `file:`
-  is refused, so pasting a link found on the web cannot turn into a way into Cue: React & Act
-  itself.
+  is refused, as is an app screen of the launcher itself, so pasting a link found on the web cannot
+  turn into a way into Cue: React & Act itself. A web address passes only in the form Android and a
+  browser read alike — `https://` and a plain host, with no `\`, user info or invisible character in
+  it, and a scheme with no space or tab in it — so a link cannot name one site in the import preview
+  and open another.
 - **Another app on a TV, through Watch Next.** Any app can write rows into the TV's Watch Next list,
   so every row is untrusted input. The provider records the package that wrote a row, and the badge
   on its card is that package's own name, or none where the launcher cannot see the app, so a row
@@ -336,15 +339,16 @@ What Cue: React & Act defends against:
   over the Data Layer for one button: 128 random bits, good once and for a minute, held in memory
   only, spent as the link arrives. An unknown, used or expired code finishes the activity without a
   trace, and even a good one runs only that button, and only if it is still the same, as a tap on
-  the phone would, fingerprint prompt included. On a locked phone it asks for the unlock first and
-  runs nothing unless the user unlocks. The codes are not secrets from the user's own devices — the
-  phone's Wear OS app carries them, and the system's activity dump shows the last one to whoever has
-  `adb` — which is why each is spent at its first use. A link is scoped to its build's application
-  id, so a debug build's link never opens the release build beside it. A request for Home Assistant
-  states comes the same way and names only scenarios and the keys of their buttons, never an entity:
-  the phone reads the entities its own scenarios name, only for scenarios that show on the watch at
-  that moment, through the same connection and rules as its tiles, answers at most three requests in
-  any second, and changes nothing in Home Assistant for it.
+  the phone would, fingerprint prompt included. The button runs only within that minute: on a locked
+  phone it asks for the unlock first and runs nothing unless the user unlocks within it, and a
+  screen that does not come on in time runs nothing either. The codes are not secrets from the
+  user's own devices — the phone's Wear OS app carries them, and the system's activity dump shows
+  the last one to whoever has `adb` — which is why each is spent at its first use. A link is scoped
+  to its build's application id, so a debug build's link never opens the release build beside it. A
+  request for Home Assistant states comes the same way and names only scenarios and the keys of
+  their buttons, never an entity: the phone reads the entities its own scenarios name, only for
+  scenarios that show on the watch at that moment, through the same connection and rules as its
+  tiles, answers at most three requests in any second, and changes nothing in Home Assistant for it.
 
 What it does not defend against, by design:
 
@@ -430,7 +434,9 @@ What it does not defend against, by design:
   the app that wrote the row: it can open any activity another app exports, as the writing app could
   itself while on screen. The card names the writing app wherever the launcher can see it.
 - **A malicious icon pack or app widget.** Both run as their own app with their own permissions.
-  Cue: React & Act only asks the system to draw them.
+  Cue: React & Act only asks the system to draw them. An icon pack's drawables are loaded in the
+  launcher's process, where one that fails to load — a bitmap too large for the heap or XML nested
+  too deep included — costs only that icon.
 
 ## Audit
 

@@ -67,7 +67,7 @@ object HelperMain {
     }
 
     private fun failed(failure: Throwable): Nothing {
-        Log.e(TAG, "Exiting: failed", failure)
+        Log.e(TAG, "Exiting: failed (${failure.javaClass.simpleName})")
         exitProcess(EXIT_FAILED)
     }
 

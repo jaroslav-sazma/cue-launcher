@@ -227,10 +227,9 @@ fun dialTcp(endpoint: TvEndpoint): Socket = Socket().apply {
 
 private const val BYE = "bye"
 
-// What the TV calls itself is shown on the phone: nothing that could reorder or hide text.
+// What the TV calls itself is shown on the phone.
 private fun JsonObject.text(name: String): String =
-    (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
-        .filterNot { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }
+    shownText((this[name] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty())
         .trim()
         .take(PairingOffer.MAX_NAME_CHARS)
 

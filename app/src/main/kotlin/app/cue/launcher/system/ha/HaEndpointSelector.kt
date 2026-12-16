@@ -37,7 +37,7 @@ class HaEndpointSelector(
     suspend fun atHome(config: HaConfig, network: HaNetwork): Boolean = when {
         !network.connected -> false
         haHomeNetworkMatches(config.homeNetworks, network.ssid, network.bssid) -> true
-        else -> config.isPaired && discovery.visible(config.instanceUuid)
+        else -> config.isPaired && discovery.visible(config.instanceUuid, network.wifiHandle)
     }
 
     fun remember(network: HaNetwork, kind: HaEndpointKind) {
@@ -60,4 +60,5 @@ fun WifiState?.toHaNetwork(): HaNetwork = HaNetwork(
     connected = this?.connected == true,
     ssid = this?.ssid,
     bssid = this?.bssid,
+    wifiHandle = this?.networkHandle,
 )

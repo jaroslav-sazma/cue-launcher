@@ -39,7 +39,7 @@ class TvNotificationListener : NotificationListenerService() {
     private fun activeOrNull(): List<StatusBarNotification>? = try {
         activeNotifications?.toList()
     } catch (denied: SecurityException) {
-        Log.w(TAG, "Posted notifications cannot be read", denied)
+        Log.w(TAG, "Posted notifications cannot be read (${denied.javaClass.simpleName})")
         null
     }
 }
@@ -63,7 +63,7 @@ internal fun tvNotificationOrNull(sbn: StatusBarNotification): TvNotification? =
         appInfo = extras.getParcelable(EXTRA_APP_INFO, ApplicationInfo::class.java),
     )
 } catch (failure: RuntimeException) {
-    Log.w(TAG, "A notification of ${sbn.packageName} cannot be read", failure)
+    Log.w(TAG, "A notification of ${sbn.packageName} cannot be read (${failure.javaClass.simpleName})")
     null
 }
 

@@ -12,16 +12,17 @@ import app.cue.launcher.data.ha.HA_TXT_UUID
 import app.cue.launcher.data.ha.HaInstance
 import app.cue.launcher.data.ha.haInstanceOf
 import app.cue.launcher.engine.WallClock
+import app.cue.launcher.system.WifiConditions
 import app.cue.launcher.system.localNetworkGranted
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Inet4Address
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 
 // Android 17 hands local network access out per service: an instance the user picked in the system
@@ -32,40 +33,43 @@ import kotlin.coroutines.resume
 class HaDiscovery(
     private val application: Application,
     private val clock: WallClock,
+    private val wifiConditions: WifiConditions,
 ) {
 
-    private val seen = ConcurrentHashMap<String, Seen>()
+    private val seen = HaPresenceMemory(PRESENCE_FRESH_MILLIS)
 
     fun localNetworkGranted(): Boolean = localNetworkGranted(application)
 
     suspend fun pick(): HaInstance? {
+        val wifi = currentWifi()
         val request = request(DiscoveryRequest.FLAG_SHOW_PICKER) { setDisplayNameAttribute(HA_TXT_NAME) }
         val found = request?.let { withTimeoutOrNull(PICKER_TIMEOUT_MILLIS) { resolve(it) } }
-        return found?.let(::instanceOf)?.also { remember(it.uuid, visible = true) }
+        val instance = found?.let(::instanceOf) ?: return null
+        if (currentWifi() == wifi) seen.remember(instance.uuid, wifi, visible = true, clock.nowMillis())
+        return instance
     }
 
     // Only services the user already approved are reported, so this cannot be used to sniff the
-    // network — it answers one question about one instance the user picked themselves.
-    suspend fun visible(uuid: String): Boolean {
-        remembered(uuid)?.let { return it }
+    // network — it answers one question about one instance the user picked themselves. An answer
+    // that arrives after the Wi-Fi changed under it counts for neither network, and without a Wi-Fi
+    // handle no change could be told, so nothing counts.
+    suspend fun visible(uuid: String, wifi: Long?): Boolean = when (wifi) {
+        null -> false
+        else -> seen.remembered(uuid, wifi, clock.nowMillis()) ?: discovered(uuid, wifi)
+    }
+
+    private suspend fun discovered(uuid: String, wifi: Long): Boolean {
         val request = request(DiscoveryRequest.FLAG_USER_APPROVED_ONLY) {
             setAttributeFilters(mapOf(HA_TXT_UUID to PatternMatcher(uuid, PatternMatcher.PATTERN_LITERAL)))
         }
         val found = request?.let { withTimeoutOrNull(PRESENCE_TIMEOUT_MILLIS) { resolve(it) } }
-        return (found != null).also { remember(uuid, it) }
+        val visible = found != null && currentWifi() == wifi
+        return visible.also { seen.remember(uuid, wifi, it, clock.nowMillis()) }
     }
 
-    private fun remembered(uuid: String): Boolean? = when {
-        uuid.isBlank() -> false
-        else -> seen[uuid]?.takeIf { clock.nowMillis() - it.atMillis in 0..PRESENCE_FRESH_MILLIS }?.visible
-    }
+    fun forget() = seen.forget()
 
-    fun forget() = seen.clear()
-
-    private fun remember(uuid: String, visible: Boolean) {
-        if (uuid.isBlank()) return
-        seen[uuid] = Seen(visible, clock.nowMillis())
-    }
+    private suspend fun currentWifi(): Long? = wifiConditions.observe().first().wifi?.networkHandle
 
     @Suppress("TooGenericExceptionCaught")
     private inline fun request(
@@ -125,8 +129,6 @@ class HaDiscovery(
         port = info.port,
     )
 
-    private data class Seen(val visible: Boolean, val atMillis: Long)
-
     private companion object {
 
         val DISPATCHER = Dispatchers.IO.asExecutor()
@@ -136,8 +138,8 @@ class HaDiscovery(
         // A responder on the same network answers in a fraction of this; the rest of the wait only
         // ever confirms that nothing is going to answer, and it sits in front of the first call of
         // every scenario that reads a state. The answer is not remembered for longer than the half
-        // minute below on purpose: without the location permission every Wi-Fi looks the same to the
-        // launcher, so a stale "not at home" would keep the home address unused after coming back.
+        // minute below on purpose: a stale "not at home" keeps the home address unused while it
+        // lasts, as after the instance restarted on the same Wi-Fi.
         const val PRESENCE_TIMEOUT_MILLIS = 1_200L
 
         const val PRESENCE_FRESH_MILLIS = 30_000L

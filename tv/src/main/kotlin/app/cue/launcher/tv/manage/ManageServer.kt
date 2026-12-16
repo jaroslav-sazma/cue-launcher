@@ -45,7 +45,8 @@ class ManageServer(
         open.forEach { it.closeQuietly() }
     }
 
-    // Removing a phone ends its sessions at once rather than at their next request.
+    // Removing a phone ends its connections at once rather than at their next request: each is tagged
+    // as soon as its handshake names the phone, before it checks that the phone is still paired.
     fun drop(pairId: String) {
         val dropped = synchronized(lock) { connections.filterValues { it == pairId }.keys.toList() }
         dropped.forEach { it.closeQuietly() }
@@ -55,7 +56,7 @@ class ManageServer(
         val socket = try {
             bind(preferredPort())
         } catch (failure: IOException) {
-            Log.w(TAG, "The listener could not bind", failure)
+            Log.w(TAG, "The listener could not bind: ${failure.javaClass.simpleName}")
             synchronized(lock) { if (thread === Thread.currentThread()) thread = null }
             return
         }
@@ -119,17 +120,20 @@ class ManageServer(
     // launcher.
     @Suppress("TooGenericExceptionCaught")
     private fun handle(socket: Socket) {
+        // Untagged once stop() let go of the socket, which it closed.
         val connection = ManageConnection(
             host,
-            onSession = { pairId -> synchronized(lock) { if (socket in connections) connections[socket] = pairId } },
+            tag = { pairId ->
+                synchronized(lock) { (socket in connections).also { if (it) connections[socket] = pairId } }
+            },
         )
         try {
             socket.tcpNoDelay = true
             connection.run(socket.getInputStream(), socket.getOutputStream()) { socket.soTimeout = it }
         } catch (failure: IOException) {
-            Log.i(TAG, "A connection ended: ${failure.message}")
+            Log.i(TAG, "A connection ended: ${failure.javaClass.simpleName}")
         } catch (failure: RuntimeException) {
-            Log.w(TAG, "A connection failed", failure)
+            Log.w(TAG, "A connection failed: ${failure.javaClass.simpleName}")
         } finally {
             synchronized(lock) { connections.remove(socket) }
             socket.closeQuietly()

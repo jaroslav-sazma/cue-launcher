@@ -140,7 +140,7 @@ class PhoneLink(
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (failure: Exception) {
-                Log.w(TAG, "The Data Layer is not available", failure)
+                Log.w(TAG, "The Data Layer is not available: ${failure.javaClass.simpleName}")
                 null
             }
         }
@@ -173,7 +173,7 @@ class PhoneLink(
     } catch (cancellation: CancellationException) {
         throw cancellation
     } catch (failure: Exception) {
-        Log.w(TAG, "The stored content could not be read", failure)
+        Log.w(TAG, "The stored content could not be read: ${failure.javaClass.simpleName}")
         emptyList()
     }
 
@@ -220,7 +220,7 @@ class PhoneLink(
     } catch (cancellation: CancellationException) {
         throw cancellation
     } catch (failure: Exception) {
-        Log.w(TAG, "The Data Layer is not available", failure)
+        Log.w(TAG, "The Data Layer is not available: ${failure.javaClass.simpleName}")
         PhoneState.NotConnected
     }
 
@@ -235,7 +235,7 @@ class PhoneLink(
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (failure: Exception) {
-                Log.w(TAG, "The phone did not open the Play Store", failure)
+                Log.w(TAG, "The phone did not open the Play Store: ${failure.javaClass.simpleName}")
                 false
             }
         } ?: false

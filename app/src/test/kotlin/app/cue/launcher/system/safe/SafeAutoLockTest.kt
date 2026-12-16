@@ -99,6 +99,24 @@ class SafeAutoLockTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
+    fun `a timer that wakes a millisecond before the limit waits on and still locks`() = runTest {
+        clock.source = { testScheduler.currentTime }
+        unlocked()
+        val limit = 15 * 60_000L
+        backgroundScope.launch { host.lockWhenDue { (testScheduler.currentTime - 1).coerceAtLeast(0) } }
+
+        advanceTimeBy(limit)
+        runCurrent()
+        assertNotNull(host.session.value)
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertNull(host.session.value) { "the timer gave up on a wake just short of the limit" }
+        noCopyLeft()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
     fun `a vault already past its limit locks as soon as the timer starts`() = runTest {
         unlocked()
 

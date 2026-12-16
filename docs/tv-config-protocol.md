@@ -141,8 +141,11 @@ body   = a UTF-8 JSON object with a string member "type"
 ```
 
 Record boundaries carry no meaning. A malformed frame — a length out of range, a body that is not
-UTF-8 or not a JSON object, a missing `type` — ends the connection without a reply. Unknown members
-are ignored; an absent optional member and `null` mean the same.
+UTF-8 or not a JSON object, a missing `type` — ends the connection without a reply. A receiver MAY
+also take a body that nests objects and arrays more than 131 levels deep, the body itself counting
+as the first, for a malformed frame; that leaves room for a scene nested as deep as a scenario file
+may be, three levels down in a `config-put`. Unknown members are ignored; an absent optional member
+and `null` mean the same.
 
 ## Connections
 
@@ -180,9 +183,9 @@ session.
 ### Sessions
 
 On a session the phone sends requests and the TV answers each with exactly one frame, in order. A
-request MAY carry `id`, any JSON value, which the answer repeats. The TV closes a session after 60
-seconds without a request, when its screen stops, and at once when the phone is removed on the TV.
-The phone ends a session with `bye`.
+request MAY carry `id`, a string, a number or a boolean, which the answer repeats; an `id` of
+another type is not repeated. The TV closes a session after 60 seconds without a request, when its
+screen stops, and at once when the phone is removed on the TV. The phone ends a session with `bye`.
 
 | Request | Members | Answer |
 |---|---|---|
@@ -223,10 +226,11 @@ it back:
 | `rows` | object | `inputs`: whether the Inputs row is on |
 | `news` | object | `genre`: the default genre — `null` for the profile's default, `"*"` for all, or a genre id; `country`: a two-letter country code or `null` for the TV's own; `keyStatus`: `unset`, `usable`, `rejected` or `unreadable` |
 
-The News key never leaves the TV. A put MAY carry `news.setKey`, the key in plain text without
-whitespace and of at most 200 characters, which the TV seals under its Keystore on arrival — the
-same as typing it in on the TV — or `news.removeKey: true`; not both. A put ignores `keyStatus`. A
-new key or another country starts the same refresh of News as the TV's own settings page.
+The News key never leaves the TV. A put MAY carry `news.setKey`, the key in plain text of printable
+ASCII without spaces (`!` to `~`) and of at most 200 characters, which the TV seals under its
+Keystore on arrival — the same as typing it in on the TV — or `news.removeKey: true`; not both. A
+put ignores `keyStatus`. A new key or another country starts the same refresh of News as the TV's
+own settings page.
 
 A put is checked whole before anything changes: every member has to be present and of its type,
 every scene has to pass the same validator as a scenario file imported on the phone and be one valid

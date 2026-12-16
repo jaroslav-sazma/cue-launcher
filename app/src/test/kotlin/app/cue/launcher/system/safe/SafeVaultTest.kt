@@ -144,6 +144,37 @@ class SafeVaultTest {
     }
 
     @Test
+    fun `a damaged file the password opens keeps the key that was kept before`() = runTest {
+        containers.file = VaultFixtures.bytes("segment-byte-flipped.cuevault")
+        configured()
+        config.storeKey(storedKey())
+        keys.sealing = { KeySealing.Sealed(ByteArray(12) { 1 }, it.copyOf()) }
+
+        assertEquals(SafeState.Failed(SafeError.DAMAGED), vault.unlockWithPassword(password))
+        assertEquals(1, keys.prompts)
+        assertEquals(storedKey(), config.current().key)
+        noCopyLeft()
+    }
+
+    @Test
+    fun `a lock during the prompt of a password unlock keeps the key that was kept before`() = runTest {
+        configured()
+        config.storeKey(storedKey())
+        keys.sealing = { KeySealing.Sealed(ByteArray(12) { 1 }, it.copyOf()) }
+        val gate = keys.hold()
+
+        val unlocking = async { vault.unlockWithPassword(password) }
+        keys.prompted.await()
+        vault.lock()
+        gate.complete(Unit)
+
+        assertEquals(SafeState.Locked, unlocking.await())
+        assertEquals(0, host.opens)
+        assertEquals(storedKey(), config.current().key)
+        assertTrue(keys.sealed.single().all { it == 0.toByte() })
+    }
+
+    @Test
     fun `when no key can be kept the password still opens the vault this once`() = runTest {
         keys.sealing = { KeySealing.Impossible }
         configured()
@@ -373,6 +404,17 @@ class SafeVaultTest {
         assertEquals(SafeState.Locked, unlocking.await())
         assertEquals(0, host.opens)
         assertEquals(1, copyDescriptors.size)
+        noCopyLeft()
+    }
+
+    @Test
+    fun `a lock right after the session opened ends the unlock locked, not decrypting`() = runTest {
+        configured()
+        host.afterOpen = { vault.lock() }
+
+        assertEquals(SafeState.Locked, vault.unlockWithPassword(password))
+        assertEquals(1, host.opens)
+        assertEquals(SafeState.Locked, vault.state.first())
         noCopyLeft()
     }
 

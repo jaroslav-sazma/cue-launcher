@@ -119,7 +119,7 @@ class ActionExecutor(
     ): ActionOutcome =
         when (val route = actionRouteOf(action)) {
             is ActionRoute.MainActivity -> launchApp(route.packageName, route.profile, sourceBounds)
-            is ActionRoute.Activity -> start(activityIntent(route), sourceBounds)
+            is ActionRoute.Activity -> startScreen(route, sourceBounds)
             is ActionRoute.ViewUri -> start(Intent(Intent.ACTION_VIEW, Uri.parse(route.uri)), sourceBounds)
             is ActionRoute.IntentUri -> startIntentUri(route.uri, sourceBounds)
             is ActionRoute.Shortcut -> startShortcut(route, sourceBounds)
@@ -337,8 +337,14 @@ class ActionExecutor(
     private fun phoneUri(scheme: String, phoneNumber: String): Uri =
         Uri.fromParts(scheme, phoneNumber, null)
 
-    private fun activityIntent(route: ActionRoute.Activity): Intent =
-        Intent(Intent.ACTION_MAIN).setComponent(ComponentName(route.packageName, route.className))
+    private fun startScreen(route: ActionRoute.Activity, sourceBounds: Rect?): ActionOutcome {
+        if (!activityLaunchAllowed(route.packageName, application.packageName)) {
+            Log.w(TAG, "The app screen points back into the launcher")
+            return ActionOutcome.FAILED
+        }
+        val intent = Intent(Intent.ACTION_MAIN).setComponent(ComponentName(route.packageName, route.className))
+        return start(intent, sourceBounds)
+    }
 
     private fun start(intent: Intent, sourceBounds: Rect?): ActionOutcome = try {
         intent.sourceBounds = sourceBounds

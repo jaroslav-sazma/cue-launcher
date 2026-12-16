@@ -180,6 +180,17 @@ class HaEndpointTest {
         assertEquals(listOf(away), haEndpointOrder(unnamed, atHome = false, lastWorking = null))
     }
 
+    // Without the location permission every Wi-Fi shares one cache key, so the home address that
+    // worked at home is what the cache says on the next network too.
+    @Test
+    fun `off the home network the cache never brings back a cleartext home address`() {
+        val unnamed = both.copy(homeNetworks = emptyList(), instanceUuid = "abc")
+
+        assertEquals(listOf(away), haEndpointOrder(unnamed, atHome = false, lastWorking = HaEndpointKind.HOME))
+        val homeOnly = unnamed.copy(urlExternal = "")
+        assertTrue(haEndpointOrder(homeOnly, atHome = false, lastWorking = HaEndpointKind.HOME).isEmpty())
+    }
+
     // Android 17 answers a blocked local connection with a connect timeout, which on its own reads like
     // an instance that is switched off. The user has to be told which of the two it is.
     @Test

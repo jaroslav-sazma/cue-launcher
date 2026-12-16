@@ -217,13 +217,21 @@ class SafeVault(
 
     // The prompt that keeps the key comes after the password is known to be right, and dismissing it
     // cancels the unlock: without a kept key the next unlock would ask for the password again anyway.
+    // What it sealed replaces the kept key only once the file opened as a session, so a damaged file
+    // or an unlock a lock overtook leaves the key that was kept before.
     private suspend fun openWithPassword(container: SafeContainer, password: CharSequence, started: Long): SafeState =
         containers.open(container.uri).use { stream ->
             val header = headerOf(stream)
             phase.value = SafeState.Unlocking(UnlockStep.CHECKING_PASSWORD)
             val cek = withContext(Dispatchers.Default) { VaultKeys.cek(header, password) }
             try {
-                if (keep(header, cek)) open(stream, header, container, cek, started) else SafeState.Locked
+                phase.value = SafeState.Unlocking(UnlockStep.AUTHENTICATING)
+                when (val sealing = keys.seal(cek)) {
+                    KeySealing.Dismissed -> SafeState.Locked
+                    else -> open(stream, header, container, cek, started).also {
+                        if (it is SafeState.Unlocked) keep(header, sealing)
+                    }
+                }
             } finally {
                 cek.fill(0)
             }
@@ -234,25 +242,18 @@ class SafeVault(
     private fun headerOf(stream: SafeContainerStream): VaultHeader =
         VaultHeader.read(stream.input).also { if (stream.length >= 0) VaultLayout.of(it, stream.length) }
 
-    private suspend fun keep(header: VaultHeader, cek: ByteArray): Boolean {
-        phase.value = SafeState.Unlocking(UnlockStep.AUTHENTICATING)
-        return when (val sealing = keys.seal(cek)) {
-            is KeySealing.Sealed -> {
-                config.storeKey(
-                    SafeStoredKey(
-                        vaultId = header.vaultId.toHexString(),
-                        keyId = header.keyId.toHexString(),
-                        iv = BASE64.encodeToString(sealing.iv),
-                        sealedCek = BASE64.encodeToString(sealing.sealedCek),
-                    ),
-                )
-                true
-            }
-            KeySealing.Dismissed -> false
-            KeySealing.Impossible -> {
-                config.clearKey()
-                true
-            }
+    private suspend fun keep(header: VaultHeader, sealing: KeySealing) {
+        when (sealing) {
+            is KeySealing.Sealed -> config.storeKey(
+                SafeStoredKey(
+                    vaultId = header.vaultId.toHexString(),
+                    keyId = header.keyId.toHexString(),
+                    iv = BASE64.encodeToString(sealing.iv),
+                    sealedCek = BASE64.encodeToString(sealing.sealedCek),
+                ),
+            )
+            KeySealing.Impossible -> config.clearKey()
+            KeySealing.Dismissed -> Unit
         }
     }
 
@@ -301,7 +302,9 @@ class SafeVault(
             if (!kept) content.close()
         }
         if (kept) config.setWrittenAt(header.writtenAt)
-        return if (kept) current() else SafeState.Locked
+        // A lock may close the session as soon as it opened, and leaves the phase this unlock set.
+        val session = host.session.value?.takeIf { kept }
+        return if (session != null) safeStateOf(configured = true, SafeState.Locked, session) else SafeState.Locked
     }
 
     private fun ensureCurrent(job: Job, started: Long) {

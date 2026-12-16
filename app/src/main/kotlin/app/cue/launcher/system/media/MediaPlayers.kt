@@ -150,10 +150,20 @@ private class ArtCache(private val application: Application, private val package
     private var source: Bitmap? = null
     private var cover: Cover? = null
 
+    // Trap: the metadata and the cover are whatever the player made them, and this runs for the home
+    // screen; a broken one costs the cover, never the screen.
+    @Suppress("TooGenericExceptionCaught")
     fun of(metadata: MediaMetadata): Cover? {
         if (metadata !== this.metadata) {
             this.metadata = metadata
-            refresh(metadata)
+            try {
+                refresh(metadata)
+            } catch (failure: RuntimeException) {
+                Log.w(TAG, "A cover of $packageName cannot be used: ${failure.javaClass.simpleName}")
+                key = null
+                source = null
+                cover = null
+            }
         }
         return cover
     }
@@ -172,6 +182,7 @@ private class ArtCache(private val application: Application, private val package
 
     // The cover is read with the launcher's identity, which may reach further than the player's:
     // no file path at all, and a content URI only when the player could read it itself.
+    @Suppress("TooGenericExceptionCaught")
     private fun decode(uri: String): Bitmap? {
         val parsed = Uri.parse(uri)
         val allowed = when (parsed.scheme) {
@@ -180,8 +191,8 @@ private class ArtCache(private val application: Application, private val package
             else -> false
         }
         if (!allowed) return null
-        val source = ImageDecoder.createSource(application.contentResolver, parsed)
         return try {
+            val source = ImageDecoder.createSource(application.contentResolver, parsed)
             ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                 val longest = max(info.size.width, info.size.height)
                 if (longest > MAX_COVER_EDGE) decoder.setTargetSampleSize(longest / MAX_COVER_EDGE)
@@ -193,6 +204,10 @@ private class ArtCache(private val application: Application, private val package
             null
         } catch (denied: SecurityException) {
             Log.w(TAG, "A cover of $packageName is not shared with the launcher: ${denied.javaClass.simpleName}")
+            null
+        } catch (failure: RuntimeException) {
+            // The decoder and the player's own provider both throw whatever they like.
+            Log.w(TAG, "A cover of $packageName cannot be decoded: ${failure.javaClass.simpleName}")
             null
         }
     }
@@ -216,12 +231,9 @@ private class ArtCache(private val application: Application, private val package
         } else {
             bitmap
         }
-        val longest = max(readable.width, readable.height)
-        val bounded = if (longest > MAX_COVER_EDGE) {
-            readable.scale(readable.width * MAX_COVER_EDGE / longest, readable.height * MAX_COVER_EDGE / longest)
-        } else {
-            readable
-        }
+        val bounded = boundedCoverSize(readable.width, readable.height, MAX_COVER_EDGE)
+            ?.let { (width, height) -> readable.scale(width, height) }
+            ?: readable
         val sample = bounded.scale(LUMINANCE_SAMPLE, LUMINANCE_SAMPLE)
         val pixels = IntArray(LUMINANCE_SAMPLE * LUMINANCE_SAMPLE)
         sample.getPixels(pixels, 0, LUMINANCE_SAMPLE, 0, 0, LUMINANCE_SAMPLE, LUMINANCE_SAMPLE)

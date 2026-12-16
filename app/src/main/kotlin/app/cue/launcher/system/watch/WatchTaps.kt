@@ -84,7 +84,7 @@ class WatchTaps(
     }
 
     // Spends the token at once, whatever follows: null when it is unknown, used or expired.
-    fun redeem(token: String): WatchOpenItem? = tokens.redeem(token)
+    fun redeem(token: String): WatchOpen? = tokens.redeem(token)
 
     // On the phone's screen, as a tap on the home screen would, fingerprint prompt included. Null when
     // the item changed or no longer shows by now: then nothing runs.
@@ -97,6 +97,12 @@ class WatchTaps(
 }
 
 data class WatchOpenItem(val scenarioId: String, val itemIndex: Int, val itemKey: String?)
+
+// A redeemed token still bounds the wait for the unlock and the screen: its expiry is on the elapsed
+// clock, which the activity reads too.
+data class WatchOpen(val item: WatchOpenItem, val expiresAt: Long) {
+    fun remainingMillis(nowElapsed: Long): Long = (expiresAt - nowElapsed).coerceAtLeast(0L)
+}
 
 sealed interface WatchTapPlan {
 
@@ -233,9 +239,7 @@ class WatchOpenTokens(
     private val random: SecureRandom = SecureRandom(),
 ) {
 
-    private class Issued(val item: WatchOpenItem, val expiresAt: Long)
-
-    private val issued = LinkedHashMap<String, Issued>()
+    private val issued = LinkedHashMap<String, WatchOpen>()
 
     @Synchronized
     fun issue(item: WatchOpenItem): String {
@@ -244,15 +248,12 @@ class WatchOpenTokens(
         while (issued.size >= MAX_OUTSTANDING) issued.remove(issued.keys.first())
         val bytes = ByteArray(TOKEN_BYTES).also(random::nextBytes)
         val token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
-        issued[token] = Issued(item, now + TTL_MILLIS)
+        issued[token] = WatchOpen(item, now + TTL_MILLIS)
         return token
     }
 
     @Synchronized
-    fun redeem(token: String): WatchOpenItem? {
-        val found = issued.remove(token) ?: return null
-        return found.item.takeIf { clock() < found.expiresAt }
-    }
+    fun redeem(token: String): WatchOpen? = issued.remove(token)?.takeIf { clock() < it.expiresAt }
 
     companion object {
         const val TTL_MILLIS = 60_000L

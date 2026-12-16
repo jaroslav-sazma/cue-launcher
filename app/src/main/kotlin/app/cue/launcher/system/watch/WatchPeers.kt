@@ -132,7 +132,7 @@ class WatchPeers(context: Context) {
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (failure: Exception) {
-                Log.w(TAG, "The watch did not open the Play Store", failure)
+                Log.w(TAG, "The watch did not open the Play Store: ${failure.javaClass.simpleName}")
                 false
             }
         } ?: false

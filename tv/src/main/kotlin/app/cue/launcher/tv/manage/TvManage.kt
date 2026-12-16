@@ -106,7 +106,7 @@ class TvManage(
     private val code = PairingCode(random)
     private val lock = Any()
     private var port: Int? = null
-    private var keys: List<Pair<String, ByteArray>>? = null
+    private val keys = PairKeyCache(::openPairKeys)
     private var advertised: NsdManager.RegistrationListener? = null
 
     private val pairingOpen = MutableStateFlow(false)
@@ -138,10 +138,7 @@ class TvManage(
 
     fun stop() {
         server.stop()
-        synchronized(lock) {
-            keys?.forEach { (_, key) -> key.fill(0) }
-            keys = null
-        }
+        keys.clear()
     }
 
     fun openPairing() {
@@ -156,13 +153,10 @@ class TvManage(
         worker.execute(::publish)
     }
 
+    // Trap: the store before the drop — ManageConnection.run tags first and reads the store second.
     suspend fun removePhone(id: String) {
         store.removePhone(id)
-        synchronized(lock) {
-            val (gone, kept) = keys.orEmpty().partition { (pairId, _) -> pairId == id }
-            gone.forEach { (_, key) -> key.fill(0) }
-            if (keys != null) keys = kept
-        }
+        keys.removed(id)
         server.drop(id)
     }
 
@@ -185,9 +179,12 @@ class TvManage(
 
     // Copies, which the handshake wipes once it is done with them.
     override fun candidates(): List<ChannelCandidate> {
-        val paired = pairKeys().map { (id, key) -> ChannelCandidate(ChannelKind.Session, key.copyOf(), id) }
+        val paired = keys.copies().map { (id, key) -> ChannelCandidate(ChannelKind.Session, key, id) }
         return paired + listOfNotNull(code.current()?.let { ChannelCandidate(ChannelKind.Pairing, it, null) })
     }
+
+    override fun isPaired(pairId: String): Boolean =
+        runCatching { runBlocking { store.current().phones.any { it.id == pairId } } }.getOrDefault(false)
 
     override fun identity(): TvIdentity {
         val kid = application.isKidProfile()
@@ -211,7 +208,7 @@ class TvManage(
         }
         worker.execute(::publish)
         if (result is PairResult.Paired) {
-            synchronized(lock) { keys = keys?.plus(result.pairId to pairKey.copyOf()) }
+            keys.added(result.pairId, pairKey)
             pairedNames.tryEmit(name)
         }
         return result
@@ -274,17 +271,13 @@ class TvManage(
         put("name", genreNameRes(id)?.let(application::getString) ?: id)
     }
 
-    private fun pairKeys(): List<Pair<String, ByteArray>> {
-        synchronized(lock) { keys?.let { return it } }
-        val stored = runBlocking { store.current().phones }
-        val opened = stored.mapNotNull { phone ->
+    private fun openPairKeys(): List<Pair<String, ByteArray>> =
+        runBlocking { store.current().phones }.mapNotNull { phone ->
             pairCipher.open(phone.key)
                 ?.let { runCatching { Base64.getDecoder().decode(it) }.getOrNull() }
                 ?.takeIf { it.size == PAIR_KEY_BYTES }
                 ?.let { phone.id to it }
         }
-        return synchronized(lock) { keys ?: opened.also { keys = it } }
-    }
 
     private fun onBound(bound: Int?) {
         synchronized(lock) { port = bound }
@@ -321,7 +314,7 @@ class TvManage(
         val previous = synchronized(lock) { advertised.also { advertised = listener } }
         val _ = previous?.let { runCatching { nsd?.unregisterService(it) } }
         runCatching { nsd?.registerService(info, NsdManager.PROTOCOL_DNS_SD, direct, listener) }
-            .onFailure { Log.w(TAG, "Not advertised", it) }
+            .onFailure { Log.w(TAG, "Not advertised (${it.javaClass.simpleName})") }
     }
 
     private fun withdraw() {

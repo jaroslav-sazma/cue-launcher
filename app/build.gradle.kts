@@ -161,12 +161,31 @@ tasks.withType<Test>().matching { it.name.endsWith("UnitTest") }.configureEach {
 }
 
 // The providers and androidx.startup initializers of the merged manifest known to be inert;
-// cue.manifest-verify fails `check` on any other that is not the app's own.
+// cue.manifest-verify fails `check` on any other that is not the app's own. Each export without a
+// permission is an entry another app must reach, AndroidManifest.xml says why; the debug build's
+// PreviewActivity, which Android Studio starts from the shell to run a preview on a device, is the
+// one a library brings, and the release must never carry it or the bridge's adb fixtures.
 mergedManifest {
+    forbiddenInRelease.addAll(
+        "androidx.compose.ui.tooling.PreviewActivity",
+        "app.cue.launcher.debug.bridge.BridgeFixtureReceiver",
+        "app.cue.launcher.debug.bridge.BridgeFixtureReplyReceiver",
+    )
     allowedProviders.add("androidx.startup.InitializationProvider")
     allowedInitializers.addAll(
         "androidx.lifecycle.ProcessLifecycleInitializer",
         "androidx.profileinstaller.ProfileInstallerInitializer",
+    )
+    checkComponents = true
+    allowedExported.addAll(
+        "app.cue.launcher.MainActivity",
+        "app.cue.launcher.system.bridge.ProcessTextActivity",
+        "app.cue.launcher.system.watch.WatchOpenActivity",
+        "app.cue.launcher.system.watch.WatchLinkService",
+        "app.cue.launcher.system.BluetoothDisconnectReceiver",
+        "app.cue.launcher.system.watch.WatchBluetoothReceiver",
+        "app.cue.launcher.system.HaEventReceiver",
+        "androidx.compose.ui.tooling.PreviewActivity",
     )
 }
 

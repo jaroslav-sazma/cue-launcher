@@ -1,5 +1,6 @@
 package app.cue.launcher.tv.news
 
+import app.cue.launcher.tv.settings.normalizedNewsKey
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
@@ -136,6 +137,11 @@ class NewsApi(private val client: HttpClient, private val baseUrlOverride: Strin
 
     // The body is streamed, not saved, so that the cap holds before it is all in memory.
     private suspend fun get(path: String, key: String, parameters: HttpRequestBuilder.() -> Unit): String {
+        // Trap: OkHttp refuses a header value it cannot carry only once the request is sent, with a
+        // message that quotes the key, so a key no header can carry is turned down before that.
+        if (normalizedNewsKey(key) != key) {
+            throw NewsApiException(NewsApiException.Kind.KeyRejected, "The key cannot be sent")
+        }
         val provider = NewsProvider.of(key)
         val baseUrl = baseUrlOverride ?: provider.baseUrl
         val statement = client.prepareGet("${baseUrl.trimEnd('/')}/$path") {
@@ -150,10 +156,9 @@ class NewsApi(private val client: HttpClient, private val baseUrlOverride: Strin
         }
         return try {
             statement.execute { response -> cappedBody(checked(response)) }
-        } catch (failure: NewsApiException) {
-            throw failure
         } catch (failure: IOException) {
-            throw NewsApiException(NewsApiException.Kind.Transient, "No answer from the API", failure)
+            throw failure as? NewsApiException
+                ?: NewsApiException(NewsApiException.Kind.Transient, "No answer from the API", failure)
         }
     }
 

@@ -117,17 +117,20 @@ class TvLinkTest {
         var phoneKey = ByteArray(0)
         var salt = ByteArray(0)
         var hello: String? = null
+        var tvFailure: Throwable? = null
         ServerSocket(0).use { server ->
             val tvSide = thread {
-                server.accept().use { socket ->
-                    val input = DataInputStream(socket.getInputStream())
-                    phoneKey = ByteArray(X25519_KEY_BYTES).also(input::readFully)
-                    socket.getOutputStream().write(vector.hex("macPublicKey"))
-                    salt = ManageDerivation.salt(vector.hex("kBle"), phoneKey, vector.hex("macPublicKey"))
-                    val keys = ManageDerivation.records(vector.hex("sharedSecret"), salt, ChannelKind.Session)
-                    val record = RecordCodec.readCiphertext(input) ?: return@use
-                    hello = RecordCodec.open(keys.phoneToTv, 0, record)?.decodeToString()?.drop(LENGTH_BYTES)
-                }
+                tvFailure = runCatching {
+                    server.accept().use { socket ->
+                        val input = DataInputStream(socket.getInputStream())
+                        phoneKey = ByteArray(X25519_KEY_BYTES).also(input::readFully)
+                        socket.getOutputStream().write(vector.hex("macPublicKey"))
+                        salt = ManageDerivation.salt(vector.hex("kBle"), phoneKey, vector.hex("macPublicKey"))
+                        val keys = ManageDerivation.records(vector.hex("sharedSecret"), salt, ChannelKind.Session)
+                        val record = RecordCodec.readCiphertext(input) ?: return@use
+                        hello = RecordCodec.open(keys.phoneToTv, 0, record)?.decodeToString()?.drop(LENGTH_BYTES)
+                    }
+                }.exceptionOrNull()
             }
             Socket("127.0.0.1", server.localPort).use { socket ->
                 val private = X25519.privateKey(vector.hex("phonePrivateKey"))
@@ -143,6 +146,7 @@ class TvLinkTest {
                 tvSide.join(FakeTv.TIMEOUT_MS.toLong())
             }
         }
+        tvFailure?.let { throw AssertionError("The TV side of the handshake failed", it) }
         assertArrayEquals(vector.hex("phonePublicKey"), phoneKey)
         assertEquals(vector.str("salt"), salt.toHexString())
         assertEquals("""{"type":"hello","v":1}""", hello)

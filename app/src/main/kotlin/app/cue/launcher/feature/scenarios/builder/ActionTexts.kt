@@ -129,6 +129,8 @@ internal fun haTestText(state: HaTestState, millis: Long, detail: String?): Stri
 internal fun actionFormErrorText(error: ActionFormError): String = stringResource(
     when (error) {
         ActionFormError.URI_EMPTY -> R.string.action_error_uri_empty
+        ActionFormError.URI_FILE -> R.string.action_error_uri_file
+        ActionFormError.URI_UNCLEAR_WEB -> R.string.action_error_uri_unclear_web
         ActionFormError.URI_UNUSABLE -> R.string.action_error_uri_unusable
         ActionFormError.HA_SERVICE_EMPTY -> R.string.action_error_ha_service_empty
         ActionFormError.HA_SERVICE_FORMAT -> R.string.action_error_ha_service_format

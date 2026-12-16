@@ -1,5 +1,6 @@
 package app.cue.launcher.data.tv
 
+import app.cue.launcher.system.tvmanage.shownText
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -53,37 +54,43 @@ object TvStateCodec {
         val scenes = json["scenes"] as? JsonObject
         return TvState(
             configVersion = version,
-            tvName = json.text("tv").orEmpty(),
-            profileName = profile?.text("name").orEmpty(),
+            tvName = json.shown("tv").orEmpty(),
+            profileName = profile?.shown("name").orEmpty(),
             kid = profile?.bool("kid") ?: false,
-            launcherVersion = (json["launcher"] as? JsonObject)?.text("version"),
+            launcherVersion = (json["launcher"] as? JsonObject)?.shown("version"),
             apps = json.objects("apps").mapNotNull { app ->
-                val packageName = app.text("package") ?: return@mapNotNull null
-                TvApp(packageName, app.text("label") ?: packageName, app.bool("banner") ?: false)
+                // A package name has no character to strip, and one that does is no package.
+                val packageName = app.raw("package")?.takeIf { shownText(it) == it } ?: return@mapNotNull null
+                TvApp(packageName, app.shown("label") ?: packageName, app.bool("banner") ?: false)
             },
             genres = json.objects("genres").mapNotNull { genre ->
-                val id = genre.text("id") ?: return@mapNotNull null
-                TvGenre(id, genre.text("name") ?: id)
+                val id = genre.raw("id") ?: return@mapNotNull null
+                TvGenre(id, genre.shown("name") ?: shownText(id))
             },
             accents = json.strings("accents").filter(ACCENT::matches),
             country = TvCountry(
-                chosen = country?.text("chosen")?.takeIf(COUNTRY::matches),
-                tv = country?.text("tv")?.takeIf(COUNTRY::matches),
-                applied = country?.text("applied")?.takeIf(COUNTRY::matches),
+                chosen = country?.raw("chosen")?.takeIf(COUNTRY::matches),
+                tv = country?.raw("tv")?.takeIf(COUNTRY::matches),
+                applied = country?.raw("applied")?.takeIf(COUNTRY::matches),
                 supported = (country?.get("supported") as? JsonArray)?.let { country.strings("supported") }
                     ?.filter(COUNTRY::matches),
             ),
             sceneCount = scenes?.int("count") ?: 0,
             manual = (scenes?.get("manual") as? JsonObject)?.let { manual ->
-                manual.text("id")?.let { TvManualScene(it, manual.long("until")) }
+                manual.raw("id")?.let { TvManualScene(it, manual.long("until")) }
             },
         )
     }
 
     private fun JsonObject.primitive(name: String): JsonPrimitive? = this[name] as? JsonPrimitive
 
-    private fun JsonObject.text(name: String): String? =
+    private fun JsonObject.raw(name: String): String? =
         primitive(name)?.takeIf { it.isString }?.content?.take(MAX_TEXT)
+
+    // Shown on the phone like the names of the hello, so held to the same characters. Identifiers
+    // stay raw: one stripped here would no longer match the TV's.
+    private fun JsonObject.shown(name: String): String? =
+        primitive(name)?.takeIf { it.isString }?.content?.let(::shownText)?.take(MAX_TEXT)
 
     private fun JsonObject.long(name: String): Long? = primitive(name)?.takeUnless { it.isString }?.longOrNull
 

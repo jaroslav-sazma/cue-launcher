@@ -21,9 +21,8 @@ abstract class MergedManifestAllowlist {
     // disabled and every component exported without a permission outside allowedExported.
     abstract val checkComponents: Property<Boolean>
 
-    // Components of builds derived from release, such as the benchmark builds', that the release
-    // itself must never carry. When set, the release's merged manifest is checked too, with the
-    // allowlist and for these, before it is packaged.
+    // Components of the debug build or of builds derived from release, such as the benchmark
+    // builds', that the release itself must never carry.
     abstract val forbiddenInRelease: SetProperty<String>
 }
 
@@ -40,12 +39,10 @@ class ManifestVerifyConventionPlugin : Plugin<Project> {
         pluginManager.withPlugin("com.android.application") {
             extensions.configure<ApplicationAndroidComponentsExtension> {
                 onVariants(selector().withBuildType("debug")) { variant ->
-                    registerVerify(variant, allowlist, forbidden = emptySet())
+                    registerVerify(variant, allowlist, release = false)
                 }
                 onVariants(selector().withBuildType("release")) { variant ->
-                    val forbidden = allowlist.forbiddenInRelease.get()
-                    if (forbidden.isEmpty()) return@onVariants
-                    val verify = registerVerify(variant, allowlist, forbidden)
+                    val verify = registerVerify(variant, allowlist, release = true)
                     tasks.named("check") { dependsOn(verify) }
                     tasks.matching { it.name == "packageRelease" || it.name == "packageReleaseBundle" }
                         .configureEach { dependsOn(verify) }
@@ -58,14 +55,14 @@ class ManifestVerifyConventionPlugin : Plugin<Project> {
     private fun Project.registerVerify(
         variant: ApplicationVariant,
         allowlist: MergedManifestAllowlist,
-        forbidden: Set<String>,
+        release: Boolean,
     ) = tasks.register<VerifyMergedManifest>(
         "verify${variant.name.replaceFirstChar(Char::uppercaseChar)}MergedManifest",
     ) {
         val components = allowlist.checkComponents.get()
         group = "verification"
         description = when {
-            forbidden.isNotEmpty() -> "Fails outside the allowlist or on a component the release must not carry."
+            release -> "Fails outside the allowlist, on a debuggable or backed-up release or a forbidden component."
             components -> "Fails on a startup initializer, an enabled boot receiver or an open export."
             else -> "Fails on a provider or startup initializer outside the allowlist."
         }
@@ -75,7 +72,8 @@ class ManifestVerifyConventionPlugin : Plugin<Project> {
         allowedInitializers.set(allowlist.allowedInitializers)
         allowedExported.set(allowlist.allowedExported)
         checkComponents.set(components)
-        this.forbidden.set(forbidden)
+        this.release.set(release)
+        if (release) forbidden.set(allowlist.forbiddenInRelease) else forbidden.set(emptySet())
         allowlistFile.set(buildFile.relativeTo(rootDir).invariantSeparatorsPath)
         report.set(layout.buildDirectory.file("reports/manifest/${variant.name}-startup.txt"))
     }

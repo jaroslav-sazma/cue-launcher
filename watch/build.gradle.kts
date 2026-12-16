@@ -134,9 +134,13 @@ tasks.withType<Test>().configureEach {
 // The widget service is exported behind BIND_TILE_PROVIDER, which only the system holds. The Data
 // Layer listener has to be exported without a permission for Google Play services to bind it; its
 // binder admits Play services' uid alone. The benchmark builds' seed receiver is kept out of the
-// release by the source sets below; verifyReleaseMergedManifest holds it out before packaging.
+// release by the source sets below, the debug build's preview receiver by its own; the release's
+// verifyReleaseMergedManifest holds both out before packaging.
 mergedManifest {
-    forbiddenInRelease.add("app.cue.launcher.watch.BenchmarkSeedReceiver")
+    forbiddenInRelease.addAll(
+        "app.cue.launcher.watch.BenchmarkSeedReceiver",
+        "app.cue.launcher.watch.WidgetPreviewReceiver",
+    )
     allowedProviders.add("androidx.startup.InitializationProvider")
     allowedInitializers.addAll(
         "androidx.lifecycle.ProcessLifecycleInitializer",

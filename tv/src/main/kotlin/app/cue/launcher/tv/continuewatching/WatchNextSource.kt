@@ -49,7 +49,7 @@ class WatchNextSource(private val context: Application) : ContinueWatchingSource
     }
         .catch { failure ->
             if (failure is CancellationException || failure !is Exception) throw failure
-            Log.w(TAG, "Watch Next could not be observed", failure)
+            Log.w(TAG, "Watch Next could not be observed (${failure.javaClass.simpleName})")
             emit(if (failure is SecurityException) ContinueState.NeedsPermission else NOT_READ)
         }
         .flowOn(Dispatchers.IO)
@@ -76,7 +76,7 @@ class WatchNextSource(private val context: Application) : ContinueWatchingSource
     } catch (_: SecurityException) {
         ContinueState.NeedsPermission
     } catch (failure: Exception) {
-        Log.w(TAG, "Watch Next could not be read", failure)
+        Log.w(TAG, "Watch Next could not be read (${failure.javaClass.simpleName})")
         fallback
     }
 

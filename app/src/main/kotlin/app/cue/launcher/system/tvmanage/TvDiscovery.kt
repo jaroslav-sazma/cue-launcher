@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Inet4Address
@@ -19,14 +20,15 @@ import java.util.concurrent.ConcurrentHashMap
 // saved address no longer answers, for a few seconds, and never again until the next attempt: the
 // discovery and every resolver stop with the flow. An advertisement says where to look and nothing
 // more; only the handshake says whether the TV there knows this phone, and an address outside the
-// home network's ranges is not even tried.
+// home network's ranges is not even tried. Anyone on the network can advertise, so the search stops
+// at MAX_ENDPOINTS, each tried in turn by the caller.
 @Inject
 class TvDiscovery(private val application: Application) {
 
     suspend fun find(): List<TvEndpoint> {
         val found = ArrayList<TvEndpoint>()
-        withTimeoutOrNull(SEARCH_MILLIS) { endpoints().toList(found) }
-        return found.distinct()
+        withTimeoutOrNull(SEARCH_MILLIS) { endpoints().take(MAX_ENDPOINTS).toList(found) }
+        return found
     }
 
     @Suppress("TooGenericExceptionCaught")
@@ -37,15 +39,16 @@ class TvDiscovery(private val application: Application) {
             return@callbackFlow
         }
         val resolving = ConcurrentHashMap<String, NsdManager.ServiceInfoCallback>()
+        val sent = ConcurrentHashMap.newKeySet<TvEndpoint>()
         val discovery = object : NsdManager.DiscoveryListener {
             override fun onServiceFound(info: NsdServiceInfo) {
                 val name = info.serviceName ?: return
-                if (resolving.containsKey(name)) return
+                if (resolving.containsKey(name) || resolving.size >= MAX_ENDPOINTS) return
                 val callback = object : NsdManager.ServiceInfoCallback {
                     override fun onServiceUpdated(resolved: NsdServiceInfo) {
-                        resolved.hostAddresses.filterIsInstance<Inet4Address>()
+                        val host = resolved.hostAddresses.filterIsInstance<Inet4Address>()
                             .firstOrNull { LocalAddress.isLocal(it.address) }?.hostAddress
-                            ?.let { trySend(TvEndpoint(it, resolved.port)) }
+                        discoveredEndpoint(host, resolved.port)?.takeIf(sent::add)?.let { trySend(it) }
                     }
 
                     override fun onServiceLost() = Unit
@@ -91,9 +94,15 @@ class TvDiscovery(private val application: Application) {
     }
 
     private companion object {
+        const val MAX_ENDPOINTS = 16
         const val SERVICE_TYPE = "_cuetv._tcp"
         const val SEARCH_MILLIS = 3_000L
         const val TAG = "CueTv"
         val EXECUTOR = Dispatchers.IO.asExecutor()
     }
 }
+
+internal fun discoveredEndpoint(host: String?, port: Int): TvEndpoint? =
+    if (host != null && port in 1..MAX_PORT) TvEndpoint(host, port) else null
+
+private const val MAX_PORT = 65_535

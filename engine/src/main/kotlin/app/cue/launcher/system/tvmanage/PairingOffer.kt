@@ -4,6 +4,11 @@ import java.net.URLDecoder
 import java.net.URLEncoder
 import java.util.Base64
 
+// Text the other device sends to be shown: no control characters, and no format characters, which
+// could reorder or hide the text around them.
+fun shownText(raw: String): String =
+    raw.filterNot { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }
+
 // What the code on the TV carries: cuetv:pair?v=1&h=<host>&p=<port>&s=<secret>&tv=<name>&pr=<profile>,
 // the secret base64url without padding and the names percent-encoded UTF-8.
 data class PairingOffer(
@@ -70,11 +75,8 @@ data class PairingOffer(
             null
         }
 
-        // Shown on the phone as the TV and the profile; nothing that could reorder or hide text.
-        private fun name(raw: String?): String = raw.orEmpty()
-            .filterNot { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }
-            .trim()
-            .take(MAX_NAME_CHARS)
+        // Shown on the phone as the TV and the profile.
+        private fun name(raw: String?): String = shownText(raw.orEmpty()).trim().take(MAX_NAME_CHARS)
 
         private fun encode(text: String): String = URLEncoder.encode(text, Charsets.UTF_8).replace("+", "%20")
     }
