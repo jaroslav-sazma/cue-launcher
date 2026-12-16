@@ -18,6 +18,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -128,7 +129,8 @@ class SafeVault(
 
     fun lockIfExpired(): Boolean = host.lockIfExpired(clock.elapsedMillis())
 
-    suspend fun forget() {
+    // Trap: a screen left right after Forget cancels its caller, which must not keep the key behind.
+    suspend fun forget() = withContext(NonCancellable) {
         lock()
         busy.withLock {
             config.current().container?.uri?.let(containers::release)

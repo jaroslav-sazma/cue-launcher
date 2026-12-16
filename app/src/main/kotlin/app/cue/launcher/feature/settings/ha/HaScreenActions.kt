@@ -7,19 +7,25 @@ import app.cue.launcher.data.ha.HaConfigRepository
 import app.cue.launcher.data.ha.HaSignIn
 import app.cue.launcher.designsystem.FlashState
 import app.cue.launcher.system.ha.HaConnectionTester
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 // Both credentials go at once, and the session is ended in Home Assistant too: half-removed access is
 // worse than none, because the screen would keep claiming there is a connection. When the instance
 // cannot be reached the local copy goes anyway, and the user is told where the session still lives.
+// Trap: leaving the screen during the revocation cancels the caller; the credentials still go.
 internal suspend fun forget(
     screen: HaScreenState,
     configs: HaConfigRepository,
     setup: HaSetup,
     flash: FlashState,
 ) {
-    val ended = setup.authFlow.signOut(configs.config())
-    configs.clearToken()
-    setup.iconAttributes.clear()
+    val ended = withContext(NonCancellable) {
+        setup.authFlow.signOut(configs.config()).also {
+            configs.clearToken()
+            setup.iconAttributes.clear()
+        }
+    }
     screen.tokenStored = false
     screen.sessionStored = false
     screen.token.clearText()

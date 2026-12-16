@@ -33,6 +33,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -153,12 +154,7 @@ class TvManage(
         worker.execute(::publish)
     }
 
-    // Trap: the store before the drop — ManageConnection.run tags first and reads the store second.
-    suspend fun removePhone(id: String) {
-        store.removePhone(id)
-        keys.removed(id)
-        server.drop(id)
-    }
+    suspend fun removePhone(id: String) = removePairedPhone(id, store, keys, server::drop)
 
     suspend fun createPin(pin: String): Boolean {
         val stored = withContext(Dispatchers.IO) { pinGate.create(pin) } ?: return false
@@ -342,6 +338,16 @@ class TvManage(
         const val PAIR_ID_BYTES = 8
     }
 }
+
+// Trap: the store before the drop — ManageConnection.run tags first and reads the store second. All
+// three run even for a caller cancelled meanwhile: the store's write lands either way, and a removal
+// without the drop leaves the phone's open session answering until its idle timeout.
+internal suspend fun removePairedPhone(id: String, store: ManageStore, keys: PairKeyCache, drop: (String) -> Unit) =
+    withContext(NonCancellable) {
+        store.removePhone(id)
+        keys.removed(id)
+        drop(id)
+    }
 
 // The TV's address on its network, for the code. A site-local IPv4 address first, as a home network
 // hands out; the phone finds the TV again through the advertised service when it changes. Only one

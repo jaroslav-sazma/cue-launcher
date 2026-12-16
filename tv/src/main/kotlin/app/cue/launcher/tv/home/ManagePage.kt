@@ -88,11 +88,24 @@ private fun ColumnScope.CodePage(
     }
     val phones = manage.phones.collectAsStateWithLifecycle(emptyList()).value
     var removing by remember { mutableStateOf<PairedPhone?>(null) }
+    // The page's scope, as the dialog leaves the composition with its Remove.
+    val scope = rememberCoroutineScope()
     BackHandler(enabled = removing != null) { removing = null }
     FocusOnShow(removing?.id to phones.map { it.id }, active, first)
     val shown = removing
     if (shown != null) {
-        RemoveDialog(state, manage, shown, first) { removing = null }
+        RemoveDialog(
+            phone = shown,
+            first = first,
+            onRemove = {
+                removing = null
+                scope.launch {
+                    manage.removePhone(shown.id)
+                    state.toast.show(resources.getString(R.string.tv_toast_manage_removed, shown.name))
+                }
+            },
+            onClose = { removing = null },
+        )
         return
     }
     val pairing by manage.pairing.collectAsStateWithLifecycle()
@@ -125,25 +138,11 @@ private fun ColumnScope.CodePage(
 }
 
 @Composable
-private fun RemoveDialog(
-    state: TvHomeState,
-    manage: TvManage,
-    phone: PairedPhone,
-    first: FocusRequester,
-    onClose: () -> Unit,
-) {
-    val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
+private fun RemoveDialog(phone: PairedPhone, first: FocusRequester, onRemove: () -> Unit, onClose: () -> Unit) {
     PanelHeader(stringResource(R.string.tv_manage_phone_kicker), phone.name)
     SettingsRow(
         label = stringResource(R.string.tv_manage_remove),
-        onClick = {
-            onClose()
-            scope.launch {
-                manage.removePhone(phone.id)
-                state.toast.show(resources.getString(R.string.tv_toast_manage_removed, phone.name))
-            }
-        },
+        onClick = onRemove,
         modifier = Modifier.focusRequester(first),
     )
     SettingsRow(label = stringResource(R.string.tv_manage_keep), onClick = onClose)

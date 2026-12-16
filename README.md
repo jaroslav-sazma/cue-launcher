@@ -2338,9 +2338,11 @@ watch, a tap on the widget asks you to unlock the watch before the app opens.
   an app's shortcut or screen, an app in the work profile — opens on the phone: the watch shows
   *Check your phone*, the phone's screen turns on and the action runs there. On a locked phone the
   unlock prompt comes up first and the action runs once you unlock; if you do not unlock while the
-  prompt shows, and within a minute of the tap at the latest, nothing runs, and the phone says so.
-  The watch hands the phone a link for it that works once and only for a minute, so a link left over
-  from an earlier tap does nothing.
+  prompt shows, and within a minute of the tap at the latest, nothing runs. The phone does not say
+  so: Android shows the launcher's messages only while the launcher is on the screen, and here the
+  lock screen stays in front — so if nothing happened, tap the icon again. The watch hands the phone
+  a link for it that works once and only for a minute, so a link left over from an earlier tap does
+  nothing.
 - **An action that asks you to confirm** — a Home Assistant action with confirmation — asks on the
   watch: *Open gate?* under the scenario's name. Pinch twice with your thumb and index finger to
   confirm, or turn your wrist away and back to cancel; on a watch that does not detect these
