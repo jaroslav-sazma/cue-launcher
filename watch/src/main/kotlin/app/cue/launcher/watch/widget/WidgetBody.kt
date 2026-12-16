@@ -12,6 +12,7 @@ import androidx.compose.remote.creation.compose.layout.RemoteColumn
 import androidx.compose.remote.creation.compose.layout.RemoteComposable
 import androidx.compose.remote.creation.compose.layout.RemoteRow
 import androidx.compose.remote.creation.compose.modifier.RemoteModifier
+import androidx.compose.remote.creation.compose.modifier.RemoteVisibility
 import androidx.compose.remote.creation.compose.modifier.background
 import androidx.compose.remote.creation.compose.modifier.clip
 import androidx.compose.remote.creation.compose.modifier.fillMaxSize
@@ -23,6 +24,7 @@ import androidx.compose.remote.creation.compose.shapes.RemoteCircleShape
 import androidx.compose.remote.creation.compose.state.RemoteBoolean
 import androidx.compose.remote.creation.compose.state.RemoteColor
 import androidx.compose.remote.creation.compose.state.RemoteDp
+import androidx.compose.remote.creation.compose.state.RemoteEnum
 import androidx.compose.remote.creation.compose.state.RemoteInt
 import androidx.compose.remote.creation.compose.state.RemoteString
 import androidx.compose.remote.creation.compose.state.rb
@@ -95,7 +97,7 @@ private fun StackFace(context: Context, plan: WidgetPlan, size: WidgetSize, text
                 nameColor = RemoteMaterialTheme.colorScheme.onSurface,
                 size = size,
                 more = holding.more,
-                modifier = RemoteModifier.visibility(top.toRemoteInt()),
+                modifier = RemoteModifier.shownWhile(top),
             )
         }
         Tile(
@@ -105,7 +107,7 @@ private fun StackFace(context: Context, plan: WidgetPlan, size: WidgetSize, text
             nameColor = RemoteMaterialTheme.colorScheme.onSurfaceVariant,
             size = size,
             more = holding.more,
-            modifier = RemoteModifier.visibility(holding.any.not().toRemoteInt()),
+            modifier = RemoteModifier.shownWhile(holding.any.not()),
         )
     }
 }
@@ -168,7 +170,7 @@ private fun MoreBadge(more: MoreState) {
     val scheme = RemoteMaterialTheme.colorScheme
     RemoteBox(
         modifier = RemoteModifier
-            .visibility(more.visible)
+            .shownWhile(more.any)
             .size(Tokens.Watch.moreBadge.rdp)
             .clip(RemoteCircleShape)
             .background(scheme.primaryContainer),
@@ -206,15 +208,23 @@ private fun Notice(
 }
 
 internal class MoreState(count: RemoteInt, texts: WidgetTexts) {
-    private val any: RemoteBoolean = count.isGreaterThanOrEqualTo(1.ri)
+    val any: RemoteBoolean = count.isGreaterThanOrEqualTo(1.ri)
     private val spoken: RemoteString = texts.morePrefix.rs + count.toRemoteString() + texts.moreSuffix.rs
-    val visible: RemoteInt = any.toRemoteInt()
     val label: RemoteString = "+".rs + count.toRemoteString()
 
     fun describe(what: String): RemoteString = any.select("$what, ".rs + spoken, what.rs)
 }
 
-private fun moreReserve(more: MoreState): RemoteDp = Tokens.Watch.moreColumn.rdp * more.visible
+private fun moreReserve(more: MoreState): RemoteDp = Tokens.Watch.moreColumn.rdp * more.any.toRemoteInt()
+
+// The RemoteEnum holds the ordinal, not the player's visibility value; the overload taking that value
+// as a RemoteInt is restricted since Remote Compose alpha26.
+private fun RemoteModifier.shownWhile(shown: RemoteBoolean): RemoteModifier = visibility(
+    RemoteEnum(
+        shown.select(RemoteVisibility.Visible.ordinal.ri, RemoteVisibility.Gone.ordinal.ri),
+        RemoteVisibility.entries,
+    ),
+)
 
 @Composable
 internal fun openAction(): RemoteAction = rememberPendingIntentAction { context ->
