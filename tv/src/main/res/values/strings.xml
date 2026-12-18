@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Cue:</string>
+    <string name="app_name">Cue: React &amp; Act</string>
     <string name="tv_header_profile">Profile</string>
     <string name="tv_header_search">Search</string>
     <string name="tv_header_home">Home</string>

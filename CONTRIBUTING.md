@@ -2080,8 +2080,8 @@ inside a `code span` or a link, and editing a sentence means re-wrapping its who
 Examples in the documentation are in English. Prose names the launcher "Cue: React & Act", the Mac
 app of the bridge "Cue: Relay & Reply" and the Mac app of the vault
 "Cue: Vault & View (for Google Drive)", or "Cue Vault" for short, so they are told apart at a
-glance; a bare "Cue:" only quotes what a screen shows, such as the label under the icon or *Do Not
-Disturb (Cue:)*.
+glance; a bare "Cue:" only quotes what a screen shows, such as the watch app's label or *Do Not
+Disturb (Cue:)*. The phone and TV launchers are labelled "Cue: React & Act" under their icons too.
 
 ---
 

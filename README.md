@@ -281,7 +281,7 @@ Enter to launch the top result, the one marked with ↵.
   call or message (asks for contacts access); an **Ask AI** row that hands the query to your
   assistant app only when you tap it; and a **Search the web** row when nothing matches.
 
-The launcher's own entry in the drawer, **Cue:**, opens the launcher settings while Cue: React & Act
+The launcher's own entry in the drawer, **Cue: React & Act**, opens the launcher settings while it
 is the default home app. Anywhere else — another launcher, the store, while you are only trying it
 out — it opens the home screen of Cue: React & Act.
 
@@ -1259,10 +1259,10 @@ Cue Vault for short, creates it on your Mac and is where you change what is in i
 keeps the file and brings it to your phone. Cue: React & Act opens that file **read-only**: once you
 unlock it, its files appear as **Vault** in the phone's file manager (*Files*) and in the file
 picker of every app, so you can open a scanned document or attach a certificate from there. Files by
-Google lists it under **Other storage** as **Cue:**, and a tap there opens it in *Files* as well.
-Nothing it decrypts is ever written to the phone's storage: while the vault is unlocked, the
-launcher keeps a copy of the still encrypted file in its own private storage, decrypts only the part
-of a file an app is reading, and deletes the copy when the vault locks.
+Google lists it under **Other storage** as **Cue: React & Act**, and a tap there opens it in *Files*
+as well. Nothing it decrypts is ever written to the phone's storage: while the vault is unlocked,
+the launcher keeps a copy of the still encrypted file in its own private storage, decrypts only the
+part of a file an app is reading, and deletes the copy when the vault locks.
 
 The Mac's side — creating the vault, adding and removing files, the master password and going back
 to an earlier version — is described in the
@@ -1575,11 +1575,11 @@ and are never part of a backup.
 
 Cue: React & Act also comes as a launcher for Google TV and Android TV, for TVs with Android TV 14
 or newer, in English and Czech. It is a separate app from the same repository, with the same look:
-its banner on the TV carries the Cue: mark, and the label under it reads **Cue:**. Besides that look
-it shares only the scenario format with the phone, in which a TV reads [scenes](#scenes); no phone
-scenario runs on it, and it has no Home Assistant, no Mac bridge and no vault. It is built for the
-remote: once it is the TV's home, Home and OK take you back to what you were watching, and nothing
-on the screen moves unless you move it.
+its banner on the TV carries the Cue: mark, and the label under it reads **Cue: React & Act**.
+Besides that look it shares only the scenario format with the phone, in which a TV reads
+[scenes](#scenes); no phone scenario runs on it, and it has no Home Assistant, no Mac bridge and no
+vault. It is built for the remote: once it is the TV's home, Home and OK take you back to what you
+were watching, and nothing on the screen moves unless you move it.
 
 ![The TV home screen: the header, the detail of the focused title, Continue watching, the dock and News.](fastlane/metadata/android/en-US/images/tvScreenshots/1.png)
 
@@ -1597,15 +1597,15 @@ the [closed test](#download-and-install) covers it too. Or sideload the signed T
 every [release](https://github.com/jaroslav-sazma/cue-launcher/releases): turn on the developer
 options on the TV and in them **USB debugging**, connect from a computer on the same network with
 `adb connect <ip>:5555` — the IP address is in the TV's network settings; allow the connection when
-the TV asks — and run `adb install` with the APK. Either way **Cue:** then appears among the TV's
-apps, and opening it from there is enough to look around: the TV's own home screen stays as it was
-until you select **Turn on Cue: as the default home screen** in its settings, see
+the TV asks — and run `adb install` with the APK. Either way **Cue: React & Act** then appears among
+the TV's apps, and opening it from there is enough to look around: the TV's own home screen stays as
+it was until you select **Turn on Cue: as the default home screen** in its settings, see
 [Making it the TV's home](#making-it-the-tvs-home).
 
-On some TVs, an APK installed from a file may find **Cue:** greyed out in the TV's Accessibility
-settings, as a *restricted setting*, which keeps the home switch from being turned on; a copy from
-Google Play is not affected. This has not been seen on a TV yet. Should it happen, the same `adb`
-connection ought to lift it:
+On some TVs, an APK installed from a file may find **Cue: React & Act** greyed out in the TV's
+Accessibility settings, as a *restricted setting*, which keeps the home switch from being turned on;
+a copy from Google Play is not affected. This has not been seen on a TV yet. Should it happen, the
+same `adb` connection ought to lift it:
 
 ```
 adb shell cmd appops set app.cue.launcher ACCESS_RESTRICTED_SETTINGS allow
@@ -1790,7 +1790,8 @@ remote's buttons before anything else does. To turn it on:
    default home screen**.
 2. A page says what the switch does. **Confirm** opens the TV's **Accessibility** settings;
    **Cancel**, or Back, leaves the switch off.
-3. Scroll down to **Services**, select **Cue:**, then **Enable**, and **OK** in the TV's warning.
+3. Scroll down to **Services**, select **Cue: React & Act**, then **Enable**, and **OK** in the
+   TV's warning.
 4. Press Back twice to return to the launcher. The switch now says **On**. On a TV that keeps apps
    from starting on their own, the launcher puts up the page of **Allow it with USB debugging**
    straight away, as described below.
@@ -1807,17 +1808,18 @@ nothing in the background, and switching it off ends it.
 
 To switch it off, select the switch again: the service switches itself off at once, and Home goes to
 Google TV's home screen again. When the service is not running, the same selection opens the TV's
-Accessibility settings, where you turn **Cue:** off; you can always turn it off there yourself as
-well. A service turned on in the Accessibility settings directly, without the launcher's page, is
-fine too: the next time the launcher opens, it shows the page first, and **Confirm** keeps the
-service on while **Cancel** switches it off.
+Accessibility settings, where you turn **Cue: React & Act** off; you can always turn it off there
+yourself as well. A service turned on in the Accessibility settings directly, without the launcher's
+page, is fine too: the next time the launcher opens, it shows the page first, and **Confirm** keeps
+the service on while **Cancel** switches it off.
 
 Under the switch it says **Off** or **On**. *On · not running yet* means the service is on in the
-TV's settings but the TV has not started it; selecting the switch and turning **Cue:** off and on
-again in Accessibility usually fixes that. Some TVs, TCL's among them, start only the apps they
-allow to start on their own, and until Cue: React & Act is one of them its service does not run,
-however it is set. Where the launcher can tell, the switch then says *Your TV blocks Cue: from
-starting automatically*; where it cannot, *On · not running yet* adds that the TV may be the reason.
+TV's settings but the TV has not started it; selecting the switch and turning **Cue: React & Act**
+off and on again in Accessibility usually fixes that. Some TVs, TCL's among them, start only the
+apps they allow to start on their own, and until Cue: React & Act is one of them its service does
+not run, however it is set. Where the launcher can tell, the switch then says *Your TV blocks Cue:
+from starting automatically*; where it cannot, *On · not running yet* adds that the TV may be the
+reason.
 Such a TV may also start the service while the launcher is open and refuse it after its next
 restart, when Home would go to Google TV's home screen again; the switch then says *On · won't start
 after the TV restarts*, and when you have just turned it on, the launcher puts the page below up by

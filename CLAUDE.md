@@ -1,9 +1,10 @@
 # Cue: React & Act (app.cue.launcher) — instructions for AI executors
 
-Trigger-driven Android launcher "Cue: React & Act" (its Play name; the label under its icon is
-"Cue:"). Kotlin + Compose, applicationId `app.cue.launcher` (phone `:app`, minSdk 37; TV `:tv`,
-minSdk 34; watch `:watch`, minSdk 37 for Wear OS 7, with its pushed default face in `:watchface` and
-the phone↔watch protocol in `:wearcontract`). GPL-3.0-or-later.
+Trigger-driven Android launcher "Cue: React & Act" (its Play name and the label under its icon on
+the phone and the TV; only the watch app keeps the short "Cue:"). Kotlin + Compose, applicationId
+`app.cue.launcher` (phone `:app`, minSdk 37; TV `:tv`, minSdk 34; watch `:watch`, minSdk 37 for
+Wear OS 7, with its pushed default face in `:watchface` and the phone↔watch protocol in
+`:wearcontract`). GPL-3.0-or-later.
 
 ## Hard rules
 - Visuals go through `designsystem` tokens only — no literal colors or dimensions in feature code.
@@ -158,7 +159,7 @@ README links to it rather than repeating it.
 Prose names the products in full, so they never blur: the launcher is "Cue: React & Act", the Mac
 app of the bridge "Cue: Relay & Reply", the Mac app of the vault
 "Cue: Vault & View (for Google Drive)", or "Cue Vault" for short. A bare "Cue:" stays only where it
-quotes what a screen shows — the label under the icon, the Mac's menu, *Do Not Disturb (Cue:)*, the
+quotes what a screen shows — the watch app's label, the Mac's menu, *Do Not Disturb (Cue:)*, the
 blueprint's title — and where it stands for the name they share, as in `NOTICE`.
 
 **Every change ends with a review of both**, in this order:

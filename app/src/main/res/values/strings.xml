@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Cue:</string>
+    <string name="app_name">Cue: React &amp; Act</string>
     <string name="menu_pane">Menu</string>
     <string name="menu_shortcuts">SHORTCUTS</string>
     <string name="home_role_request">Set as default home screen</string>
