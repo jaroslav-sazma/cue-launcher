@@ -27,7 +27,7 @@ turbine = "1.2.1"
 detekt = "1.23.8"
 licensee = "1.14.1"
 screenshot = "0.0.1-alpha16"   # Follows the Gradle plugin; the validation API often ships first.
-androidxActivity = "1.13.0"
+androidxActivity = "1.13.1"
 androidxBrowser = "1.10.0"
 androidxCore = "1.20.0"
 # Version-sensitive: under AGP 9 the androidx.baselineprofile Gradle plugin required the
