@@ -96,11 +96,8 @@ class HaGateway(
     // null here is what sends the reader down that poll path.
     suspend fun <R> live(block: suspend (HaEndpoint, String) -> R): R? {
         val config = configs.config().takeIf(HaConfig::isConfigured) ?: return null
-        val network = selector.network()
-        val endpoint = when {
-            !selector.atHome(config, network) -> null
-            else -> selector.endpoints(config, network).firstOrNull()
-        }
+        val route = selector.route(config, selector.network())
+        val endpoint = route.endpoints.firstOrNull()?.takeIf { route.atHome }
         val token = endpoint?.let { access.bearer(config, it) as? HaBearer.Token }
         return if (endpoint != null && token != null) block(endpoint, token.value) else null
     }
@@ -125,9 +122,9 @@ class HaGateway(
         val config = configs.config()
         if (!config.isConfigured) return failed(HaProbe.NotConfigured)
         val network = selector.network()
-        val endpoints = selector.endpoints(config, network)
-        val attempt = haAttempt(endpoints = endpoints, fallback = failed(HaProbe.NotConfigured), probeOf = probeOf) {
-            endpoint ->
+        val route = selector.route(config, network)
+        val fallback = failed(HaProbe.NotConfigured)
+        val attempt = haAttempt(endpoints = route.endpoints, fallback = fallback, probeOf = probeOf) { endpoint ->
             when (val bearer = access.bearer(config, endpoint)) {
                 is HaBearer.Token -> {
                     val result = call(endpoint, bearer.value)
@@ -139,7 +136,9 @@ class HaGateway(
             }
         }
         if (attempt.succeeded) {
-            attempt.endpoint?.let { selector.remember(network, it.kind) }
+            attempt.endpoint?.let {
+                selector.remember(network, route.atHome, it.kind, triedFirst = route.endpoints.first().kind)
+            }
         }
         return attempt.result
     }

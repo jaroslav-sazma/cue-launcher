@@ -825,8 +825,19 @@ and a button right under the fields asks for it.
 | **Home Wi-Fi** | your network names, comma-separated | not needed once an instance is paired through the picker. May also be a BSSID as `BSSID:aa:bb:cc:dd:ee:ff`. Reading the network name needs location permission |
 
 Either address alone is enough. With both, Cue: React & Act uses the home address at home and the
-other one elsewhere, and **remembers which one actually worked** on each network, so a
-Tailscale-only or split-DNS setup settles after the first call.
+other one elsewhere, and **remembers which one actually worked** on each network, at home and away
+apart, so a Tailscale-only or split-DNS setup settles after the first call. When only the away
+address worked at home, the home address gets another try ten minutes later: after a moment when it
+did not answer, the launcher goes back to it on its own, and a home where it never answers pays for
+that with one failed try of up to 2 seconds every ten minutes.
+
+On a Wi-Fi you did not list, the launcher asks whether the paired instance is there, which takes up
+to about a second when nothing answers, and trusts the answer for half a minute. Where the instance
+does not answer and the away address is filled in, the launcher asks less and less often on that
+connection, down to once in five minutes, so an office or café Wi-Fi does not hold up every tap; an
+instance that only turns up later on the same Wi-Fi is then noticed within those five minutes, and
+until then the away address carries the calls. Listing your home Wi-Fi under **Home Wi-Fi** answers
+the question without asking.
 
 "Am I home?" has two answers, and either is enough: the Wi-Fi is one you listed, or the paired
 instance answers on the local network right now. Both only decide whether an `http://` home address

@@ -33,7 +33,10 @@ class HaConnectionTester(
             }
         }
 
-        haWorkingKind(results)?.let { kind -> selector.remember(network, kind) }
+        // Every address is probed, so the home one counts as tried whatever the order.
+        haWorkingKind(results)?.let { kind ->
+            selector.remember(network, atHome, kind, triedFirst = HaEndpointKind.HOME)
+        }
         return results
     }
 }

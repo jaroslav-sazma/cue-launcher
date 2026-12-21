@@ -36,7 +36,7 @@ class HaDiscovery(
     private val wifiConditions: WifiConditions,
 ) {
 
-    private val seen = HaPresenceMemory(PRESENCE_FRESH_MILLIS)
+    private val seen = HaPresenceMemory(PRESENCE_FRESH_MILLIS, ABSENCE_HOLD_MILLIS)
 
     fun localNetworkGranted(): Boolean = localNetworkGranted(application)
 
@@ -53,18 +53,18 @@ class HaDiscovery(
     // network — it answers one question about one instance the user picked themselves. An answer
     // that arrives after the Wi-Fi changed under it counts for neither network, and without a Wi-Fi
     // handle no change could be told, so nothing counts.
-    suspend fun visible(uuid: String, wifi: Long?): Boolean = when (wifi) {
+    suspend fun visible(uuid: String, wifi: Long?, awayAddress: Boolean): Boolean = when (wifi) {
         null -> false
-        else -> seen.remembered(uuid, wifi, clock.nowMillis()) ?: discovered(uuid, wifi)
+        else -> seen.remembered(uuid, wifi, clock.nowMillis()) ?: discovered(uuid, wifi, awayAddress)
     }
 
-    private suspend fun discovered(uuid: String, wifi: Long): Boolean {
+    private suspend fun discovered(uuid: String, wifi: Long, awayAddress: Boolean): Boolean {
         val request = request(DiscoveryRequest.FLAG_USER_APPROVED_ONLY) {
             setAttributeFilters(mapOf(HA_TXT_UUID to PatternMatcher(uuid, PatternMatcher.PATTERN_LITERAL)))
         }
         val found = request?.let { withTimeoutOrNull(PRESENCE_TIMEOUT_MILLIS) { resolve(it) } }
         val visible = found != null && currentWifi() == wifi
-        return visible.also { seen.remember(uuid, wifi, it, clock.nowMillis()) }
+        return visible.also { seen.remember(uuid, wifi, it, clock.nowMillis(), backOff = awayAddress) }
     }
 
     fun forget() = seen.forget()
@@ -137,12 +137,17 @@ class HaDiscovery(
 
         // A responder on the same network answers in a fraction of this; the rest of the wait only
         // ever confirms that nothing is going to answer, and it sits in front of the first call of
-        // every scenario that reads a state. The answer is not remembered for longer than the half
-        // minute below on purpose: a stale "not at home" keeps the home address unused while it
-        // lasts, as after the instance restarted on the same Wi-Fi.
+        // every scenario that reads a state and of every tap. A "visible" holds the half minute
+        // below. So does a "not visible", unless the away address can carry the calls meanwhile and
+        // the instance was never seen on this Wi-Fi: on a foreign one the wait would otherwise come
+        // back every half minute for an instance that is not there. The hold grows only to five
+        // minutes, since a stale "not at home" keeps the home address unused while it lasts — after
+        // a first lookup that missed on coming home, or an instance restarting on that Wi-Fi.
         const val PRESENCE_TIMEOUT_MILLIS = 1_200L
 
         const val PRESENCE_FRESH_MILLIS = 30_000L
+
+        val ABSENCE_HOLD_MILLIS = listOf(30_000L, 30_000L, 60_000L, 120_000L, 300_000L)
 
         const val TAG = "HaDiscovery"
     }

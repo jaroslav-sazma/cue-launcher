@@ -8,7 +8,13 @@ import java.util.concurrent.ConcurrentHashMap
 // cleartext home address there. It is the Wi-Fi's own handle, never the active network's, which an
 // always-on VPN or mobile data next to an unvalidated Wi-Fi keeps across a change of Wi-Fi. No
 // handle, nothing remembered.
-internal class HaPresenceMemory(private val freshMillis: Long) {
+// Under backOff, a run of "not visible" on the same Wi-Fi holds along absentMillis, one step per
+// answer; an answer that comes while an earlier "not visible" still holds is a lookup that ran
+// alongside it and takes no step.
+internal class HaPresenceMemory(
+    private val freshMillis: Long,
+    private val absentMillis: List<Long> = emptyList(),
+) {
 
     private val seen = ConcurrentHashMap<String, Seen>()
 
@@ -16,16 +22,38 @@ internal class HaPresenceMemory(private val freshMillis: Long) {
         uuid.isBlank() -> false
         wifi == null -> null
         else -> seen[uuid]
-            ?.takeIf { it.wifi == wifi && nowMillis - it.atMillis in 0..freshMillis }
+            ?.takeIf { it.wifi == wifi && it.holds(nowMillis) }
             ?.visible
     }
 
-    fun remember(uuid: String, wifi: Long?, visible: Boolean, nowMillis: Long) {
+    fun remember(uuid: String, wifi: Long?, visible: Boolean, nowMillis: Long, backOff: Boolean = false) {
         if (uuid.isBlank() || wifi == null) return
-        seen[uuid] = Seen(wifi, visible, nowMillis)
+        seen.compute(uuid) { _, previous ->
+            val here = previous?.takeIf { it.wifi == wifi }
+            when {
+                !visible && here != null && !here.visible && here.holds(nowMillis) -> here
+                visible -> Seen(wifi, visible = true, nowMillis, freshMillis, misses = 0, shown = true)
+                else -> {
+                    val shown = here?.shown == true
+                    val misses = if (backOff) (here?.misses ?: 0) + 1 else 0
+                    val holdMillis = absentMillis.getOrNull(misses - 1) ?: absentMillis.lastOrNull()
+                    val forMillis = holdMillis?.takeIf { backOff && !shown } ?: freshMillis
+                    Seen(wifi, visible = false, nowMillis, forMillis, misses, shown)
+                }
+            }
+        }
     }
 
     fun forget() = seen.clear()
 
-    private data class Seen(val wifi: Long, val visible: Boolean, val atMillis: Long)
+    private fun Seen.holds(nowMillis: Long): Boolean = nowMillis - atMillis in 0..forMillis
+
+    private data class Seen(
+        val wifi: Long,
+        val visible: Boolean,
+        val atMillis: Long,
+        val forMillis: Long,
+        val misses: Int,
+        val shown: Boolean,
+    )
 }

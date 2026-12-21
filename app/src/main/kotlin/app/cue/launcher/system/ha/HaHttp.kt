@@ -17,6 +17,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpHeaders
 import kotlinx.serialization.json.Json
 import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
 import okhttp3.OkHttp as OkHttpPlatform
 import java.util.concurrent.TimeUnit
 
@@ -47,6 +48,10 @@ class HaHttp(private val application: Application) {
                 config {
                     connectionPool(pool)
                     retryOnConnectionFailure(retry)
+                    // States are read one request per entity, all at once. OkHttp's five per host
+                    // would read them in waves, and when the first address does not answer each wave
+                    // waits out its own connect timeout before the other address gets a turn.
+                    dispatcher(Dispatcher().apply { maxRequestsPerHost = MAX_REQUESTS_PER_HOST })
                 }
             }
             expectSuccess = false
@@ -76,6 +81,8 @@ class HaHttp(private val application: Application) {
     companion object {
 
         const val MAX_IDLE_CONNECTIONS = 5
+
+        const val MAX_REQUESTS_PER_HOST = 12
 
         const val KEEP_ALIVE_SECONDS = 30L
 

@@ -181,10 +181,11 @@ itself against calls the user did not make.
   user taps *Save*; the instance's identity is kept at the pick, see below.
 - **A cleartext address is used only at home.** "At home" means a Wi-Fi network the user listed, by
   SSID or BSSID, or the instance the user paired in the system picker answering on the local network
-  by the `uuid` it publishes. That answer holds for half a minute and only for the Wi-Fi network it
-  came from. Elsewhere a cleartext address is dropped rather than tried, even from the cache of the
-  endpoint that worked last. *Test the connection* keeps the same rule and sends a stored credential
-  only to an address saved with it.
+  by the `uuid` it publishes. A positive answer holds for half a minute, a negative one on the same
+  Wi-Fi connection up to five minutes, and either only for the Wi-Fi network it came from. Elsewhere
+  a cleartext address is dropped rather than tried, even from the cache of the endpoint that worked
+  last. *Test the connection* keeps the same rule and sends a stored credential only to an address
+  saved with it.
 - **Credentials.** The preferred one is a session from Home Assistant's own OAuth flow, its callback
   on a loopback socket, so no redirect leaves the device: a random `state` is checked in constant
   time, each connection is held to 5 seconds and 8 KB, and only the matching callback, the
