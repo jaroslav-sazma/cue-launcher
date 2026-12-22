@@ -197,7 +197,7 @@ private fun HomeSurfaceMenu(
 @Composable
 private fun rememberStackHint(settingsRepository: SettingsRepository): StackHint {
     val settings by remember(settingsRepository) { settingsRepository.settings }
-        .collectAsStateWithLifecycle(initialValue = LauncherSettings())
+        .collectAsStateWithLifecycle(initialValue = settingsRepository.lastRead ?: LauncherSettings())
     val scope = rememberCoroutineScope()
     val seen = settings.stackHintSeen
     return remember(seen, settingsRepository, scope) {

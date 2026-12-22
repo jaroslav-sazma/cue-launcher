@@ -78,10 +78,9 @@ internal fun ScenarioListScreen(
     aiChat: AiChatEntries? = null,
 ) {
     val screen = rememberSaveable(saver = ScenarioListState.Saver) { ScenarioListState() }
-    val scenarios by remember(repository) { repository.observeScenarios() }
-        .collectAsStateWithLifecycle(initialValue = emptyList())
-    val state by remember(systemState) { systemState.observeState() }
-        .collectAsStateWithLifecycle(initialValue = null)
+    val read by remember(repository) { repository.observeScenarios() }
+        .collectAsStateWithLifecycle(initialValue = null as List<Scenario>?)
+    val scenarios = read.orEmpty()
 
     val sections = remember(scenarios, screen.filter, screen.query) {
         scenarioSections(filterScenarios(scenarios, screen.filter, screen.query))
@@ -90,7 +89,7 @@ internal fun ScenarioListScreen(
     val flash = rememberFlashState()
     NoticeFlash(
         notice = screen.notice,
-        state = state,
+        systemState = systemState,
         flash = flash,
         onUndo = actions::undo,
         onGone = { gone -> if (screen.notice == gone) screen.notice = null },
@@ -115,6 +114,7 @@ internal fun ScenarioListScreen(
             ScenarioListBody(
                 screen = screen,
                 scenarios = scenarios,
+                emptyText = emptyListText(read)?.let { stringResource(it) },
                 sections = sections,
                 actions = actions,
                 launcherApps = launcherApps,
@@ -141,6 +141,7 @@ internal fun ScenarioListScreen(
 private fun ScenarioListBody(
     screen: ScenarioListState,
     scenarios: List<Scenario>,
+    emptyText: String?,
     sections: List<ScenarioSection>,
     actions: ScenarioActions,
     launcherApps: LauncherAppsRepository,
@@ -174,9 +175,7 @@ private fun ScenarioListBody(
             launcherApps = launcherApps,
 
             highlightId = (screen.notice as? ScenarioNotice.Saved)?.scenario?.id,
-            emptyText = stringResource(
-                if (scenarios.isEmpty()) R.string.scenarios_empty else R.string.scenarios_no_match,
-            ),
+            emptyText = emptyText,
             modifier = Modifier.weight(1f),
         )
     }
@@ -222,16 +221,18 @@ private fun ScenarioSections(
     actions: ScenarioActions,
     launcherApps: LauncherAppsRepository,
     highlightId: String?,
-    emptyText: String,
+    emptyText: String?,
     modifier: Modifier = Modifier,
 ) {
     if (sections.isEmpty()) {
-        Text(
-            text = emptyText,
-            modifier = modifier.padding(horizontal = Tokens.Settings.screenPadding),
-            style = supportingStyle,
-            color = supportingInk(),
-        )
+        if (emptyText != null) {
+            Text(
+                text = emptyText,
+                modifier = modifier.padding(horizontal = Tokens.Settings.screenPadding),
+                style = supportingStyle,
+                color = supportingInk(),
+            )
+        }
         return
     }
     val reorder = rememberReorderState(gap = Tokens.Settings.rowGap)

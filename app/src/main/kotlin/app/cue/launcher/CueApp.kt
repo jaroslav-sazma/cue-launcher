@@ -175,7 +175,7 @@ private fun rememberWidgetSettingsAccess(
 @Composable
 private fun rememberStoredSettings(settingsRepository: SettingsRepository): LauncherSettings? {
     val stored by remember(settingsRepository) { settingsRepository.settings }
-        .collectAsStateWithLifecycle(initialValue = null as LauncherSettings?)
+        .collectAsStateWithLifecycle(initialValue = settingsRepository.lastRead)
 
     ReportDrawnWhen { stored != null }
     return stored
@@ -240,7 +240,7 @@ private fun HomeWithDrawer(
         onConfigureHa = onOpenSettings,
     )
     val stored by remember(settingsRepository) { settingsRepository.settings }
-        .collectAsStateWithLifecycle(initialValue = LauncherSettings())
+        .collectAsStateWithLifecycle(initialValue = settingsRepository.lastRead ?: LauncherSettings())
     val transitions = rememberHomeTransitions(drawerOpen)
     val reducedMotion = transitions.reducedMotion
     val progress = transitions::drawerProgress

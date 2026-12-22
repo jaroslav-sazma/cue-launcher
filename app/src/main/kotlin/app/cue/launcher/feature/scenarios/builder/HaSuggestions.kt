@@ -95,7 +95,8 @@ fun haSuggestions(rows: List<HaSearchRow>, query: String, limit: Int): HaSuggest
         chosen >= 0 -> listOf(rows[chosen]) + rows.filterIndexed { index, _ -> index != chosen }
         needle.isEmpty() -> rows
         else -> rows.filter { row -> needle in row.value || row.keys.any { needle in it } }
-            .sortedBy { row -> !row.leads(needle) }
+            .partition { row -> row.leads(needle) }
+            .let { (leading, rest) -> leading + rest }
     }
     return HaSuggestions(ordered.take(limit), (ordered.size - limit).coerceAtLeast(0))
 }

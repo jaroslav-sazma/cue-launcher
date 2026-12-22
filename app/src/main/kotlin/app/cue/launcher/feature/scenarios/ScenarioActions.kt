@@ -41,7 +41,7 @@ internal class ScenarioActions(
     fun edit(scenario: Scenario) = openEditor(scenario)
 
     fun applyPriorities(updates: List<PriorityUpdate>) {
-        scope.launch { updates.forEach { repository.setPriority(it.id, it.priority) } }
+        scope.launch { repository.setPriorities(updates.associate { it.id to it.priority }) }
     }
 
     fun duplicate(scenario: Scenario) {

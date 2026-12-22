@@ -61,6 +61,25 @@ class HaSuggestionsTest {
     }
 
     @Test
+    fun `the leading matches and the rest each keep the list's own order, and the limit counts what is left`() {
+        val rows = haEntityRows(
+            listOf(
+                HaEntity("light.tailgate", null),
+                HaEntity("switch.gate", null),
+                HaEntity("light.backgate", null),
+                HaEntity("cover.gate_motor", null),
+                HaEntity("sensor.frontgate", null),
+            ),
+        )
+
+        val all = listOf("switch.gate", "cover.gate_motor", "light.tailgate", "light.backgate", "sensor.frontgate")
+        assertEquals(all, suggested(rows, "gate"))
+        val limited = haSuggestions(rows, "gate", limit = 3)
+        assertEquals(all.take(3), limited.rows.map(HaSearchRow::value))
+        assertEquals(2, limited.more)
+    }
+
+    @Test
     fun `a word of the id counts as a start too, for an entity without a name`() {
         val rows = haEntityRows(listOf(HaEntity("light.aceiling", null), HaEntity("light.kitchen_ceiling", null)))
 

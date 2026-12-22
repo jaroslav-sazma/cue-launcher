@@ -59,14 +59,14 @@ import java.time.format.DateTimeFormatter
 internal fun TvScenesSection(
     tv: PairedTv,
     config: TvConfig,
+    state: TvState?,
     onEdit: (String?) -> Unit,
     onActivate: (String) -> Unit,
     onSwitchOff: () -> Unit,
 ) {
-    val state = tv.stateOrNull
     val onTv = remember(tv.base) { tv.baseConfig?.sceneEntries?.mapNotNull { it.id }?.toSet().orEmpty() }
     SectionLabel(title = stringResource(R.string.tv_section_scenes))
-    val entries = config.sceneEntries
+    val entries = remember(config) { config.sceneEntries }
     if (entries.isEmpty()) Note(text = stringResource(R.string.tv_scenes_none))
     entries.forEach { entry ->
         TvSceneRow(
@@ -161,8 +161,7 @@ internal fun manualDurations(): List<Pair<TvManualDuration, String>> = listOf(
 
 // The profile's own settings, which a scene's look stands in for while it holds.
 @Composable
-internal fun TvBaseSections(tv: PairedTv, config: TvConfig, actions: TvProfileActions) {
-    val state = tv.stateOrNull
+internal fun TvBaseSections(tv: PairedTv, config: TvConfig, state: TvState?, actions: TvProfileActions) {
     SectionLabel(title = stringResource(R.string.tv_section_dock))
     Note(text = stringResource(if (config.dock == null) R.string.tv_dock_unset else R.string.tv_dock_note))
     TvDockEditor(dock = config.dock.orEmpty(), apps = state?.apps.orEmpty()) { dock ->

@@ -42,7 +42,8 @@ internal fun CalendarSourcePicker(access: WidgetSettingsAccess) {
     val gate = rememberCalendarGate()
 
     val shown = rememberCalendarSources(gate.granted)
-    val stored by access.settings.settings.collectAsStateWithLifecycle(initialValue = LauncherSettings())
+    val stored by access.settings.settings
+        .collectAsStateWithLifecycle(initialValue = access.settings.lastRead ?: LauncherSettings())
     val storedIds = stored.calendarWidget.calendars
 
     if (!gate.granted) {

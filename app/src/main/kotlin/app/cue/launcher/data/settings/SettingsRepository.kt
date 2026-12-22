@@ -19,13 +19,21 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 
 @Suppress("TooManyFunctions")
 @SingleIn(AppScope::class)
 @Inject
 class SettingsRepository(private val dataStore: DataStore<LauncherSettings>) : AlarmMemory {
 
-    val settings: Flow<LauncherSettings> = dataStore.data
+    // What a composition starts on instead of the defaults, so its first frame is not composed twice.
+    // Only a first value, kept by whoever collects the settings: it may trail a write, and the
+    // composition's own collection replaces it at once, as it replaced the defaults.
+    @Volatile
+    var lastRead: LauncherSettings? = null
+        private set
+
+    val settings: Flow<LauncherSettings> = dataStore.data.onEach { lastRead = it }
 
     val watchSeen: Flow<Boolean> = dataStore.data.map { it.watchSeen }.distinctUntilChanged()
 

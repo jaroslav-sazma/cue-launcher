@@ -128,7 +128,7 @@ class MainActivity : ComponentActivity() {
         val launcherApps = graph.launcherAppsRepository
         val settingsRepository = graph.settingsRepository
         val stored by remember { settingsRepository.settings }
-            .collectAsStateWithLifecycle(initialValue = LauncherSettings())
+            .collectAsStateWithLifecycle(initialValue = settingsRepository.lastRead ?: LauncherSettings())
         LauncherTheme(graph.wallpaperLuminance, stored.appearance) {
 
             IconAppearanceHost(launcherApps) {

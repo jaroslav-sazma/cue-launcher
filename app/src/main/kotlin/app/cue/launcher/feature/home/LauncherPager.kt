@@ -91,7 +91,7 @@ fun LauncherPager(
     val overlayProgress = rememberOverlayProgress(overlay)
 
     val settings by remember(settingsRepository) { settingsRepository.settings }
-        .collectAsStateWithLifecycle(initialValue = LauncherSettings())
+        .collectAsStateWithLifecycle(initialValue = settingsRepository.lastRead ?: LauncherSettings())
     val tileActions = rememberTileActions(
         executor = actionExecutor,
         gestures = settings.gestures,

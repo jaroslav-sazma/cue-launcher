@@ -7,6 +7,7 @@ import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+@Suppress("TooManyFunctions")
 @Dao
 interface ScenarioDao {
 
@@ -42,6 +43,17 @@ interface ScenarioDao {
         }
         upsertAll(scenarios.map(Scenario::toEntity))
         ending.forEach { deleteActivation(it.id) }
+    }
+
+    // A reorder renumbers a whole group at times: written as one, the list never sees half of it,
+    // and leaving the screen midway keeps the old order rather than a mix. A row that is gone is
+    // skipped. A priority never ends a tile, so this skips save()'s comparison.
+    @Transaction
+    suspend fun setPriorities(priorities: Map<String, Int>) {
+        val changed = priorities.mapNotNull { (id, priority) ->
+            scenario(id)?.toScenario()?.copy(priority = priority)?.toEntity()
+        }
+        if (changed.isNotEmpty()) upsertAll(changed)
     }
 
     // As an upsert, but a row that is gone is skipped.

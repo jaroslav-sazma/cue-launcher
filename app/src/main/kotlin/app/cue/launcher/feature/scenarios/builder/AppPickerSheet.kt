@@ -115,7 +115,11 @@ internal fun AppPickerSheetContent(
             rows.isEmpty() -> SheetNote(text = stringResource(R.string.builder_catalog_no_match))
         }
         LazyColumn(state = rememberSearchListState(apps?.let { rows })) {
-            items(items = rows, key = PickerRow::key) { row ->
+            items(
+                items = rows,
+                key = PickerRow::key,
+                contentType = { row -> if (row is PickerRow.Letter) "header" else "app" },
+            ) { row ->
                 when (row) {
                     is PickerRow.Letter -> DrawerSectionHeader(text = row.letter)
                     is PickerRow.App -> AppPickerRow(
@@ -304,10 +308,10 @@ private fun LazyListScope.appActionRows(
     onOpen: (AppActionEntry) -> Unit,
 ) {
     groups.forEach { group ->
-        item(key = "#${group.kind.name}") {
+        item(key = "#${group.kind.name}", contentType = "header") {
             AppActionSection(kind = group.kind)
         }
-        items(items = group.entries, key = AppActionEntry::key) { entry ->
+        items(items = group.entries, key = AppActionEntry::key, contentType = { "action" }) { entry ->
             TonalRow(onClick = { onOpen(entry) }) {
                 RowText(
                     title = entry.label,

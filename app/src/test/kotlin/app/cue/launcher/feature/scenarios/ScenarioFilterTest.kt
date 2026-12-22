@@ -1,5 +1,6 @@
 package app.cue.launcher.feature.scenarios
 
+import app.cue.launcher.R
 import app.cue.launcher.data.scenario.Condition
 import app.cue.launcher.data.scenario.Scenario
 import app.cue.launcher.data.scenario.TileSize
@@ -63,6 +64,13 @@ class ScenarioFilterTest {
     @Test
     fun `an empty query does not filter`() {
         assertTrue(matchesQuery(scenarios[0], "   "))
+    }
+
+    @Test
+    fun `no empty text shows before the first read, and once read it tells empty from no match`() {
+        assertNull(emptyListText(null))
+        assertEquals(R.string.scenarios_empty, emptyListText(emptyList()))
+        assertEquals(R.string.scenarios_no_match, emptyListText(scenarios))
     }
 
     @Test

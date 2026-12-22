@@ -41,6 +41,8 @@ import app.cue.launcher.designsystem.SectionLabel
 import app.cue.launcher.designsystem.Note
 import app.cue.launcher.designsystem.Message
 import app.cue.launcher.designsystem.MediumOutlinedButton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Suppress("CyclomaticComplexMethod")
 @Composable
@@ -212,9 +214,12 @@ internal fun BluetoothForm(
     var paired by remember { mutableStateOf<List<ConnectedBtDevice>>(emptyList()) }
 
     LaunchedEffect(context, permissionTick) {
-        val now = connectedBluetoothDevices(context)
+        val (now, others) = withContext(Dispatchers.Default) {
+            val found = connectedBluetoothDevices(context)
+            found to pairedNotConnected(found, pairedBluetoothDevices(context))
+        }
         connected = now
-        paired = pairedNotConnected(now, pairedBluetoothDevices(context))
+        paired = others
     }
 
     Column(

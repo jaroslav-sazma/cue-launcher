@@ -98,16 +98,18 @@ internal fun TvProfileScreen(
                 onSave = actions::save,
             )
             localNetworkRequest()
-            val config = tv.config
+            val config = remember(tv.draft, tv.base) { tv.config }
+            val state = remember(tv.state) { tv.stateOrNull }
             if (config != null) {
                 TvScenesSection(
                     tv = tv,
                     config = config,
+                    state = state,
                     onEdit = onEditScene,
                     onActivate = { actions.activating = it },
                     onSwitchOff = actions::switchOff,
                 )
-                TvBaseSections(tv = tv, config = config, actions = actions)
+                TvBaseSections(tv = tv, config = config, state = state, actions = actions)
             }
             TvPairingSection(onUnpair = { actions.confirmUnpair = true })
         }

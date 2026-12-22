@@ -38,11 +38,7 @@ class ScenarioRepository(private val dao: ScenarioDao) : ScenarioSource {
         return true
     }
 
-    suspend fun setPriority(id: String, priority: Int): Boolean {
-        val scenario = scenario(id) ?: return false
-        save(scenario.copy(priority = priority))
-        return true
-    }
+    suspend fun setPriorities(priorities: Map<String, Int>) = dao.setPriorities(priorities)
 
     suspend fun knownIds(): Set<String> = dao.ids().toSet()
 }

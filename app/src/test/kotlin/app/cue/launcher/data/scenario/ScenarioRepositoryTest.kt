@@ -107,7 +107,7 @@ class ScenarioRepositoryTest {
         repository.save(scenario("gate", priority = 100))
         dao.activations += "gate"
 
-        repository.setPriority("gate", 900)
+        repository.setPriorities(mapOf("gate" to 900))
         repository.save(scenario("gate", priority = 900, size = TileSize.GRID_2X2).copy(name = "Front gate"))
         repository.save(
             scenario("gate", priority = 900, size = TileSize.GRID_2X2)
@@ -117,6 +117,25 @@ class ScenarioRepositoryTest {
 
         assertEquals(setOf("gate"), dao.activations)
         assertEquals(900, repository.scenario("gate")?.priority)
+    }
+
+    @Test
+    fun `a renumbered group is written as one, and a scenario that is gone is skipped`() = runTest {
+        listOf("a", "b", "c").forEach { repository.save(scenario(it)) }
+        val before = dao.writes
+
+        repository.setPriorities(mapOf("a" to 20, "b" to 10, "c" to 0, "deleted meanwhile" to 30))
+
+        assertEquals(1, dao.writes - before)
+        assertEquals(listOf(20, 10, 0), listOf("a", "b", "c").map { repository.scenario(it)?.priority })
+        assertEquals(null, repository.scenario("deleted meanwhile"))
+    }
+
+    @Test
+    fun `a renumbering that finds nothing stored writes nothing`() = runTest {
+        repository.setPriorities(mapOf("gone" to 10))
+
+        assertEquals(0, dao.writes)
     }
 
     @Test
@@ -191,6 +210,9 @@ private class FakeScenarioDao : ScenarioDao {
     var fullReads: Int = 0
         private set
 
+    var writes: Int = 0
+        private set
+
     override fun observeScenarios(): Flow<List<ScenarioEntity>> = rows.map { it.values.toList() }
 
     override suspend fun scenarios(): List<ScenarioEntity> {
@@ -205,6 +227,7 @@ private class FakeScenarioDao : ScenarioDao {
     override suspend fun count(): Int = rows.value.size
 
     override suspend fun upsertAll(scenarios: List<ScenarioEntity>) {
+        writes++
         rows.value = rows.value + scenarios.associateBy { it.id }
     }
 

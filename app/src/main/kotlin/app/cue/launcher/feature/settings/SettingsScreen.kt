@@ -59,7 +59,8 @@ fun AppearanceScreen(
     ha: HaAccess,
     modifier: Modifier = Modifier,
 ) {
-    val stored by settings.settings.collectAsStateWithLifecycle(initialValue = LauncherSettings())
+    val stored by settings.settings
+        .collectAsStateWithLifecycle(initialValue = settings.lastRead ?: LauncherSettings())
     TabPaneScaffold(
         title = stringResource(R.string.settings_tab_appearance),
         modifier = modifier,

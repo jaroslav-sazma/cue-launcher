@@ -79,7 +79,8 @@ internal fun LauncherWidgetSettings(
     onOpenCalendars: () -> Unit,
     onOpenPlayers: () -> Unit,
 ) {
-    val stored by access.settings.settings.collectAsStateWithLifecycle(initialValue = LauncherSettings())
+    val stored by access.settings.settings
+        .collectAsStateWithLifecycle(initialValue = access.settings.lastRead ?: LauncherSettings())
     val bridgePaired = stored.bridge.enabled && stored.bridge.pairing != null
 
     Column(verticalArrangement = Arrangement.spacedBy(Tokens.WidgetSettings.rowGap)) {

@@ -104,7 +104,8 @@ fun IntentDrawer(
     val catalog by drawerCatalog(launcherApps, launchLog, hiddenApps, memory)
     val contactIndex by contactCatalog(contacts, settings, memory)
     val search by drawerSearch(catalog.index, contactIndex, query)
-    val stored by settings.settings.collectAsStateWithLifecycle(initialValue = LauncherSettings())
+    val stored by settings.settings
+        .collectAsStateWithLifecycle(initialValue = settings.lastRead ?: LauncherSettings())
 
     val dismiss: () -> Unit = {
         keyboard?.hide()

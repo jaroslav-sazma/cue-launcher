@@ -1,5 +1,7 @@
 package app.cue.launcher.feature.scenarios
 
+import androidx.annotation.StringRes
+import app.cue.launcher.R
 import app.cue.launcher.data.scenario.Scenario
 import app.cue.launcher.data.scenario.TileSize
 import app.cue.launcher.feature.drawer.search.normalizeForSearch
@@ -16,6 +18,14 @@ enum class ScenarioFilter(val size: TileSize? = null) {
 
 fun filterCount(filter: ScenarioFilter, scenarios: List<Scenario>): Int? =
     if (filter == ScenarioFilter.ALL) scenarios.size else null
+
+// Null until the first read arrives, as the list it starts on is no answer about the stored ones.
+@StringRes
+fun emptyListText(scenarios: List<Scenario>?): Int? = when {
+    scenarios == null -> null
+    scenarios.isEmpty() -> R.string.scenarios_empty
+    else -> R.string.scenarios_no_match
+}
 
 fun filterScenarios(
     scenarios: List<Scenario>,
