@@ -12,6 +12,8 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import app.cue.launcher.designsystem.R
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
@@ -22,18 +24,36 @@ val LocalMdiGlyphs: ProvidableCompositionLocal<MdiGlyphs> = compositionLocalOf {
 @Composable
 fun rememberMdiGlyphs(): MdiGlyphs {
     val assets = LocalContext.current.assets
-    val glyphs by produceState(MdiGlyphs.EMPTY, assets) { value = loadMdiGlyphs(assets) }
+    val glyphs by produceState(processGlyphs.loaded ?: MdiGlyphs.EMPTY, assets) { value = loadMdiGlyphs(assets) }
     return glyphs
 }
 
-suspend fun loadMdiGlyphs(assets: AssetManager): MdiGlyphs = withContext(Dispatchers.IO) {
-    try {
-        assets.open(MDI_INDEX_ASSET).bufferedReader().useLines(::parseMdiGlyphs)
-    } catch (failure: IOException) {
-        Log.w(TAG, "The glyph index $MDI_INDEX_ASSET cannot be read", failure)
-        MdiGlyphs.EMPTY
-    }
+// Read once per process, as the asset belongs to the APK: an activity may start the read before
+// its first composition asks, which then begins with the index already read.
+suspend fun loadMdiGlyphs(assets: AssetManager): MdiGlyphs = processGlyphs.get { readMdiGlyphs(assets) }
+
+private fun readMdiGlyphs(assets: AssetManager): MdiGlyphs? = try {
+    assets.open(MDI_INDEX_ASSET).bufferedReader().useLines(::parseMdiGlyphs)
+} catch (failure: IOException) {
+    Log.w(TAG, "The glyph index $MDI_INDEX_ASSET cannot be read", failure)
+    null
 }
+
+// Callers at once wait for the one read; a failed read is not kept, so the next call tries again.
+// The result is kept on the reading thread, so a caller cancelled meanwhile does not waste it.
+internal class GlyphIndexMemo {
+    private val lock = Mutex()
+
+    @Volatile
+    var loaded: MdiGlyphs? = null
+        private set
+
+    suspend fun get(read: () -> MdiGlyphs?): MdiGlyphs = loaded ?: lock.withLock {
+        loaded ?: withContext(Dispatchers.IO) { read()?.also { loaded = it } }
+    } ?: MdiGlyphs.EMPTY
+}
+
+private val processGlyphs = GlyphIndexMemo()
 
 const val MDI_INDEX_ASSET = "mdi_glyphs.txt"
 

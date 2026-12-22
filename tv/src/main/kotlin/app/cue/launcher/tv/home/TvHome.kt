@@ -52,6 +52,8 @@ fun TvHome(services: TvHomeServices, look: State<HomeLook>, modifier: Modifier =
     val settings = services.settings
     val context = LocalContext.current
     val resources = LocalResources.current
+    // Kept: the texts key the screen's derived state, and a new instance would recompose all of it.
+    val text = remember(resources) { ResourceText(resources) }
     val scope = rememberCoroutineScope()
     // The package receiver behind the app list is registered only while the screen is started.
     val apps = remember(services.apps) { services.apps.apps() }.collectAsStateWithLifecycle(null)
@@ -86,7 +88,7 @@ fun TvHome(services: TvHomeServices, look: State<HomeLook>, modifier: Modifier =
             .background(TvTokens.Colors.bg),
     ) {
         CompositionLocalProvider(LocalGlassState provides glass, LocalTvManage provides services.manage) {
-            Screen(state, services.apps, allowAccess, access.permanentlyDenied, ResourceText(resources))
+            Screen(state, services.apps, allowAccess, access.permanentlyDenied, text)
         }
     }
 
@@ -212,8 +214,10 @@ private fun Pages(
     ) { shown ->
         // The page leaving stays composed for the crossfade; it must not take focus meanwhile, nor
         // may any page while a header panel is open, so a row the panel removes from under focus
-        // never hands it to the screen behind.
-        val active = remember(shown) { { shown == state.page && state.panel == null } }
+        // never hands it to the screen behind. Derived, so a reader in composition hears only of a
+        // change of the answer, not of every change of the panel.
+        val activeNow = remember(shown) { derivedStateOf { shown == state.page && state.panel == null } }
+        val active = remember(activeNow) { { activeNow.value } }
         CompositionLocalProvider(LocalPageActive provides active) {
             when (shown) {
                 TvPage.Home -> HomePage(
@@ -230,7 +234,7 @@ private fun Pages(
                 )
                 TvPage.Apps -> AppsGrid(
                     state = state.grid,
-                    docked = state.baseDockOrder.toSet(),
+                    docked = state.baseDockOrder.let { order -> remember(order) { order.toSet() } },
                     source = appsSource,
                     headerEntry = state.header.entryFor(TvPage.Apps),
                     onLaunch = state::launch,

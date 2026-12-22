@@ -180,6 +180,12 @@ internal fun AppsGrid(
                 verticalArrangement = Arrangement.spacedBy(tile.gap),
             ) {
                 itemsIndexed(state.apps, key = { _, app -> app.packageName }) { index, app ->
+                    // Trap: the key handlers' lambdas are new on every call, so a chain built anew
+                    // never equals the last one and the tile could never be skipped.
+                    val alpha = rememberRowAlpha(anchorLine != null && anchorLine != index / COLUMNS)
+                    val cell = remember(keys, index, app.packageName, alpha) {
+                        keys.cell(index, app.packageName).rowAlpha(alpha)
+                    }
                     AppTile(
                         app = app,
                         source = source,
@@ -187,19 +193,19 @@ internal fun AppsGrid(
                         onClick = { onLaunch(app) },
                         onLongClick = { onOptions(app) },
                         ghost = ghostKey == app.packageName,
-                        modifier = keys.cell(index, app.packageName)
-                            .rowAlpha(rememberRowAlpha(anchorLine != null && anchorLine != index / COLUMNS)),
+                        modifier = cell,
                     )
                 }
                 // Without a single app the field under the grid is all there is to focus; a quiet
                 // line says why the grid is missing (01-UX-CHOVANI.md §13).
                 if (empty) item(key = APPS_EMPTY_KEY, span = { GridItemSpan(maxLineSpan) }) { EmptyGrid() }
                 item(key = APPS_SEARCH_KEY, span = { GridItemSpan(maxLineSpan) }) {
+                    val alpha = rememberRowAlpha(anchorLine != null && anchorLine != SEARCH_LINE)
+                    val field = remember(keys, alpha) { keys.search().rowAlpha(alpha) }
                     SearchField(
                         onClick = onSearch,
                         ghost = ghostKey == APPS_SEARCH_KEY,
-                        modifier = keys.search()
-                            .rowAlpha(rememberRowAlpha(anchorLine != null && anchorLine != SEARCH_LINE)),
+                        modifier = field,
                     )
                 }
             }

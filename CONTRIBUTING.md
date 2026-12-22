@@ -1709,12 +1709,17 @@ What keeps a step cheap is where the screen reads its state. A step in a row cha
 card, the title the hero and the News detail describe: only they read it, each in its own scope, and
 the screen derives from it only what changes less often — the backdrop after the dwell, the hero's
 collapse — through `derivedStateOf`, so a step recomposes the hero and the cards coming into view,
-never every row, the dock and the header. Where ↑ and ↓ lead out of a row follows the other rows'
-remembered cards, so it is asked for when focus moves (`rowEdges`), not read while composing.
-Anything derived from the titles — the filter panels' lines, the genres, Discover's rows — is
-derived once per change of the titles, not per read or per filter step, which `DerivationMemoTest`
-holds; the 800 News items themselves are built off the main thread. The debug build logs any disk or
-network access on the main thread under the tag `StrictMode`.
+never every row, the dock and the header. Whether a page is the one shown reaches its rows derived
+as well (`LocalPageActive`), so a change inside a header panel recomposes none of them, and the Apps
+grid remembers each tile's modifier, whose key handlers would otherwise make every tile new on each
+pass. Where ↑ and ↓ lead out of a row follows the other rows' remembered cards, so it is asked for
+when focus moves (`rowEdges`), not read while composing. Anything derived from the titles — the
+filter panels' lines, the genres, Discover's rows — is derived once per change of the titles, not
+per read or per filter step, which `DerivationMemoTest` holds; the 800 News items themselves are
+built off the main thread. The MDI glyph index is read once per process, started in
+`HomeActivity.onCreate` beside the stored accent, so the header's icons are usually there in the
+first frame of content. The debug build logs any disk or network access on the main thread under the
+tag `StrictMode`.
 
 ### The Mac bridge and its macOS app
 

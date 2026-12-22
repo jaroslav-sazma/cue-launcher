@@ -35,7 +35,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -45,6 +44,7 @@ import app.cue.launcher.designsystem.GlyphIcon
 import app.cue.launcher.designsystem.toTextStyle
 import app.cue.launcher.tv.R
 import app.cue.launcher.tv.TvTokens
+import app.cue.launcher.tv.notifications.AppIcons
 import app.cue.launcher.tv.notifications.TvNotification
 import app.cue.launcher.tv.notifications.appIconOf
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +61,7 @@ internal fun NotificationsPanel(state: TvHomeState, modifier: Modifier = Modifie
             if (shown.options != null && options == null) state.bell.closeOptions()
         }
         val fresh = remember(shown.options, shade.granted) { FreshPress() }
+        val icons = remember { AppIcons() }
         Column(
             modifier = Modifier
                 .sidePanelBounds()
@@ -75,7 +76,7 @@ internal fun NotificationsPanel(state: TvHomeState, modifier: Modifier = Modifie
             when {
                 !shade.granted -> AccessPage(state, shown, active)
                 options != null -> OptionsPage(state, options, active)
-                else -> ListPage(state, shown, items, active, connecting = !shade.connected)
+                else -> ListPage(state, shown, items, icons, active, connecting = !shade.connected)
             }
         }
     }
@@ -94,6 +95,7 @@ private fun ColumnScope.ListPage(
     state: TvHomeState,
     shown: HeaderPanel.Notifications,
     items: List<TvNotification>,
+    icons: AppIcons,
     active: Boolean,
     connecting: Boolean,
 ) {
@@ -129,6 +131,7 @@ private fun ColumnScope.ListPage(
                 itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
                     NotificationRow(
                         item = item,
+                        icons = icons,
                         onClick = { state.bell.openItem(item) },
                         onLongClick = { state.bell.showOptions(item) },
                         modifier = Modifier
@@ -221,6 +224,7 @@ private fun ListFocusEffects(
 @Composable
 private fun NotificationRow(
     item: TvNotification,
+    icons: AppIcons,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -239,7 +243,7 @@ private fun NotificationRow(
         tall = true,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            NotificationIcon(item, focused)
+            NotificationIcon(item, icons, focused)
             Spacer(Modifier.width(TvTokens.Notifications.iconGap))
             val detail = item.detail
             if (detail == null) PanelItemLabel(item.headline, focused) else RowTexts(item.headline, detail, focused)
@@ -248,12 +252,14 @@ private fun NotificationRow(
 }
 
 @Composable
-private fun NotificationIcon(item: TvNotification, selected: Boolean) {
+private fun NotificationIcon(item: TvNotification, icons: AppIcons, selected: Boolean) {
     val context = LocalContext.current
     val size = TvTokens.Notifications.icon
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
-    val icon by produceState<ImageBitmap?>(null, item.packageName, sizePx) {
-        value = withContext(Dispatchers.IO) { appIconOf(context, item, sizePx) }
+    val icon by produceState(icons.cached(item.packageName, sizePx), item.packageName, sizePx) {
+        value = icons.iconOf(item.packageName, sizePx) {
+            withContext(Dispatchers.IO) { appIconOf(context, item, sizePx) }
+        }
     }
     val shown = icon
     if (shown != null) {

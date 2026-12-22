@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import app.cue.launcher.designsystem.CueTheme
 import app.cue.launcher.designsystem.ThemeAccent
+import app.cue.launcher.designsystem.glyph.loadMdiGlyphs
 import app.cue.launcher.tv.home.HomeLook
 import app.cue.launcher.tv.home.TvHome
 import app.cue.launcher.tv.scenes.accentOf
@@ -39,8 +40,10 @@ class HomeActivity : ComponentActivity() {
         closeOtherTasks(intent)
         // The stored accent holds back the first frame (see below); its read starts here, beside
         // Compose's own start, instead of once the first composition asks for it. The store keeps
-        // what it read for that collector.
+        // what it read for that collector. The glyph index is read alongside for the same reason,
+        // so the header's icons can stand in the first frame; the process keeps it.
         lifecycleScope.launch { settings.accent.first() }
+        lifecycleScope.launch { loadMdiGlyphs(assets) }
         SingletonImageLoader.setSafe { graph.imageLoader }
         setContent {
             // Nothing is drawn until the stored accent and the scene in force are known: the window's

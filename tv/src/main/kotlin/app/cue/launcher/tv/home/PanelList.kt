@@ -9,7 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -46,32 +46,29 @@ internal val panelListPadding = PaddingValues(vertical = TvTokens.Panel.listRoom
 
 // The mask's layer reaches over the panel's padding, where the selected row's scale spills, so the
 // sides are cut no closer than the panel's own edge. Scrolled to neither end, there is no layer.
-internal fun Modifier.fadingEnds(list: ScrollableState): Modifier = drawWithContent {
-    val top = list.canScrollBackward
-    val bottom = list.canScrollForward
-    if (!top && !bottom) {
-        drawContent()
-        return@drawWithContent
-    }
+internal fun Modifier.fadingEnds(list: ScrollableState): Modifier = drawWithCache {
     val fade = TvTokens.Panel.listFade.toPx().coerceAtMost(size.height / 2)
     val spill = TvTokens.Panel.paddingH.toPx()
     val band = Size(size.width + spill * 2, fade)
-    drawContext.canvas.saveLayer(Rect(-spill, 0f, size.width + spill, size.height), Paint())
-    drawContent()
+    val bounds = Rect(-spill, 0f, size.width + spill, size.height)
+    val layer = Paint()
     val mask = TvTokens.Panel.listFadeMask
-    if (top) {
-        drawRect(Brush.verticalGradient(mask, endY = fade), Offset(-spill, 0f), band, blendMode = BlendMode.DstIn)
+    val topFade = Brush.verticalGradient(mask, endY = fade)
+    val bottomStart = size.height - fade
+    val bottomFade = Brush.verticalGradient(mask.asReversed(), startY = bottomStart, endY = size.height)
+    onDrawWithContent {
+        val top = list.canScrollBackward
+        val bottom = list.canScrollForward
+        if (!top && !bottom) {
+            drawContent()
+            return@onDrawWithContent
+        }
+        drawContext.canvas.saveLayer(bounds, layer)
+        drawContent()
+        if (top) drawRect(topFade, Offset(-spill, 0f), band, blendMode = BlendMode.DstIn)
+        if (bottom) drawRect(bottomFade, Offset(-spill, bottomStart), band, blendMode = BlendMode.DstIn)
+        drawContext.canvas.restore()
     }
-    if (bottom) {
-        val start = size.height - fade
-        drawRect(
-            Brush.verticalGradient(mask.asReversed(), startY = start, endY = size.height),
-            Offset(-spill, start),
-            band,
-            blendMode = BlendMode.DstIn,
-        )
-    }
-    drawContext.canvas.restore()
 }
 
 // The default spec's least scroll, for the row grown by room on either side; like any spec it is
