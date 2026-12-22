@@ -1,6 +1,5 @@
 package app.cue.launcher.feature.home
 
-import android.view.View
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement

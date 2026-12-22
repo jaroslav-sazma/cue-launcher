@@ -27,7 +27,6 @@ object Tokens {
         object RowHeight {
             val hero4x2 = 170.dp
             val tile2x2 = 168.dp
-            val chip1x1 = 58.dp
 
             val static = 82.dp
         }
@@ -49,7 +48,6 @@ object Tokens {
     object Size {
         val icon = 58.dp
         val glyphInTile = 27.dp
-        val glyphInIcon = 29.dp
         val searchbarWidth = 156.dp
         val searchbarHeight = 58.dp
         val drawerResultIcon = 44.dp
@@ -141,7 +139,6 @@ object Tokens {
     object Type {
         val eyebrow = TypeSpec(size = 11.sp, weight = FontWeight.Medium, letterSpacing = 0.6.sp)
         val label = TypeSpec(size = 11.sp, weight = FontWeight.Normal)
-        val tileTitleLarge = TypeSpec(size = 22.sp, weight = FontWeight.Medium, lineHeight = 25.3.sp)
 
         val tileTitle = TypeSpec(size = 19.sp, weight = FontWeight.Medium, lineHeight = 21.85f.sp)
         val tileBody = TypeSpec(size = 12.5f.sp, weight = FontWeight.Normal, lineHeight = 15.6f.sp)
@@ -750,8 +747,6 @@ object Tokens {
         val badgePadding = Padding.chip
 
         val chipGap = Padding.chip
-
-        val fabPadding = Padding.tile
 
         val listBottomPadding = Size.icon + Padding.tile
 

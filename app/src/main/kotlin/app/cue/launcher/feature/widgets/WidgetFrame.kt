@@ -45,7 +45,6 @@ fun WidgetFrame(
         widgets = widgets,
         radius = Tokens.Radius.tile4x2,
         modifier = modifier.fillMaxWidth().height(height),
-        fillSlot = true,
         box = ::panelWidgetBox,
     )
 }
@@ -62,7 +61,6 @@ fun BentoWidgetFrame(
         widgets = widgets,
         radius = radius,
         modifier = modifier,
-        fillSlot = true,
         box = ::bentoWidgetBox,
     )
 }
@@ -78,7 +76,6 @@ fun StaticWidgetFrame(
         widgets = widgets,
         radius = null,
         modifier = modifier,
-        fillSlot = true,
         box = ::bentoWidgetBox,
     )
 }
@@ -89,7 +86,6 @@ private fun HostedWidgetFrame(
     widgets: WidgetHosting,
     radius: Dp?,
     modifier: Modifier,
-    fillSlot: Boolean,
     box: (WidgetSizeSpec, Int, Int) -> WidgetBox,
 ) {
     val context = LocalContext.current
@@ -104,7 +100,7 @@ private fun HostedWidgetFrame(
 
     WidgetHolder(radius = radius, modifier = modifier) {
         BoxWithConstraints(
-            modifier = if (fillSlot) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
             val measured = box(hosted.size, constraints.maxWidth, constraints.maxHeight)

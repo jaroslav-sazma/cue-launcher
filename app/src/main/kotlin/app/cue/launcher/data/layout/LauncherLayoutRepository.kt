@@ -139,10 +139,6 @@ class LauncherLayoutRepository(
         if (updated !== items) writeFolderItems(folderId, updated)
     }
 
-    suspend fun clearPosition(container: LayoutContainer, position: Int) {
-        clearArea(container, listOf(position))
-    }
-
     suspend fun removeItem(item: LauncherItem) {
         if (item is LauncherItem.Folder) folderDao.deleteMembers(item.id)
         dao.deleteById(item.id)

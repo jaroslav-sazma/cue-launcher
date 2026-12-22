@@ -11,7 +11,6 @@ import androidx.core.content.edit
 import app.cue.launcher.engine.WatchWake
 import app.cue.launcher.system.bluetoothConnectGranted
 import app.cue.launcher.system.calendarGranted
-import app.cue.launcher.system.isGatedComponentEnabled
 import app.cue.launcher.system.notifications.NotificationListenerLink
 import app.cue.launcher.system.notifications.notificationListenerEnabled
 import app.cue.launcher.system.setGatedComponentEnabled
@@ -161,9 +160,6 @@ internal fun cancelCalendarJob(context: Context) {
 
 internal fun calendarJobPending(context: Context): Boolean =
     context.getSystemService(JobScheduler::class.java)?.getPendingJob(CALENDAR_JOB_ID) != null
-
-internal fun watchBluetoothReceiverEnabled(context: Context): Boolean =
-    context.isGatedComponentEnabled(WatchBluetoothReceiver::class.java)
 
 // A sync writes many rows at once; the job runs once they have settled.
 private const val CALENDAR_SETTLE_MILLIS = 2_000L

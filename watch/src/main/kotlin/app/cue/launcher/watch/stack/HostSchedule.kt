@@ -28,10 +28,6 @@ data class HostWindow(val from: Int?, val until: Int?) {
 
     fun holdsAt(elapsedMinutes: Int): Boolean =
         (from == null || elapsedMinutes >= from) && (until == null || elapsedMinutes < until)
-
-    companion object {
-        val ALWAYS = HostWindow(null, null)
-    }
 }
 
 data class PlannedCard(val card: StackCard, val window: HostWindow, val order: Int)

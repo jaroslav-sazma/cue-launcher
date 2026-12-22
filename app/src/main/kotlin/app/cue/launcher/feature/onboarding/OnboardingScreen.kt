@@ -34,7 +34,6 @@ import app.cue.launcher.data.layout.StaticLayout
 import app.cue.launcher.data.scenario.LauncherWidgetType
 import app.cue.launcher.designsystem.AppIcon
 import app.cue.launcher.designsystem.GlassLevel
-import app.cue.launcher.designsystem.LocalCueColors
 import app.cue.launcher.designsystem.TileSurface
 import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.feature.home.LauncherWidgetContent

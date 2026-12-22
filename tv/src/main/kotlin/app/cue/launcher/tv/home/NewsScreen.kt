@@ -24,7 +24,6 @@ import app.cue.launcher.tv.R
 import app.cue.launcher.tv.TvTokens
 import app.cue.launcher.tv.apps.TvApp
 import app.cue.launcher.tv.continuewatching.TextResources
-import app.cue.launcher.tv.news.CatalogCountry
 import app.cue.launcher.tv.news.NewsDatabase
 import app.cue.launcher.tv.news.cacheShownFor
 import app.cue.launcher.tv.news.catchUpDue

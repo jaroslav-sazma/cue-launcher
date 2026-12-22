@@ -13,9 +13,7 @@ internal object WatchNextColumns {
     const val SEASON_DISPLAY_NUMBER = "season_display_number"
     const val EPISODE_DISPLAY_NUMBER = "episode_display_number"
     const val TYPE = "type"
-    const val WATCH_NEXT_TYPE = "watch_next_type"
     const val POSTER_ART_URI = "poster_art_uri"
-    const val POSTER_ART_ASPECT_RATIO = "poster_art_aspect_ratio"
     const val THUMBNAIL_URI = "thumbnail_uri"
     const val INTENT_URI = "intent_uri"
     const val LAST_PLAYBACK_POSITION_MILLIS = "last_playback_position_millis"
@@ -26,9 +24,8 @@ internal object WatchNextColumns {
     // Never a null projection: some TVs fail a query on a column they lack (03-IMPLEMENTACE.md §3.1).
     val PROJECTION = arrayOf(
         ID, PACKAGE_NAME, INTERNAL_PROVIDER_ID, TITLE, EPISODE_TITLE, SEASON_DISPLAY_NUMBER,
-        EPISODE_DISPLAY_NUMBER, TYPE, WATCH_NEXT_TYPE, POSTER_ART_URI, POSTER_ART_ASPECT_RATIO,
-        THUMBNAIL_URI, INTENT_URI, LAST_PLAYBACK_POSITION_MILLIS, DURATION_MILLIS,
-        LAST_ENGAGEMENT_TIME_UTC_MILLIS, BROWSABLE,
+        EPISODE_DISPLAY_NUMBER, TYPE, POSTER_ART_URI, THUMBNAIL_URI, INTENT_URI,
+        LAST_PLAYBACK_POSITION_MILLIS, DURATION_MILLIS, LAST_ENGAGEMENT_TIME_UTC_MILLIS, BROWSABLE,
     )
 
     // Without these a row has no key, so a provider lacking either yields no row at all.

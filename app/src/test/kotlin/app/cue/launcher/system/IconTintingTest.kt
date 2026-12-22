@@ -17,30 +17,6 @@ class IconTintingTest {
     private val maps = ComponentRef("com.google.android.apps.maps", "com.google.android.maps.MapsActivity", 0L)
 
     @Test
-    fun `the monochrome layer takes priority over the foreground`() {
-        assertEquals(
-            TintedSource.MONOCHROME,
-            tintedSourceOf(hasMonochrome = true, hasForeground = true),
-        )
-    }
-
-    @Test
-    fun `an adaptive icon without a monochrome layer gives a silhouette from the foreground`() {
-        assertEquals(
-            TintedSource.FOREGROUND,
-            tintedSourceOf(hasMonochrome = false, hasForeground = true),
-        )
-    }
-
-    @Test
-    fun `an icon without layers is the last resort`() {
-        assertEquals(
-            TintedSource.LEGACY,
-            tintedSourceOf(hasMonochrome = false, hasForeground = false),
-        )
-    }
-
-    @Test
     fun `tinting only happens in tinted mode`() {
         val tinted = IconStyle(mode = IconMode.TINTED, tint = tint)
 

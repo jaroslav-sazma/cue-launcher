@@ -1590,9 +1590,9 @@ own adbd, which listens on `127.0.0.1:5555` while USB debugging is on:
   tries to start the helper, signature only, for about 90 seconds and ends.
 - `HelperLog` reads
   `logcat -b main -v uid -v epoch -T <time> --uid=<YouTube's uids> -s cobalt:I -e 'Navigated to '`
-  for `Navigated to …#/watch?v=<id>` — logd filters by the writing socket's uid, so no other app can
-  log as YouTube, and `-e` keeps YouTube's other lines out of the helper; the pattern is not
-  anchored, since Cobalt's own prefix (`… shell.cc:688]`) comes before it — and `HelperMedia`
+  for `Navigated to …#/watch?v=<id>` — logd stamps each line with the writing socket's uid, so no
+  other app can log as YouTube, and `-e` keeps YouTube's other lines out of the helper; the pattern
+  is not anchored, since Cobalt's own prefix (`… shell.cc:688]`) comes before it — and `HelperMedia`
   follows YouTube's media session for the title, channel, length and position; YouTube makes its
   session inactive a moment before it destroys it, so the session's end shows as its dropping out of
   the profile's active sessions. `HelperTracker` puts the two halves together, under one rule: a

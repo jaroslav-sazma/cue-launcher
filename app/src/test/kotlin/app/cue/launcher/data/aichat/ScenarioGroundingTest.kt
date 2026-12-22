@@ -7,7 +7,6 @@ import app.cue.launcher.data.scenario.AppProfile
 import app.cue.launcher.data.scenario.Condition
 import app.cue.launcher.data.scenario.EndEvent
 import app.cue.launcher.data.scenario.Scenario
-import app.cue.launcher.data.scenario.ScenarioFormat
 import app.cue.launcher.data.scenario.SystemActionType
 import app.cue.launcher.data.scenario.TapAction
 import app.cue.launcher.data.scenario.TemplateItem

@@ -98,10 +98,6 @@ internal class BridgeScreenState(
     // An unusable pairing is of no use to keep, so it goes without asking.
     fun pairAgain() = unpair()
 
-    fun setMirrorExcluded(packageName: String, excluded: Boolean) {
-        scope.launch { services.config.setMirrorExcluded(packageName, excluded) }
-    }
-
     // Off is teardown, so a pairing that would go with it is confirmed first.
     fun requestOff(settings: BridgeSettings) {
         val pairing = settings.pairing

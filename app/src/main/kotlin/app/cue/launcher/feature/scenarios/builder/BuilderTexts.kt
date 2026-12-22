@@ -1,7 +1,6 @@
 package app.cue.launcher.feature.scenarios.builder
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import app.cue.launcher.R
 import app.cue.launcher.data.scenario.ConditionType

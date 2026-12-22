@@ -3,9 +3,6 @@ package app.cue.launcher.feature.scenarios.edit
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -44,7 +41,6 @@ import app.cue.launcher.feature.scenarios.builder.BuilderState
 import app.cue.launcher.feature.scenarios.builder.CollectWidgetBind
 import app.cue.launcher.feature.scenarios.builder.ContentStep
 import app.cue.launcher.feature.scenarios.builder.HaAccess
-import app.cue.launcher.feature.scenarios.builder.PriorityStep
 import app.cue.launcher.feature.scenarios.builder.TileTypeStep
 import app.cue.launcher.feature.scenarios.builder.autoSaveOf
 import app.cue.launcher.feature.scenarios.builder.bound

@@ -2,7 +2,6 @@ package app.cue.launcher.engine
 
 import app.cue.launcher.data.scenario.Activation
 import app.cue.launcher.data.scenario.Scenario
-import app.cue.launcher.data.scenario.TileSize
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 

@@ -1,8 +1,6 @@
 package app.cue.launcher.feature.scenarios.builder
 
 import app.cue.launcher.data.scenario.SystemActionType
-import app.cue.launcher.data.scenario.TapAction
-import kotlinx.serialization.json.JsonObject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -28,35 +26,6 @@ class ActionCatalogTest {
     fun `the catalog offers every choice exactly once`() {
         assertEquals(ActionChoice.entries.toSet(), ACTION_CATALOG.toSet())
         assertEquals(ACTION_CATALOG.size, ACTION_CATALOG.distinct().size)
-    }
-
-    @Test
-    fun `four technical types fall under one question`() {
-        val inApp = listOf(
-            TapAction.Shortcut(packageName = "com.spotify.music", shortcutId = "liked"),
-            TapAction.Capability(packageName = "com.spotify.music", capability = "actions.intent.PLAY_MEDIA"),
-            TapAction.ActivityLaunch(packageName = "com.spotify.music", component = ".SearchActivity"),
-        )
-
-        inApp.forEach { action -> assertEquals(ActionChoice.IN_APP, actionChoiceOf(action), action.toString()) }
-    }
-
-    @Test
-    fun `the remaining types have their own question`() {
-        assertEquals(ActionChoice.OPEN_APP, actionChoiceOf(TapAction.App("com.spotify.music")))
-        assertEquals(
-            ActionChoice.SYSTEM,
-            actionChoiceOf(TapAction.SystemAction(SystemActionType.RINGER_SILENT)),
-        )
-        assertEquals(
-            ActionChoice.HA,
-            actionChoiceOf(TapAction.HaAction(service = "light.turn_off", data = JsonObject(emptyMap()))),
-        )
-    }
-
-    @Test
-    fun `a deep link comes back as a custom link`() {
-        assertEquals(ActionChoice.URI, actionChoiceOf(TapAction.DeepLink("spotify:search")))
     }
 
     @Test

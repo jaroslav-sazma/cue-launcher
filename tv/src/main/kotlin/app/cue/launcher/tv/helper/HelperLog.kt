@@ -37,12 +37,13 @@ internal fun watchedIdOf(url: String): String? {
 internal fun logWallMillisOf(line: String): Long? = LOG_TIME.find(line)?.destructured
     ?.let { (seconds, millis) -> seconds.toLongOrNull()?.let { it * MILLIS_PER_SECOND + millis.toLong() } }
 
-// Server side, only the target's uids and the tag, from the given time on; logcat itself then drops
-// every message that names no navigation, so no other line of the target's reaches the helper. Traps:
-// -T with a count counts lines before the tag filter, so it brings back nothing but the buffer's last
-// line; a time brings back every line since, so a restart goes on from the last line seen, read
-// again. And -e searches the message, which Cobalt starts with a prefix of its own ("… shell.cc:688]
-// Navigated to …"), so the pattern is not anchored.
+// Of the filters only the time reaches logd, so logcat is handed every line of the buffer from then
+// on and drops, in its own process, those of other uids, of other tags and naming no navigation: no
+// other line reaches the helper, though logcat wakes for each. The uids are the ones logd stamps
+// each line with. Traps: -T with a count counts lines before the tag filter, so it brings back
+// nothing but the buffer's last line; a time brings back every line since, so a restart goes on
+// from the last line seen, read again. And -e searches the message, which Cobalt starts with a
+// prefix of its own ("… shell.cc:688] Navigated to …"), so the pattern is not anchored.
 internal fun cobaltLogCommand(uids: List<Int>, sinceWallMillis: Long): List<String> = listOf(
     "logcat", "-b", "main", "-v", "uid", "-v", "epoch",
     "-T", "${sinceWallMillis / MILLIS_PER_SECOND}." +

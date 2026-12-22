@@ -4,7 +4,6 @@ import androidx.datastore.core.DataStore
 import app.cue.launcher.data.aichat.AiChatShare
 import app.cue.launcher.data.calendar.toggledCalendarIds
 import app.cue.launcher.data.scenario.AccentSource
-import app.cue.launcher.data.scenario.GesturesConfig
 import app.cue.launcher.data.scenario.IconMode
 import app.cue.launcher.data.scenario.LauncherConfig
 import app.cue.launcher.data.scenario.TapAction

@@ -42,7 +42,7 @@ class WatchNextReaderTest {
 
     @Test
     fun `a rejected projection is probed column by column once and the missing columns are dropped`() {
-        val provider = StrictProvider(C.PROJECTION.toSet() - C.SEASON_DISPLAY_NUMBER - C.POSTER_ART_ASPECT_RATIO)
+        val provider = StrictProvider(C.PROJECTION.toSet() - C.SEASON_DISPLAY_NUMBER - C.THUMBNAIL_URI)
         val failures = mutableListOf<Exception>()
         val reader = WatchNextReader(provider::query) { failures += it }
 
@@ -50,7 +50,7 @@ class WatchNextReaderTest {
         val probes = provider.queries.size
         val second = reader.read()
 
-        val kept = C.PROJECTION.toList() - C.SEASON_DISPLAY_NUMBER - C.POSTER_ART_ASPECT_RATIO
+        val kept = C.PROJECTION.toList() - C.SEASON_DISPLAY_NUMBER - C.THUMBNAIL_URI
         assertEquals(1 + C.PROJECTION.size + 1, probes)
         assertEquals(kept, provider.queries.last())
         assertEquals(probes + 1, provider.queries.size)
@@ -99,7 +99,7 @@ class WatchNextReaderTest {
 
     @Test
     fun `a database error while probing caches no subset`() {
-        val provider = StrictProvider(C.PROJECTION.toSet() - C.POSTER_ART_ASPECT_RATIO)
+        val provider = StrictProvider(C.PROJECTION.toSet() - C.THUMBNAIL_URI)
         var probes = 0
         val reader = WatchNextReader({ projection ->
             if (projection.size == 1 && ++probes == 3) throw SQLiteException("disk I/O error")

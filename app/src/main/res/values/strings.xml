@@ -8,7 +8,6 @@
     <string name="home_grid_position_empty">Empty position, row %1$d, column %2$d</string>
     <string name="home_dock_position">%1$s, dock, position %2$d</string>
     <string name="home_dock_position_empty">Empty position in the dock, %1$d</string>
-    <string name="home_shortcut_menu">Shortcut options</string>
     <string name="home_slot_menu">Empty position options</string>
     <string name="home_shortcut_remove">Remove</string>
     <string name="home_shortcut_add">Add a shortcut</string>
@@ -22,7 +21,6 @@
     <string name="home_menu_wallpaper">Wallpaper</string>
     <string name="home_drawer_action">Open the app list</string>
     <string name="home_shade_unavailable">This system did not allow the notification shade to open.</string>
-    <string name="home_searchbar_menu">Search options</string>
     <string name="searchbar_hint">Search…</string>
     <string name="home_no_free_slot">There is no free space on the home screen or in the dock.</string>
     <string name="home_widget_menu">Widget options</string>
@@ -118,7 +116,6 @@
 
     <string name="folder_default_name">Folder</string>
     <string name="folder_new">New folder</string>
-    <string name="folder_menu">Folder options</string>
     <string name="folder_rename">Rename</string>
     <string name="folder_rename_title">Folder name</string>
     <string name="folder_rename_confirm">Save</string>

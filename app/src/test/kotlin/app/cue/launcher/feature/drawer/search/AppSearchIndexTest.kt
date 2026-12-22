@@ -290,3 +290,5 @@ class AppSearchIndexTest {
         englishLabel = english,
     )
 }
+
+private fun AppSearchIndex.bestMatch(query: String): AppSearchResult? = search(query).firstOrNull()

@@ -61,7 +61,6 @@ import app.cue.launcher.designsystem.spatialFastSpec
 import app.cue.launcher.feature.dragdrop.ShortcutDragState
 import app.cue.launcher.feature.home.HomeOverlayState
 import app.cue.launcher.feature.home.HomeOverlayTarget
-import app.cue.launcher.feature.home.ShortcutSlotRow
 import app.cue.launcher.feature.home.StaticSlotActions
 import app.cue.launcher.feature.home.TileActions
 import app.cue.launcher.feature.home.rememberStaticSlotActions

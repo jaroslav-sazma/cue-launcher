@@ -25,18 +25,3 @@ data class IconRequest(val mode: IconMode? = null, val tint: IconTint? = null) {
 
 fun iconsMustRedraw(previous: IconStyle, next: IconStyle): Boolean =
     previous.mode != next.mode || next.mode == IconMode.TINTED
-
-enum class TintedSource {
-
-    MONOCHROME,
-
-    FOREGROUND,
-
-    LEGACY,
-}
-
-fun tintedSourceOf(hasMonochrome: Boolean, hasForeground: Boolean): TintedSource = when {
-    hasMonochrome -> TintedSource.MONOCHROME
-    hasForeground -> TintedSource.FOREGROUND
-    else -> TintedSource.LEGACY
-}

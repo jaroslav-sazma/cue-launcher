@@ -1,16 +1,13 @@
 package app.cue.launcher.feature.settings
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import app.cue.launcher.R
 import app.cue.launcher.data.layout.ComponentRef
@@ -19,7 +16,6 @@ import app.cue.launcher.data.settings.LauncherSettings
 import app.cue.launcher.data.settings.SettingsRepository
 import app.cue.launcher.data.settings.selectedPack
 import app.cue.launcher.designsystem.AppIcon
-import app.cue.launcher.designsystem.IconTint
 import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.system.LauncherAppsRepository
 import app.cue.launcher.system.iconpack.IconPack

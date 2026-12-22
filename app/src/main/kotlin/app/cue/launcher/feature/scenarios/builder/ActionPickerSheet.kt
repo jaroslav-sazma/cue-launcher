@@ -1,7 +1,6 @@
 package app.cue.launcher.feature.scenarios.builder
 
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,7 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import app.cue.launcher.data.scenario.TapAction
 import app.cue.launcher.designsystem.ModalSheet
-import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.designsystem.rememberExpandedSheetState
 import app.cue.launcher.system.AppActionsRepository
 import app.cue.launcher.system.InstalledApp

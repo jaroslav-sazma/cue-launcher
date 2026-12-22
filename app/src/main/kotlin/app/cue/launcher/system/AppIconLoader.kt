@@ -176,15 +176,10 @@ class AppIconLoader(
     }
 
     private fun tinted(drawable: Drawable, tint: IconTint): IconSource {
-        val adaptive = drawable as? AdaptiveIconDrawable
-        val monochrome = adaptive?.monochrome
-        val source = tintedSourceOf(
-            hasMonochrome = monochrome != null,
-            hasForeground = adaptive?.foreground != null,
-        )
-        return if (source == TintedSource.MONOCHROME) {
+        val monochrome = (drawable as? AdaptiveIconDrawable)?.monochrome
+        return if (monochrome != null) {
             IconSource(
-                drawable = checkNotNull(monochrome).mutate().apply { setTint(tint.foreground) },
+                drawable = monochrome.mutate().apply { setTint(tint.foreground) },
 
                 geometry = IconGeometry.ADAPTIVE_LAYER,
                 background = tint.background,

@@ -33,7 +33,6 @@ data class ChangeDto(
     val showId: String? = null,
     val showType: String? = null,
     val service: ServiceDto? = null,
-    val streamingOptionType: String? = null,
     val timestamp: Long? = null,
     val link: String? = null,
 )
@@ -66,7 +65,6 @@ data class ShowDto(
 data class ImageSetDto(
     val verticalPoster: Map<String, String>? = null,
     val horizontalBackdrop: Map<String, String>? = null,
-    val horizontalPoster: Map<String, String>? = null,
 )
 
 @Serializable

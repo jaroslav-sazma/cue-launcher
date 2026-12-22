@@ -80,9 +80,6 @@ fun effectiveGenre(stored: String?, kid: Boolean, present: Set<String>): String?
     else -> stored.takeIf { it in present }
 }
 
-// The default as the settings name it before any choice: what effectiveGenre would pick.
-fun defaultGenre(kid: Boolean, present: Set<String>): String? = effectiveGenre(null, kid, present)
-
 fun List<NewsItem>.inGenre(genre: String?): List<NewsItem> =
     if (genre == null) this else filter { item -> item.genres.any { it.id == genre } }
 

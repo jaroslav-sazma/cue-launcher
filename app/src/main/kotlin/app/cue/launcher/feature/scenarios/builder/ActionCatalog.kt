@@ -1,7 +1,6 @@
 package app.cue.launcher.feature.scenarios.builder
 
 import app.cue.launcher.data.scenario.SystemActionType
-import app.cue.launcher.data.scenario.TapAction
 
 enum class ActionChoice {
 
@@ -23,16 +22,6 @@ val ACTION_CATALOG: List<ActionChoice> = listOf(
     ActionChoice.HA,
     ActionChoice.URI,
 )
-
-fun actionChoiceOf(action: TapAction): ActionChoice = when (action) {
-    is TapAction.App -> ActionChoice.OPEN_APP
-    is TapAction.Shortcut -> ActionChoice.IN_APP
-    is TapAction.Capability -> ActionChoice.IN_APP
-    is TapAction.ActivityLaunch -> ActionChoice.IN_APP
-    is TapAction.SystemAction -> ActionChoice.SYSTEM
-    is TapAction.HaAction -> ActionChoice.HA
-    is TapAction.DeepLink -> ActionChoice.URI
-}
 
 enum class SystemActionSection { SOUND, DEVICE, PLACE, MAC, VAULT, PANELS }
 

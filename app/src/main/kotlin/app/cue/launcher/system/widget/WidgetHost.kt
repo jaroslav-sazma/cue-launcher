@@ -16,7 +16,6 @@ import android.widget.RemoteViews
 import app.cue.launcher.data.layout.ComponentRef
 import app.cue.launcher.system.UserProfiles
 import app.cue.launcher.system.toComponentName
-import app.cue.launcher.system.toComponentRef
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn

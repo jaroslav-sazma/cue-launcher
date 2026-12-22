@@ -9,7 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import app.cue.launcher.R
 import app.cue.launcher.data.scenario.Condition
-import app.cue.launcher.data.scenario.TapAction
 import app.cue.launcher.data.widgets.WidgetPlacement
 import app.cue.launcher.designsystem.ModalSheet
 import app.cue.launcher.designsystem.Note

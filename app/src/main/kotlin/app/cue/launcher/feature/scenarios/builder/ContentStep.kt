@@ -2,7 +2,6 @@ package app.cue.launcher.feature.scenarios.builder
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.OutlinedTextField
@@ -13,7 +12,6 @@ import androidx.compose.ui.res.stringResource
 import app.cue.launcher.R
 import app.cue.launcher.data.scenario.TemplateLayout
 import app.cue.launcher.data.scenario.TileSize
-import app.cue.launcher.designsystem.GlyphIcon
 import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.feature.widgets.WidgetHosting
 import app.cue.launcher.system.LauncherAppsRepository

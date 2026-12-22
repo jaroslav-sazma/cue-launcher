@@ -61,8 +61,6 @@ class AppSearchIndex internal constructor(
         return entries.mapNotNull { it.match(normalized) }.sortedWith(ranking)
     }
 
-    fun bestMatch(query: String): AppSearchResult? = search(query).firstOrNull()
-
     internal class Entry(
         private val app: InstalledApp,
         private val fields: List<IndexedField>,
