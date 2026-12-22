@@ -1,0 +1,1 @@
+Speed and a clearer name. The launcher is now called "Cue: React & Act" under its icon. The home screen redraws only what changed, so opening a panel in the header no longer redraws every row, and the header's icons are usually there from the first frame. Fresh startup profile and updated libraries.

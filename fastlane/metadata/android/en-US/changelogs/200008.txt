@@ -1,0 +1,1 @@
+Faster icons. An icon the app has drawn once appears at once, and the icons of the cards on screen are drawn before the rest of the stack. Fresh startup profile.
