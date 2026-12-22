@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,18 +40,15 @@ fun Modifier.loading(shape: Shape = PlaceholderDefaults.shape): Modifier {
 
 // A glyph traced off the main thread; Pending until then, which the cell draws as a placeholder of
 // the glyph's own size. Trap: produceState keeps its value when its keys change, so a glyph that a
-// Home Assistant answer or a new content changes is always taken anew (nextGlyph), and until it is
+// Home Assistant answer or a new content changes is always taken anew (traced), and until it is
 // traced the cell keeps the one it showed rather than blink.
 @Composable
 fun rememberGlyph(names: List<String>, size: Dp): State<GlyphVectors.Glyph> {
     val context = LocalContext.current
     return produceState(GlyphVectors.cachedOf(names, size), names, size) {
-        value = nextGlyph(GlyphVectors.cachedOf(names, size)) { GlyphVectors.traced(context, names, size) }
+        value = GlyphVectors.Glyph.Ready(GlyphVectors.traced(context, names, size))
     }
 }
-
-internal suspend fun nextGlyph(cached: GlyphVectors.Glyph, trace: suspend () -> ImageVector?): GlyphVectors.Glyph =
-    cached as? GlyphVectors.Glyph.Ready ?: GlyphVectors.Glyph.Ready(trace())
 
 @Composable
 fun GlyphPlaceholder(size: Dp, contentDescription: String? = null) {

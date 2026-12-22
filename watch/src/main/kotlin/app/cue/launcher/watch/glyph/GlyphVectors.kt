@@ -50,13 +50,18 @@ object GlyphVectors {
     fun cachedOf(names: List<String>, size: Dp): Glyph =
         resolved[Lookup(names, size, false)]?.let { Glyph.Ready(it.vector) } ?: Glyph.Pending
 
+    // A lookup already answered, a missing glyph included, returns on the caller's thread; only a
+    // trace goes to the tracing one.
     suspend fun traced(context: Context, names: List<String>, size: Dp): ImageVector? =
-        withContext(tracing) { firstOf(context, names, size) }
+        answeredOr(cachedOf(names, size)) { withContext(tracing) { firstOf(context, names, size) } }
+
+    internal suspend fun answeredOr(cached: Glyph, trace: suspend () -> ImageVector?): ImageVector? =
+        if (cached is Glyph.Ready) cached.vector else trace()
 
     // The first of the names the font has, or null when it has none of them. The vector is built once
     // for each size and kept: a list item that scrolls back into view finds the same instance. Trap:
-    // the app's cells ask on the main thread while the stack's flow may be tracing under the lock on
-    // another, so a lookup already answered never waits for it.
+    // the place screen and the widget ask on their own threads while the tracing thread may hold the
+    // lock, so a lookup already answered never waits for it.
     fun firstOf(
         context: Context,
         names: List<String>,
