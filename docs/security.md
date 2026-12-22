@@ -774,7 +774,7 @@ lint and the merged manifest checks.
 | A media cover of any shape is scaled to at most 1 024 px along its longest edge and never below one pixel along the other | `NowPlayingTest` |
 | **Home Assistant** | |
 | The away address must be `https://`; cleartext only to a local host in canonical form; an address hiding its host is refused; a cleartext home address needs a home network or a paired instance; what an instance publishes over mDNS is validated like typing | `HaConfigTest`, `HaInstanceTest` |
-| A cleartext home address is never used off the home network, not even from the cache; the instance's answer holds only for the Wi-Fi it came from; a call is retried on the other address only when it provably never left | `HaEndpointTest`, `HaPresenceMemoryTest`, `SystemStateReadingsTest` |
+| A cleartext home address is never used off the home network, not even from the cache; the instance's answer holds only for the Wi-Fi it came from; a call is retried on the other address only when it provably never left | `HaEndpointTest`, `HaEndpointMemoryTest`, `HaPresenceMemoryTest`, `SystemStateReadingsTest` |
 | A stored credential goes only to saved addresses, the token refresh included, and an untried address is never remembered as working | `HaConnectionTesterTest` |
 | The sign-in callback holds its size and time caps, lets only the exact `state` through, and survives hundreds of junk connections | `HaCallbackServerTest`, `HaSessionTest` |
 | A long-lived token is never traded; access tokens live in memory; revocation reports a session it could not end; the live channel sends the token only when asked and subscribes to the tiles' entities alone | `HaAccessTest`, `HaLiveTest` |
