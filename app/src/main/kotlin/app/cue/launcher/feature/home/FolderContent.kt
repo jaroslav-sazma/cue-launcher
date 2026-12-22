@@ -27,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.pluralStringResource
@@ -203,7 +202,6 @@ private fun FolderShortcutCell(
 ) {
     val resolved = rememberShortcut(component, launcherApps)
     var menuOpen by remember(component) { mutableStateOf(false) }
-    var bounds by remember(component) { mutableStateOf<Rect?>(null) }
     val anchorBounds = rememberMenuAnchorBounds(component)
     val label = resolved?.app?.label
     val menuLabel = stringResource(R.string.folder_item_menu)
@@ -221,7 +219,7 @@ private fun FolderShortcutCell(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(Tokens.Radius.icon))
-                    .clickable(onClickLabel = null) { onLaunch(component, bounds) }
+                    .clickable(onClickLabel = null) { onLaunch(component, anchorBounds.current().toSourceBounds()) }
                     .then(
                         if (!managed) {
                             Modifier
@@ -237,10 +235,7 @@ private fun FolderShortcutCell(
                         },
                     )
                     .notificationCountSemantics(notificationCount)
-                    .onGloballyPositioned {
-                        bounds = it.boundsInWindow().toSourceBounds()
-                        anchorBounds.follow(it)
-                    },
+                    .onGloballyPositioned { anchorBounds.follow(it) },
             ) {
                 AppIcon(icon = resolved?.icon, contentDescription = label)
             }

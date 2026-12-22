@@ -34,6 +34,7 @@ import androidx.compose.runtime.State
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,7 +53,6 @@ import app.cue.launcher.data.drawer.HiddenAppRepository
 import app.cue.launcher.data.launchlog.LaunchLogRepository
 import app.cue.launcher.data.layout.ComponentRef
 import app.cue.launcher.data.settings.DrawerSettings
-import app.cue.launcher.data.settings.LauncherSettings
 import app.cue.launcher.data.settings.SettingsRepository
 import app.cue.launcher.designsystem.CutTopCornersShape
 import app.cue.launcher.designsystem.GlassLevel
@@ -88,6 +88,7 @@ fun IntentDrawer(
     contacts: ContactsRepository,
     hiddenApps: HiddenAppRepository,
     settings: SettingsRepository,
+    drawerSettings: DrawerSettings,
     actions: ActionExecutor,
     drag: DrawerDrag,
     roleStatus: HomeRoleStatus,
@@ -104,8 +105,6 @@ fun IntentDrawer(
     val catalog by drawerCatalog(launcherApps, launchLog, hiddenApps, memory)
     val contactIndex by contactCatalog(contacts, settings, memory)
     val search by drawerSearch(catalog.index, contactIndex, query)
-    val stored by settings.settings
-        .collectAsStateWithLifecycle(initialValue = settings.lastRead ?: LauncherSettings())
 
     val dismiss: () -> Unit = {
         keyboard?.hide()
@@ -123,7 +122,7 @@ fun IntentDrawer(
         leave(actions.perform(action, contact, bounds) == ActionOutcome.DONE)
     }
     val rows = drawerRows(
-        settings = stored.drawer,
+        settings = drawerSettings,
         onAsk = { text, bounds -> leave(actions.askAi(text, bounds) == ActionOutcome.DONE) },
         onWeb = { text, bounds -> leave(actions.searchWeb(text, bounds) == ActionOutcome.DONE) },
     )
@@ -140,7 +139,7 @@ fun IntentDrawer(
         query = query,
 
         hint = stringResource(
-            if (stored.drawer.contacts) R.string.drawer_search_hint else R.string.drawer_search_hint_apps,
+            if (drawerSettings.contacts) R.string.drawer_search_hint else R.string.drawer_search_hint_apps,
         ),
         search = search,
         rows = rows,
@@ -192,6 +191,9 @@ private fun DrawerContent(
     onContact: (ContactAction, Contact, Rect?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Read when the key is pressed, so the bar's callback outlives each new result rather than
+    // recomposing the bar with every letter typed.
+    val current by rememberUpdatedState(search)
     Layout(
         contents = listOf(
             {
@@ -213,8 +215,8 @@ private fun DrawerContent(
                     focusRequester = focusRequester,
 
                     onSearch = {
-                        search.enterApp?.let { onLaunch(it.app.component, null) }
-                        search.enterContact?.let { onContact(ContactAction.OPEN, it.contact, null) }
+                        current.enterApp?.let { onLaunch(it.app.component, null) }
+                        current.enterContact?.let { onContact(ContactAction.OPEN, it.contact, null) }
                     },
                 )
             },
@@ -245,7 +247,7 @@ private fun drawerCatalog(
     val remembered = remember(memory) { memory.catalogAt(hiddenApps.revision, launcherApps::isCurrent) }
     return remember(launcherApps, launchLog, hiddenApps, memory) {
         combine(
-            launcherApps.observeStampedApps(),
+            launcherApps.observeStampedApps().withoutRepeats(),
             launchLog.observeLaunchStats(),
             // Read again after the revision: a revision read after the emitted list could vouch for
             // a list older than it.

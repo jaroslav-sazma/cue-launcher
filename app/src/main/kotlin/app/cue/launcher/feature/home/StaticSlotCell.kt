@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -57,6 +56,7 @@ import app.cue.launcher.designsystem.labelOnWallpaperStyle
 import app.cue.launcher.feature.dragdrop.ShortcutDragState
 import app.cue.launcher.feature.dragdrop.dragPayload
 import app.cue.launcher.feature.dragdrop.dropSlot
+import app.cue.launcher.feature.dragdrop.rememberIsTarget
 import app.cue.launcher.feature.dragdrop.shortcutDragSource
 import app.cue.launcher.feature.icons.IconOverrideMenuItem
 import app.cue.launcher.feature.icons.notificationCountSemantics
@@ -128,7 +128,7 @@ internal fun StaticSlotCell(
 
             null -> EmptySlotCell(
                 slot = slot,
-                isDropTarget = dragState.isTarget(slot.container, slot.position),
+                isDropTarget = dragState.rememberIsTarget(slot.container, slot.position).value,
                 showLabel = showLabel,
                 actions = actions,
                 outlined = outlineWhenEmpty,
@@ -150,8 +150,9 @@ private fun ShortcutCell(
     val resolved = rememberShortcut(component, launcherApps)
     val label = resolved?.app?.label
     val locked = LocalLayoutLocked.current
-    var iconBounds by remember(component) { mutableStateOf<Rect?>(null) }
     val anchorBounds = rememberMenuAnchorBounds(component)
+    val iconBounds = { anchorBounds.current().toSourceBounds() }
+    val isDropTarget by dragState.rememberIsTarget(slot.container, slot.position)
 
     val shortcuts = rememberAppShortcuts(component, launcherApps, locked || dragState.menuItemId == shortcut.id)
 
@@ -162,19 +163,16 @@ private fun ShortcutCell(
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(Tokens.Radius.icon))
-                .dropTargetOutline(visible = dragState.isTarget(slot.container, slot.position))
+                .dropTargetOutline(visible = isDropTarget)
                 .shortcutDragSource(
                     payload = shortcut.dragPayload(),
                     icon = resolved?.icon,
                     label = label.orEmpty(),
                     onLockedLongPress = { dragState.menuItemId = shortcut.id }.takeIf { hasLockedMenu },
                 )
-                .clickable(onClickLabel = null) { actions.launch(component, iconBounds) }
+                .clickable(onClickLabel = null) { actions.launch(component, iconBounds()) }
                 .notificationCountSemantics(notificationCount)
-                .onGloballyPositioned { coordinates ->
-                    iconBounds = coordinates.boundsInWindow().toSourceBounds()
-                    anchorBounds.follow(coordinates)
-                },
+                .onGloballyPositioned { anchorBounds.follow(it) },
         ) {
             AppIcon(icon = resolved?.icon, contentDescription = slot.accessibilityLabel(label))
         }
@@ -208,7 +206,7 @@ private fun ColumnScope.ShortcutMenuItems(
     shortcut: LauncherItem.Shortcut,
     label: String?,
     icon: ImageBitmap?,
-    iconBounds: Rect?,
+    iconBounds: () -> Rect?,
     shortcuts: List<AppShortcut>,
     launcherApps: LauncherAppsRepository,
     actions: StaticSlotActions,
@@ -260,7 +258,7 @@ private fun FolderCell(
     showLabel: Boolean,
     actions: StaticSlotActions,
 ) {
-    val isDropTarget = dragState.isTarget(folder.container, folder.position)
+    val isDropTarget by dragState.rememberIsTarget(folder.container, folder.position)
     val description = folderChipDescription(folder.name, folder.items.size)
     val anchorBounds = rememberMenuAnchorBounds(folder.id)
 

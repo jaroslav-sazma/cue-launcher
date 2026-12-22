@@ -187,6 +187,11 @@ class WidgetHost(
         return view?.let { hostView -> HostedWidgetView(hostView, info.toSizeSpec()) }
     }
 
+    // For a touch on a widget already on screen: hostedView would ask the system for the provider
+    // first, a binder call between the finger going down and the first answer to it.
+    fun cachedView(context: Context, appWidgetId: Int): AppWidgetHostView? =
+        views[appWidgetId]?.takeIf { view -> view.context === context }
+
     private companion object {
         const val TAG = "WidgetHost"
 

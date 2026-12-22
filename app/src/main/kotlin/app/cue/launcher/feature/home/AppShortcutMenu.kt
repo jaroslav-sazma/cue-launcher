@@ -38,7 +38,7 @@ internal fun rememberAppShortcuts(
 internal fun ColumnScope.AppShortcutMenuItems(
     shortcuts: List<AppShortcut>,
     launcherApps: LauncherAppsRepository,
-    sourceBounds: Rect?,
+    sourceBounds: () -> Rect?,
     onDone: () -> Unit,
     trailingRule: Boolean,
 ) {
@@ -53,7 +53,7 @@ internal fun ColumnScope.AppShortcutMenuItems(
             glyph = GLYPH_SHORTCUT,
             onClick = {
                 onDone()
-                if (!launcherApps.startShortcut(shortcut, sourceBounds)) {
+                if (!launcherApps.startShortcut(shortcut, sourceBounds())) {
                     Toast.makeText(context, R.string.home_launch_failed, Toast.LENGTH_SHORT).show()
                 }
             },

@@ -17,8 +17,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.launch
 import app.cue.launcher.data.drawer.HiddenAppRepository
 import app.cue.launcher.data.launchlog.LaunchLogRepository
@@ -27,7 +25,6 @@ import app.cue.launcher.data.scenario.ScenarioRepository
 import app.cue.launcher.data.settings.LauncherSettings
 import app.cue.launcher.data.settings.SettingsRepository
 import app.cue.launcher.designsystem.MenuBackdropHost
-import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.designsystem.WallpaperBlurRegionsLayer
 import app.cue.launcher.engine.ActivationStore
 import app.cue.launcher.engine.ScenarioEngine
@@ -242,8 +239,6 @@ private fun HomeWithDrawer(
     val stored by remember(settingsRepository) { settingsRepository.settings }
         .collectAsStateWithLifecycle(initialValue = settingsRepository.lastRead ?: LauncherSettings())
     val transitions = rememberHomeTransitions(drawerOpen)
-    val reducedMotion = transitions.reducedMotion
-    val progress = transitions::drawerProgress
     // The launcher underneath stays composed whatever the drawer does — rebuilding a home screen,
     // a widget page and every host view on them is not something that belongs in the frame the
     // drawer closes on. Only the drawer itself comes and goes, and this flips at the ends of its
@@ -274,7 +269,7 @@ private fun HomeWithDrawer(
                         onOpenSettings = onOpenSettings,
                         onOpenDrawer = { onDrawerOpenChange(true) },
                         homeResetSignal = homeResetSignal,
-                        modifier = Modifier.homeExit(progress, reducedMotion),
+                        modifier = transitions.homeExit,
                     )
                     if (drawerOpen || drawerLeaving) {
                         IntentDrawer(
@@ -283,13 +278,14 @@ private fun HomeWithDrawer(
                             contacts = contacts,
                             hiddenApps = hiddenApps,
                             settings = settingsRepository,
+                            drawerSettings = stored.drawer,
                             actions = actionExecutor,
                             drag = drag,
                             roleStatus = roleStatus,
                             memory = drawerMemory,
                             onOpenSettings = onOpenSettings,
                             onClose = { onDrawerOpenChange(false) },
-                            modifier = Modifier.drawerEnter(progress, reducedMotion),
+                            modifier = transitions.drawerEnter,
                         )
                     }
                 }
@@ -327,25 +323,5 @@ private fun rememberDrawerDrag(
             onAddToHome = placement.placeFirstFree,
             onHide = { component -> scope.launch { hiddenApps.setHidden(component, hidden = true) } },
         )
-    }
-}
-
-// Both read the progress inside the layer block, so the drawer's travel invalidates drawing and
-// never composition — the same contract the page transitions hold, see Modifier.homeRecede.
-private fun Modifier.homeExit(progress: () -> Float, reducedMotion: Boolean): Modifier = graphicsLayer {
-    val amount = progress()
-    alpha = (1f - amount).coerceIn(0f, 1f)
-    if (!reducedMotion) {
-        val scale = lerp(1f, Tokens.Motion.HOME_EXIT_SCALE, amount)
-        scaleX = scale
-        scaleY = scale
-    }
-}
-
-private fun Modifier.drawerEnter(progress: () -> Float, reducedMotion: Boolean): Modifier = graphicsLayer {
-    val amount = progress()
-    alpha = amount.coerceIn(0f, 1f)
-    if (!reducedMotion) {
-        translationY = size.height * (1f - amount).coerceAtLeast(0f)
     }
 }

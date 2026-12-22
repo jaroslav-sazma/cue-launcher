@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,6 +98,12 @@ class ShortcutDragState {
         )
     }
 }
+
+// The target moves each time the finger crosses into another slot; read straight from composition,
+// every cell on the screen recomposed for it rather than the two whose answer changed.
+@Composable
+fun ShortcutDragState.rememberIsTarget(container: LayoutContainer, position: Int): State<Boolean> =
+    remember(this, container, position) { derivedStateOf { isTarget(container, position) } }
 
 private class SlotAnchor(
     var item: LauncherItem? = null,

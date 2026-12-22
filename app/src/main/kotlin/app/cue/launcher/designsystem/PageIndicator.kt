@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,10 +20,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.lerp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -42,7 +43,6 @@ fun PageIndicator(
     alpha: () -> Float = { 1f },
     hidden: () -> Boolean = { false },
 ) {
-    val current = pageIndicatorPosition(position(), pageCount)
     Row(
         // The row only ever fades; it keeps its size so the zones around it never shift.
         modifier = modifier
@@ -55,7 +55,7 @@ fun PageIndicator(
         repeat(pageCount) { page ->
             val label = pageLabel(page)
             PageDot(
-                activeness = pageDotActiveness(page, current),
+                activeness = { pageDotActiveness(page, pageIndicatorPosition(position(), pageCount)) },
                 modifier = Modifier.semantics {
                     contentDescription = label
                     onClick {
@@ -139,13 +139,20 @@ fun pageIndicatorPosition(position: Float, pageCount: Int): Float {
     return page - ((page - position) * Tokens.Indicator.Page.MORPH_GAIN).coerceAtMost(1f)
 }
 
+// The pager's position is read while measuring, so a swipe remeasures the dots and never recomposes
+// the indicator.
 @Composable
-private fun PageDot(activeness: Float, modifier: Modifier = Modifier) {
+private fun PageDot(activeness: () -> Float, modifier: Modifier = Modifier) {
     val colors = LocalCueColors.current
     val shape = RoundedCornerShape(Tokens.Indicator.Page.radius)
     Spacer(
         modifier = modifier
-            .width(lerp(Tokens.Indicator.Page.inactive, Tokens.Indicator.Page.activeWidth, activeness))
+            .layout { measurable, constraints ->
+                val target = lerp(Tokens.Indicator.Page.inactive, Tokens.Indicator.Page.activeWidth, activeness())
+                val width = constraints.constrainWidth(target.roundToPx())
+                val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            }
             .height(Tokens.Indicator.Page.activeHeight)
             .background(
                 color = colors.labelOnWallpaper.copy(alpha = Tokens.Indicator.ON_WALLPAPER_OPACITY),

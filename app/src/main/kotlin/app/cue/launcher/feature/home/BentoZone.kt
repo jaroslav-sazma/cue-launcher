@@ -1,6 +1,5 @@
 package app.cue.launcher.feature.home
 
-import android.graphics.Rect
 import android.view.View
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.combinedClickable
@@ -26,7 +25,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -76,7 +74,8 @@ fun BentoZone(
     stackHint: StackHint = StackHint.NONE,
 ) {
     val hintSlot = remember(layout) { (layout.hero + layout.medium).firstOrNull { it.hasOverflow } }
-    val hintFor = { slot: BentoSlot -> if (slot == hintSlot) stackHint else stackHint.hidden() }
+    val hiddenHint = remember(stackHint) { stackHint.hidden() }
+    val hintFor = { slot: BentoSlot -> if (slot == hintSlot) stackHint else hiddenHint }
     TileSurface(
         modifier = modifier
             .fillMaxWidth()
@@ -200,7 +199,6 @@ private fun BentoTileContent(
     val launcherWidget = (scenario.content as? TileContent.LauncherWidget)?.widget
     val tileActions = template?.enabledWholeTileActions(entry.macLocked).orEmpty()
     val tileState = template?.wholeTileStateRes(entry.macLocked)?.let { stringResource(it) }
-    var bounds by remember(scenario.id) { mutableStateOf<Rect?>(null) }
     val anchorBounds = rememberMenuAnchorBounds(scenario.id)
     var menuOpen by rememberSaveable(scenario.id) { mutableStateOf(false) }
     var replyOpen by rememberSaveable(scenario.id) { mutableStateOf(false) }
@@ -210,12 +208,9 @@ private fun BentoTileContent(
         launcherWidget = launcherWidget,
         radius = radius,
         modifier = modifier
-            .onGloballyPositioned {
-                bounds = it.boundsInWindow().toSourceBounds()
-                anchorBounds.follow(it)
-            }
+            .onGloballyPositioned { anchorBounds.follow(it) }
             .tileGestures(
-                onClick = actions.tileClick(launcherWidget, tileActions) { bounds },
+                onClick = actions.tileClick(launcherWidget, tileActions) { anchorBounds.current().toSourceBounds() },
 
                 onLongClick = { menuOpen = true }.takeIf { entry.isClosable || reply != null || configure != null },
                 longClickLabel = stringResource(R.string.tile_menu),

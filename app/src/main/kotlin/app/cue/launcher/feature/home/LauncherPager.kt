@@ -129,7 +129,7 @@ fun LauncherPager(
                 onOpenWallpaper = rememberWallpaperPicker(actionExecutor),
                 onOpenDrawer = onOpenDrawer,
                 actionCue = swipe.cue,
-                indicatorWake = homeResetSignal to rememberForegroundTick(),
+                homeResetSignal = homeResetSignal,
             )
             HomeOverlayHost(
                 state = overlay,
@@ -233,11 +233,11 @@ private fun LauncherPages(
     onOpenWallpaper: () -> Unit,
     onOpenDrawer: () -> Unit,
     actionCue: PageActionCue?,
-    indicatorWake: Any,
+    homeResetSignal: Int,
     modifier: Modifier = Modifier,
 ) {
     val reducedMotion = rememberReducedMotion()
-    val depth = rememberDepthPlanes(state)
+    val depth = rememberDepthPlanes(state, reducedMotion)
     HorizontalPager(
         state = state,
         modifier = modifier.fillMaxSize().pageSwipeEdgeGuard(),
@@ -256,7 +256,7 @@ private fun LauncherPages(
         when (LauncherPage.entries[page]) {
             LauncherPage.HOME -> CompositionLocalProvider(LocalDepthPlane provides depth.home) {
                 HomeScreen(
-                    modifier = Modifier.homeRecede(reducedMotion, state::panelProgress),
+                    modifier = depth.homeLayer,
                     roleStatus = roleStatus,
                     launcherApps = launcherApps,
                     layoutRepository = layoutRepository,
@@ -277,7 +277,7 @@ private fun LauncherPages(
                             pageLabels = pageLabels,
                             onSelectPage = onSelectPage,
                             actionCue = actionCue,
-                            indicatorWake = indicatorWake,
+                            homeResetSignal = homeResetSignal,
                         )
                     },
                 )
@@ -285,7 +285,7 @@ private fun LauncherPages(
 
             LauncherPage.PANEL -> PanelPage(state, depth.panel) {
                 WidgetPanel(
-                    modifier = Modifier.panelEmerge(reducedMotion, state::panelProgress),
+                    modifier = depth.panelLayer,
                     widgets = widgets,
                     launcherApps = launcherApps,
                     layoutRepository = layoutRepository,
@@ -306,8 +306,9 @@ private fun PagerIndicator(
     pageLabels: List<String>,
     onSelectPage: (Int) -> Unit,
     actionCue: PageActionCue?,
-    indicatorWake: Any,
+    homeResetSignal: Int,
 ) {
+    val foregroundTick = rememberForegroundTick()
     val visibility = rememberPageIndicatorAlpha(
         pinned = {
             pageIndicatorPinned(
@@ -315,7 +316,7 @@ private fun PagerIndicator(
                 pageOffsetFraction = state.currentPageOffsetFraction,
             )
         },
-        wake = indicatorWake,
+        wake = homeResetSignal to foregroundTick,
     )
     PageIndicator(
         pageCount = pageCount,
@@ -356,17 +357,27 @@ private fun PanelPage(state: PagerState, depth: DepthPlane, content: @Composable
 private const val PANEL_WARM_UP_MS = 2_000L
 
 @Stable
-private class DepthPlanes(val home: DepthPlane, val panel: DepthPlane)
+private class DepthPlanes(
+    val home: DepthPlane,
+    val panel: DepthPlane,
+    val homeLayer: Modifier,
+    val panelLayer: Modifier,
+)
 
 // The planes mirror the graphics layers on the pages themselves: a wallpaper blur region is placed
-// from layout coordinates and would otherwise stay put while the glass above it recedes.
+// from layout coordinates and would otherwise stay put while the glass above it recedes. The layers
+// are held as well: a layer block is compared by identity, and a fresh one would rerun both pages'
+// bodies whenever anything around them recomposed.
 @Composable
-private fun rememberDepthPlanes(state: PagerState): DepthPlanes = remember(state) {
-    DepthPlanes(
-        home = DepthPlane { homeRecedeDepth(state.panelProgress()) },
-        panel = DepthPlane { panelEmergeDepth(state.panelProgress()) },
-    )
-}
+private fun rememberDepthPlanes(state: PagerState, reducedMotion: Boolean): DepthPlanes =
+    remember(state, reducedMotion) {
+        DepthPlanes(
+            home = DepthPlane { homeRecedeDepth(state.panelProgress()) },
+            panel = DepthPlane { panelEmergeDepth(state.panelProgress()) },
+            homeLayer = Modifier.homeRecede(reducedMotion, state::panelProgress),
+            panelLayer = Modifier.panelEmerge(reducedMotion, state::panelProgress),
+        )
+    }
 
 @Composable
 private fun DragPageSwitchEffect(state: PagerState, dragState: ShortcutDragState) {

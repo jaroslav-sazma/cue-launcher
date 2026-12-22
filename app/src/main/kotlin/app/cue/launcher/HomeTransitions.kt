@@ -6,7 +6,11 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.util.lerp
 import app.cue.launcher.designsystem.MenuBackdropState
+import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.designsystem.WallpaperBlurEffect
 import app.cue.launcher.designsystem.drawerBlurFraction
 import app.cue.launcher.designsystem.effectsFastSpec
@@ -47,7 +51,7 @@ internal fun rememberHomeTransitions(drawerOpen: Boolean): HomeTransitions {
 
 @Stable
 internal class HomeTransitions(
-    val reducedMotion: Boolean,
+    private val reducedMotion: Boolean,
     private val drawerProgress: State<Float>,
     val menuBackdrop: MenuBackdropState,
 ) {
@@ -55,4 +59,31 @@ internal class HomeTransitions(
     // A function and not a value: the drawer travels every frame, and read in composition that
     // would recompose the whole launcher underneath it once per frame instead of redrawing it.
     fun drawerProgress(): Float = drawerProgress.value
+
+    // Built once with the transitions: a layer block is compared by identity, and a fresh one on
+    // every pass would stop the launcher underneath from skipping in the very frames the drawer
+    // starts and ends in.
+    val homeExit: Modifier = Modifier.homeExit({ drawerProgress() }, reducedMotion)
+
+    val drawerEnter: Modifier = Modifier.drawerEnter({ drawerProgress() }, reducedMotion)
+}
+
+// Both read the progress inside the layer block, so the drawer's travel invalidates drawing and
+// never composition — the same contract the page transitions hold, see Modifier.homeRecede.
+private fun Modifier.homeExit(progress: () -> Float, reducedMotion: Boolean): Modifier = graphicsLayer {
+    val amount = progress()
+    alpha = (1f - amount).coerceIn(0f, 1f)
+    if (!reducedMotion) {
+        val scale = lerp(1f, Tokens.Motion.HOME_EXIT_SCALE, amount)
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+private fun Modifier.drawerEnter(progress: () -> Float, reducedMotion: Boolean): Modifier = graphicsLayer {
+    val amount = progress()
+    alpha = amount.coerceIn(0f, 1f)
+    if (!reducedMotion) {
+        translationY = size.height * (1f - amount).coerceAtLeast(0f)
+    }
 }

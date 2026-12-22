@@ -1920,7 +1920,8 @@ well. Gradle does not see such reads, so the files are listed as inputs of the t
 `app/build.gradle.kts`, `tv/build.gradle.kts` and `engine/build.gradle.kts`
 (`testedRepositoryFiles`); a test that reads another one adds it there, or a change to only that
 file leaves the tests up to date. Screenshot tests (`./gradlew validateDebugScreenshotTest`) render
-the settings screens through layoutlib.
+previews of the design system through layoutlib — a tile's glass and the page indicator through a
+swipe — and `updateDebugScreenshotTest` writes their reference images.
 
 `scripts/background-audit.sh`, with `[seconds] [--with-listener] [--vault-unlocked] [--watch]` and
 `[--serial=SERIAL]` — or `--tv [seconds] [--with-listener] [--switches-on]` for the TV launcher and

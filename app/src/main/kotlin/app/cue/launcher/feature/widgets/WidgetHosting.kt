@@ -1,6 +1,7 @@
 package app.cue.launcher.feature.widgets
 
 import android.content.Context
+import android.view.View
 import androidx.compose.runtime.Stable
 import app.cue.launcher.data.scenario.LauncherWidgetType
 import app.cue.launcher.data.widgets.HostedWidget
@@ -39,6 +40,8 @@ class WidgetHosting(
 
     fun hostedView(context: Context, appWidgetId: Int): HostedWidgetView? =
         host.hostedView(context, appWidgetId)
+
+    fun cachedView(context: Context, appWidgetId: Int): View? = host.cachedView(context, appWidgetId)
 
     fun refresh(appWidgetId: Int) = host.refresh(appWidgetId)
 

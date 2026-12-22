@@ -237,11 +237,11 @@ private class StackSwipe(
 }
 
 // The host view of the widget a stack page shows, if that page is one: what the swipe above it has
-// to get past.
+// to get past. The page's frame built it with the same context, so it is never built here.
 fun hostedWidgetOf(entry: QueueEntry, context: Context, widgets: WidgetHosting): View? =
     (entry.scenario.content as? TileContent.AppWidget)
         ?.boundAppWidgetId
-        ?.let { widgets.hostedView(context, it)?.view }
+        ?.let { widgets.cachedView(context, it) }
 
 @Immutable
 class StackHint(val visible: Boolean, private val onSeen: () -> Unit) {

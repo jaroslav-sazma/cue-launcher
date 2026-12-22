@@ -9,6 +9,9 @@ import app.cue.launcher.feature.drawer.search.AppSearchIndex
 import app.cue.launcher.feature.drawer.search.ContactSearchIndex
 import app.cue.launcher.feature.drawer.vault.Vault
 import app.cue.launcher.system.AppListStamp
+import app.cue.launcher.system.StampedApps
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 internal class DrawerCatalog(val index: AppSearchIndex, val vault: Vault, val stamp: CatalogStamp? = null) {
     companion object {
@@ -18,6 +21,12 @@ internal class DrawerCatalog(val index: AppSearchIndex, val vault: Vault, val st
 
 // Each part read before the data it stamps.
 internal data class CatalogStamp(val apps: AppListStamp<UserHandle>, val hidden: Int)
+
+// Every read emits the list twice, the second time with English labels to search by. Where the
+// system speaks English those add nothing, and the second copy would build the catalog over again.
+// Filtered here and not at the source: DeviceInventory waits for exactly two emissions.
+internal fun Flow<StampedApps>.withoutRepeats(): Flow<StampedApps> =
+    distinctUntilChanged { old, new -> old.stamp == new.stamp && old.apps == new.apps }
 
 // The last catalogs the drawer built, so the next opening shows them on its first frame while its
 // own collection refreshes them. Plain values, not a flow: nothing is followed while the drawer is

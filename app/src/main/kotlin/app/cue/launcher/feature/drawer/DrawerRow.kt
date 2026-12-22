@@ -69,7 +69,6 @@ internal fun AppRow(
 ) {
     val component = app.component
     val icon = rememberAppIcon(component, launcherApps)
-    var iconBounds by remember(component) { mutableStateOf<Rect?>(null) }
     val anchorBounds = rememberMenuAnchorBounds(component)
     val addToHome = stringResource(R.string.drawer_add_to_home)
     val canAddToHome = LauncherAction.ADD_TO_HOME.availableWhen(LocalLayoutLocked.current)
@@ -83,7 +82,7 @@ internal fun AppRow(
                 .enterTargetSurface(enterTarget)
                 .clickable(
                     onClickLabel = stringResource(R.string.drawer_result_launch),
-                    onClick = { onLaunch(component, iconBounds) },
+                    onClick = { onLaunch(component, anchorBounds.current().toSourceBounds()) },
                 )
                 .shortcutDragSource(
                     payload = DragPayload.NewShortcut(component),
@@ -102,10 +101,7 @@ internal fun AppRow(
                 AppIcon(
                     icon = icon,
                     contentDescription = null,
-                    modifier = Modifier.onGloballyPositioned {
-                        iconBounds = it.boundsInWindow().toSourceBounds()
-                        anchorBounds.follow(it)
-                    },
+                    modifier = Modifier.onGloballyPositioned { anchorBounds.follow(it) },
                     size = Tokens.Size.drawerResultIcon,
                 )
             }
