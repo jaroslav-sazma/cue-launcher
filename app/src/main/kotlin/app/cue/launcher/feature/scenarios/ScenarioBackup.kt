@@ -44,6 +44,7 @@ import app.cue.launcher.designsystem.FlashState
 import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.system.ConfigBackup
 import app.cue.launcher.system.DocumentStore
+import app.cue.launcher.system.ReaderRestore
 import app.cue.launcher.system.launchOrElse
 import app.cue.launcher.system.launchSystemScreen
 import kotlinx.coroutines.Dispatchers
@@ -329,7 +330,12 @@ private suspend fun applyImport(
     } else {
         context.resources.getQuantityString(R.plurals.import_config_widgets_skipped, skipped, skipped)
     }
-    return "$scenariosDone $configDone"
+    val readerNote = when (restore.reader) {
+        ReaderRestore.DONE -> ""
+        ReaderRestore.NOT_RESTORED -> " " + context.getString(R.string.import_config_reader_failed)
+        ReaderRestore.NOT_SWITCHED -> " " + context.getString(R.string.import_config_reader_not_switched)
+    }
+    return "$scenariosDone $configDone$readerNote"
 }
 
 @Composable

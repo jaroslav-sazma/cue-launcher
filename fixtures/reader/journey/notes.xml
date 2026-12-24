@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Made up for the baseline profile journey; no real publisher's text. -->
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Baseline Notes</title>
+  <id>urn:bp:atom</id>
+  <link rel="alternate" href="https://notes.example.org/"/>
+  <updated>2026-12-20T12:00:00Z</updated>
+  <entry>
+    <title>Harbour willow report number 41</title>
+    <id>urn:bp:atom:1</id>
+    <link rel="alternate" href="https://notes.example.org/1"/>
+    <updated>2026-12-20T06:00:00Z</updated>
+    <summary>Harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow.</summary>
+  </entry>
+  <entry>
+    <title>Lantern glacier report number 42</title>
+    <id>urn:bp:atom:2</id>
+    <link rel="alternate" href="https://notes.example.org/2"/>
+    <updated>2026-12-20T01:00:00Z</updated>
+    <summary>Lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber.</summary>
+  </entry>
+  <entry>
+    <title>Meadow orbit report number 43</title>
+    <id>urn:bp:atom:3</id>
+    <link rel="alternate" href="https://notes.example.org/3"/>
+    <updated>2026-12-19T20:00:00Z</updated>
+    <summary>Meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon.</summary>
+  </entry>
+  <entry>
+    <title>Orbit amber report number 44</title>
+    <id>urn:bp:atom:4</id>
+    <link rel="alternate" href="https://notes.example.org/4"/>
+    <updated>2026-12-19T15:00:00Z</updated>
+    <summary>Orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon.</summary>
+  </entry>
+  <entry>
+    <title>Pebble harvest report number 45</title>
+    <id>urn:bp:atom:5</id>
+    <link rel="alternate" href="https://notes.example.org/5"/>
+    <updated>2026-12-19T10:00:00Z</updated>
+    <summary>Pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta.</summary>
+  </entry>
+  <entry>
+    <title>Ribbon pebble report number 46</title>
+    <id>urn:bp:atom:6</id>
+    <link rel="alternate" href="https://notes.example.org/6"/>
+    <updated>2026-12-19T05:00:00Z</updated>
+    <summary>Ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember.</summary>
+  </entry>
+  <entry>
+    <title>Signal beacon report number 47</title>
+    <id>urn:bp:atom:7</id>
+    <link rel="alternate" href="https://notes.example.org/7"/>
+    <updated>2026-12-19T00:00:00Z</updated>
+    <summary>Signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable.</summary>
+  </entry>
+  <entry>
+    <title>Timber island report number 48</title>
+    <id>urn:bp:atom:8</id>
+    <link rel="alternate" href="https://notes.example.org/8"/>
+    <updated>2026-12-18T19:00:00Z</updated>
+    <summary>Timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier.</summary>
+  </entry>
+  <entry>
+    <title>Valley ribbon report number 49</title>
+    <id>urn:bp:atom:9</id>
+    <link rel="alternate" href="https://notes.example.org/9"/>
+    <updated>2026-12-18T14:00:00Z</updated>
+    <summary>Valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest.</summary>
+  </entry>
+  <entry>
+    <title>Willow canyon report number 50</title>
+    <id>urn:bp:atom:10</id>
+    <link rel="alternate" href="https://notes.example.org/10"/>
+    <updated>2026-12-18T09:00:00Z</updated>
+    <summary>Willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island.</summary>
+  </entry>
+  <entry>
+    <title>Amber quiet report number 51</title>
+    <id>urn:bp:atom:11</id>
+    <link rel="alternate" href="https://notes.example.org/11"/>
+    <updated>2026-12-18T04:00:00Z</updated>
+    <summary>Amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet.</summary>
+  </entry>
+  <entry>
+    <title>Beacon signal report number 52</title>
+    <id>urn:bp:atom:12</id>
+    <link rel="alternate" href="https://notes.example.org/12"/>
+    <updated>2026-12-17T23:00:00Z</updated>
+    <summary>Beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour.</summary>
+  </entry>
+  <entry>
+    <title>Canyon delta report number 53</title>
+    <id>urn:bp:atom:13</id>
+    <link rel="alternate" href="https://notes.example.org/13"/>
+    <updated>2026-12-17T18:00:00Z</updated>
+    <summary>Canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern.</summary>
+  </entry>
+  <entry>
+    <title>Delta harbour report number 54</title>
+    <id>urn:bp:atom:14</id>
+    <link rel="alternate" href="https://notes.example.org/14"/>
+    <updated>2026-12-17T13:00:00Z</updated>
+    <summary>Delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow.</summary>
+  </entry>
+  <entry>
+    <title>Ember timber report number 55</title>
+    <id>urn:bp:atom:15</id>
+    <link rel="alternate" href="https://notes.example.org/15"/>
+    <updated>2026-12-17T08:00:00Z</updated>
+    <summary>Ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit.</summary>
+  </entry>
+  <entry>
+    <title>Fable ember report number 56</title>
+    <id>urn:bp:atom:16</id>
+    <link rel="alternate" href="https://notes.example.org/16"/>
+    <updated>2026-12-17T03:00:00Z</updated>
+    <summary>Fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble.</summary>
+  </entry>
+  <entry>
+    <title>Glacier lantern report number 57</title>
+    <id>urn:bp:atom:17</id>
+    <link rel="alternate" href="https://notes.example.org/17"/>
+    <updated>2026-12-16T22:00:00Z</updated>
+    <summary>Glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon.</summary>
+  </entry>
+  <entry>
+    <title>Harvest valley report number 58</title>
+    <id>urn:bp:atom:18</id>
+    <link rel="alternate" href="https://notes.example.org/18"/>
+    <updated>2026-12-16T17:00:00Z</updated>
+    <summary>Harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal.</summary>
+  </entry>
+  <entry>
+    <title>Island fable report number 59</title>
+    <id>urn:bp:atom:19</id>
+    <link rel="alternate" href="https://notes.example.org/19"/>
+    <updated>2026-12-16T12:00:00Z</updated>
+    <summary>Island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber.</summary>
+  </entry>
+  <entry>
+    <title>Quiet meadow report number 60</title>
+    <id>urn:bp:atom:20</id>
+    <link rel="alternate" href="https://notes.example.org/20"/>
+    <updated>2026-12-16T07:00:00Z</updated>
+    <summary>Quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley.</summary>
+  </entry>
+  <entry>
+    <title>Harbour willow report number 61</title>
+    <id>urn:bp:atom:21</id>
+    <link rel="alternate" href="https://notes.example.org/21"/>
+    <updated>2026-12-16T02:00:00Z</updated>
+    <summary>Harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow.</summary>
+  </entry>
+  <entry>
+    <title>Lantern glacier report number 62</title>
+    <id>urn:bp:atom:22</id>
+    <link rel="alternate" href="https://notes.example.org/22"/>
+    <updated>2026-12-15T21:00:00Z</updated>
+    <summary>Lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber.</summary>
+  </entry>
+  <entry>
+    <title>Meadow orbit report number 63</title>
+    <id>urn:bp:atom:23</id>
+    <link rel="alternate" href="https://notes.example.org/23"/>
+    <updated>2026-12-15T16:00:00Z</updated>
+    <summary>Meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon.</summary>
+  </entry>
+  <entry>
+    <title>Orbit amber report number 64</title>
+    <id>urn:bp:atom:24</id>
+    <link rel="alternate" href="https://notes.example.org/24"/>
+    <updated>2026-12-15T11:00:00Z</updated>
+    <summary>Orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon.</summary>
+  </entry>
+  <entry>
+    <title>Pebble harvest report number 65</title>
+    <id>urn:bp:atom:25</id>
+    <link rel="alternate" href="https://notes.example.org/25"/>
+    <updated>2026-12-15T06:00:00Z</updated>
+    <summary>Pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta.</summary>
+  </entry>
+</feed>

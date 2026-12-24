@@ -16,5 +16,20 @@
         <receiver
             android:name="app.cue.launcher.debug.bridge.BridgeFixtureReplyReceiver"
             android:exported="false" />
+
+        <!-- The reader's probe, in the reader's process: the platform's XML parser and SQLite and a
+             real-network smoke, checks the JVM tests cannot make. adb only, like the one above. -->
+        <receiver
+            android:name="app.cue.launcher.debug.reader.ReaderProbeReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:process=":reader" />
+
+        <!-- Backups' export without its screen, so the background audit can follow the reader's
+             process through it. adb only, like the ones above. -->
+        <receiver
+            android:name="app.cue.launcher.debug.backup.BackupExportProbeReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>

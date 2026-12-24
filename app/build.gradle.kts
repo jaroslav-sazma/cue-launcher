@@ -154,10 +154,10 @@ ksp {
 // declaring them, a change to only the README or the issue form would leave the tests UP-TO-DATE.
 val testedRepositoryFiles = listOf(
     ".github/ISSUE_TEMPLATE", "README.md", "LICENSE", "NOTICE", "LICENSES", "ha", "fixtures/scenarios",
-    "fixtures/baselineprofile", "fixtures/bridge", "fixtures/vault", "docs/bridge-protocol.md",
+    "fixtures/baselineprofile", "fixtures/bridge", "fixtures/vault", "fixtures/reader", "docs/bridge-protocol.md",
     "designsystem/src/main/kotlin", "designsystem/src/main/assets",
 ).map(rootProject::file) + listOf(
-    "build.gradle.kts", "schemas", "src/main/AndroidManifest.xml", "src/main/kotlin", "src/main/assets",
+    "build.gradle.kts", "schemas", "src/main/AndroidManifest.xml", "src/main/kotlin", "src/main/assets", "src/benchmark",
     "src/main/res/values/strings.xml", "src/main/res/values-cs/strings.xml",
 ).map(::file)
 
@@ -171,12 +171,16 @@ tasks.withType<Test>().matching { it.name.endsWith("UnitTest") }.configureEach {
 // cue.manifest-verify fails `check` on any other that is not the app's own. Each export without a
 // permission is an entry another app must reach, AndroidManifest.xml says why; the debug build's
 // PreviewActivity, which Android Studio starts from the shell to run a preview on a device, is the
-// one a library brings, and the release must never carry it or the bridge's adb fixtures.
+// one a library brings, and the release must never carry it, the bridge's adb fixtures, the reader's
+// probe, the backup's export probe or the benchmark builds' reader seed.
 mergedManifest {
     forbiddenInRelease.addAll(
         "androidx.compose.ui.tooling.PreviewActivity",
         "app.cue.launcher.debug.bridge.BridgeFixtureReceiver",
         "app.cue.launcher.debug.bridge.BridgeFixtureReplyReceiver",
+        "app.cue.launcher.debug.reader.ReaderProbeReceiver",
+        "app.cue.launcher.debug.backup.BackupExportProbeReceiver",
+        "app.cue.launcher.benchmark.ReaderBenchmarkSeedReceiver",
     )
     allowedProviders.add("androidx.startup.InitializationProvider")
     allowedInitializers.addAll(
@@ -186,6 +190,7 @@ mergedManifest {
     checkComponents = true
     allowedExported.addAll(
         "app.cue.launcher.MainActivity",
+        "app.cue.launcher.feature.reader.ReaderActivity",
         "app.cue.launcher.system.bridge.ProcessTextActivity",
         "app.cue.launcher.system.watch.WatchOpenActivity",
         "app.cue.launcher.system.watch.WatchLinkService",
@@ -229,10 +234,30 @@ androidComponents {
     // The baseline profile plugin creates nonMinifiedRelease and benchmarkRelease with initWith(release)
     // after buildTypes.configureEach has run, so a signingConfig set there is lost and they carry the
     // real key: installable over the release app on the daily phone, which the connected task
-    // uninstalls after the run. The variant API runs after the plugin.
+    // uninstalls after the run. The variant API runs after the plugin. The two get src/benchmark too, the
+    // reader's seed for the journey, with the journey's made-up feeds as assets; release never does.
     onVariants { variant ->
         if (variant.buildType in setOf("nonMinifiedRelease", "benchmarkRelease")) {
             variant.signingConfig.from(android.signingConfigs.getByName("debug"))
+            variant.sources.kotlin?.addStaticSourceDirectory("src/benchmark/kotlin")
+            variant.sources.manifests.addStaticManifestFile("src/benchmark/AndroidManifest.xml")
+            variant.sources.assets?.addStaticSourceDirectory(rootProject.file("fixtures/reader/journey").path)
+        }
+    }
+}
+
+// The reader journey runs against the benchmark builds' seed, which no release app has, so it leaves
+// the generated profiles once copied. Trap: the plugin's own filter {} (1.5.0) leaves the startup
+// profile as it is, and merges that into the baseline profile it saves. Locals only, as the
+// configuration cache cannot store a reference to the script.
+tasks.matching { it.name == "copyReleaseBaselineProfileIntoSrc" }.configureEach {
+    val benchmarkRule = Regex("Lapp/cue/launcher/benchmark/")
+    val profiles = listOf("baseline-prof.txt", "startup-prof.txt")
+        .map { layout.projectDirectory.file("src/release/generated/baselineProfiles/$it").asFile }
+    doLast {
+        profiles.filter { it.exists() }.forEach { profile ->
+            val kept = profile.readLines().filterNot { benchmarkRule.containsMatchIn(it) }
+            profile.writeText(kept.joinToString("\n", postfix = "\n"))
         }
     }
 }
@@ -255,6 +280,11 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.browser)
+    // The reader's website tabs, in its own process; every call behind WebViewFeature.
+    implementation(libs.androidx.webkit)
+    // The reader's article images only, in its own process, over the reader's own HTTP client.
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
     implementation(libs.navigation3.runtime)
     implementation(libs.navigation3.ui)
     implementation(libs.kotlinx.coroutines.android)
@@ -291,4 +321,8 @@ dependencies {
     testImplementation(testFixtures(project(":engine")))
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    // The reader's parsers and its database's SQL, run on the JVM: android.jar has neither an
+    // XmlPullParser nor an SQLite there.
+    testImplementation(libs.kxml2)
+    testImplementation(libs.sqlite.jdbc)
 }

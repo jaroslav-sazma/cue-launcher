@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The list is already in place under the tab leaving it. -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="@integer/reader_tab_exit_millis"
+    android:fromAlpha="1"
+    android:toAlpha="1" />

@@ -14,7 +14,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -37,6 +42,21 @@ fun ImportPreview(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var sourcesShown by rememberSaveable { mutableStateOf(false) }
+    CompositionLocalProvider(LocalImportedReaderOn provides plan.config?.reader?.enabled) {
+        ImportList(plan, sourcesShown, { sourcesShown = !sourcesShown }, onConfirm, onCancel, modifier)
+    }
+}
+
+@Composable
+private fun ImportList(
+    plan: ImportPlan,
+    sourcesShown: Boolean,
+    onToggleSources: () -> Unit,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier,
+) {
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Tokens.Settings.rowGap),
@@ -50,13 +70,13 @@ fun ImportPreview(
             }
         }
 
-        previewSections(plan)
+        previewSections(plan, sourcesShown, onToggleSources)
 
         item(key = KEY_BUTTONS) { PreviewButtons(plan, onConfirm, onCancel) }
     }
 }
 
-private fun LazyListScope.previewSections(plan: ImportPlan) {
+private fun LazyListScope.previewSections(plan: ImportPlan, sourcesShown: Boolean, onToggleSources: () -> Unit) {
     if (plan.isEmpty) {
         item(key = KEY_NOTHING) { Note(text = stringResource(R.string.import_nothing)) }
     } else if (plan.entries.isNotEmpty()) {
@@ -67,6 +87,7 @@ private fun LazyListScope.previewSections(plan: ImportPlan) {
     }
 
     plan.config?.let { config -> item(key = KEY_CONFIG) { ImportConfigSection(config) } }
+    plan.config?.reader?.let { reader -> importReaderSection(reader, sourcesShown, onToggleSources) }
 
     val collisions = plan.collisions
     if (collisions.isNotEmpty()) {

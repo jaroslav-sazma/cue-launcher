@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A Custom Tab takes only view animations, which have no springs, so the expressive motion scheme
+     cannot drive it; these replace the browser's own slide up from below with Material's emphasized
+     easing. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="@integer/reader_tab_enter_millis"
+    android:interpolator="@interpolator/reader_emphasized_decelerate"
+    android:shareInterpolator="true">
+    <translate
+        android:fromXDelta="8%"
+        android:toXDelta="0" />
+    <alpha
+        android:fromAlpha="0"
+        android:toAlpha="1" />
+</set>

@@ -1,16 +1,18 @@
 # Privacy Policy — Cue: React & Act
 
-*Last updated: 2026-12-13. Applies to the Android app `app.cue.launcher`, on phones, on Wear OS
+*Last updated: 2026-12-24. Applies to the Android app `app.cue.launcher`, on phones, on Wear OS
 watches and on TVs, developed by Jaroslav Sazma ([contact](#contact)).*
 
 **Cue: React & Act itself sends nothing to its developer or to any third party.** The app has no
 telemetry, no analytics, no ads, no crash reporting and no accounts. Everything it reads is
 processed on your device. The only data the app sends goes to your own Home Assistant, if you set
 one up, to your own Mac, if you pair one through the optional Mac bridge, to your own TV, if you
-manage one from the phone, and to your own watch, if you pair one with Cue: React & Act on it; on a
-TV, to the streaming catalogue you ask with a key of your own, if you turn News on, and to the
-servers the pictures in its rows come from. All of it is listed below; the watch under
-[A Wear OS watch](#a-wear-os-watch), the TV under [On a TV](#on-a-tv).
+manage one from the phone, to your own watch, if you pair one with Cue: React & Act on it, and to
+the feeds and websites you add to its feed reader, Cue: Feed & Follow, if you turn it on; on a TV,
+to the streaming catalogue you ask with a key of your own, if you turn News on, and to the servers
+the pictures in its rows come from. All of it is listed below; the reader under
+[The reader](#the-reader), the watch under [A Wear OS watch](#a-wear-os-watch), the TV under
+[On a TV](#on-a-tv).
 
 ## On-device processing
 
@@ -209,6 +211,38 @@ file manager and to the file pickers of other apps; an app receives a file only 
 that app, and can read it only until the vault locks; what that app then does with it is up to that
 app. Nothing of the vault leaves the phone through Cue: React & Act.
 
+## The reader
+
+The reader, Cue: Feed & Follow, is optional and off until you turn on *Cue: Feed & Follow* in
+*Launcher settings → Appearance & features*. It then talks directly, from the phone, to the servers
+you chose, and to no server of the developer's:
+
+- **Feeds.** Only while the reader is on the screen — when you open it after a while away, pull its
+  list down or add a source — it fetches each feed you added, and, to show a source's or a tab's
+  icon and name, the head of the website's page and its icon. It fetches an article's picture when
+  the article's card comes on the screen. Each request goes over HTTPS straight to the address you
+  added or the feed names, never to a private or local address; like any browser, it shows that
+  server the phone's IP address and a `User-Agent` naming the app and its version, and sends no
+  cookie. The only other thing it sends back is what the server itself gave it last time — the
+  `ETag` and `Last-Modified` values of a feed or an icon — so the server can answer that nothing
+  changed.
+- **Articles.** An article you tap opens in your default browser, in a Custom Tab, so the browser
+  fetches it and its own privacy policy applies. Share and Copy link hand the article's address and
+  title to the app or clipboard you choose.
+- **Website tabs.** A website you add as a tab is loaded by the system's WebView, directly from the
+  phone, the way a browser would load it: the website and whatever it embeds receive what a
+  browser's visit gives them, and its cookies and storage stay on the phone, in the reader's own
+  storage, apart from your browser's. Cookies of other sites embedded in a page are refused. A
+  website never gets your location, camera, microphone or files, and downloads go to your browser
+  only when you ask. WebView's own Safe Browsing is on: to warn you of dangerous pages it checks the
+  addresses the tabs load with Google, as described in
+  [Android's WebView documentation][webview-safe-browsing] and under
+  [Google's privacy policy](https://policies.google.com/privacy). WebView's usage metrics, which it
+  would otherwise send to Google, are switched off.
+
+Nothing runs in the background: the reader fetches nothing while you are not looking at it. What it
+keeps, and for how long, is listed under [Stored on your device](#stored-on-your-device).
+
 ## On a TV
 
 Cue: React & Act also comes as a home screen for Google TV and Android TV, an app of its own under
@@ -371,6 +405,22 @@ On a phone, the app keeps its data in its private storage (for a TV, see [On a T
   configuration and description the TV sent, your edits that have not reached it yet, and a News
   key you entered, encrypted the same way, until the TV has taken it. Unpairing or removing the TV
   deletes all of it, and removing the last one also the Keystore key;
+- for the reader, in a database of its own: your sources — each feed's address, its name and the
+  name you gave it, its website and how its last loading went — and your website tabs' addresses and
+  names; the articles of your feeds, each with its title, summary, address, picture addresses — with
+  a picture's size in pixels once the reader has shown it — and when you read it; the keys of the
+  items the feeds listed, so a read article never comes back as new; the websites' icons; and the
+  sort order, the view and the picked source you chose. A read article stays until the first loading
+  after the day you read it; each source keeps at most 200 unread articles and a new one only its 20
+  newest; a key goes 14 days after the feed stops listing its item; removing a source removes its
+  articles and keys, except those another source lists too. The articles' pictures are cached, 24 MB
+  at most, each deleted with its article;
+- for the reader's website tabs, the cookies and storage of those websites — your logins and
+  consents among them — and their cached pages. Removing a tab, or moving it to another website,
+  deletes its website's data unless another tab is on the same website — on a phone whose WebView
+  cannot delete a single website's data, it stays until *Clear website data* — and *Clear website
+  data* deletes it all. Turning the reader off deletes the cached pictures and pages but keeps your
+  sources, tabs, articles and the websites' logins;
 - for the vault, in a file of its own: the reference to the vault file you chose, with its name and
   the time the Mac last wrote it, the automatic lock and file manager settings, and the vault's key,
   encrypted with a key in the Android Keystore that only your fingerprint, face or screen lock
@@ -389,15 +439,20 @@ bridge, and Bluetooth addresses and Wi-Fi names in it are replaced with placehol
 contain your scenarios as written — names, the apps a notification rule listens to and the text it
 looks for, Home Assistant entities and the data sent with them, links, and app shortcut ids (a
 messaging app's shortcut often names a contact) — and, for a whole configuration, the home screen
-layout and the list of hidden apps.
+layout, the list of hidden apps, whether the reader is on, the addresses and names of its sources
+and the addresses of its website tabs with the names you gave them — some feeds carry a personal key
+in their address. It never contains the reader's articles, what you read, or the websites' logins
+and data. The reader's own OPML export likewise holds the addresses and names of your sources, their
+websites' addresses and the time of the export, and nothing else.
 
 ## Network
 
 On a phone, the app's own network traffic goes only to your Home Assistant instance, to the Mac you
-paired and to the TVs you manage, and only if you set them up; what a TV contacts is described under
-[On a TV](#on-a-tv), and what goes to a paired watch travels through Google Play services as
-described under [A Wear OS watch](#a-wear-os-watch). What goes to the Mac and to a TV is described
-under *The Mac bridge* and *Managing a TV* above; for Home Assistant:
+paired, to the TVs you manage and, from the reader, to the feeds and websites you add, and only if
+you set them up; what a TV contacts is described under [On a TV](#on-a-tv), and what goes to a
+paired watch travels through Google Play services as described under
+[A Wear OS watch](#a-wear-os-watch). What goes to the Mac, to a TV and to what you add to the reader
+is described under *The Mac bridge*, *Managing a TV* and *The reader* above; for Home Assistant:
 
 - **Finding the instance.** When you tap *Find my Home Assistant*, Android searches the local
   network for Home Assistant instances and shows you the ones it finds; the app learns only the one
@@ -434,12 +489,13 @@ or Tailscale IP address. The app then contacts that address only while it recogn
 network, by a Wi-Fi name you listed or by the paired instance answering on the local network;
 anywhere else it uses the address away from home, which the app accepts only as HTTPS.
 
-No other servers are contacted by the app itself. Two rows in the app drawer can pass what you typed
-to another app when you tap them: the web row opens a Google search in your browser, and the
-assistant row hands the text to the Gemini app. From there, that app's own privacy policy applies.
-*Report a bug* in the About sheet only opens GitHub's new-issue form in your browser, with the phone
-model, the Android build and the app version in the page address: GitHub receives them when the page
-opens, which happens only after you tap the button, and nothing is filed until you submit the form.
+No other servers are contacted by the app itself, but for the Safe Browsing checks the WebView of
+the reader's website tabs makes with Google. Two rows in the app drawer can pass what you typed to
+another app when you tap them: the web row opens a Google search in your browser, and the assistant
+row hands the text to the Gemini app. From there, that app's own privacy policy applies. *Report a
+bug* in the About sheet only opens GitHub's new-issue form in your browser, with the phone model,
+the Android build and the app version in the page address: GitHub receives them when the page opens,
+which happens only after you tap the button, and nothing is filed until you submit the form.
 GitHub's own privacy statement applies to that page.
 
 ## Retention and deletion
@@ -449,13 +505,17 @@ them; deleting a scenario deletes what it stored. Uninstalling the app removes e
 app wrote into your Home Assistant — the blueprint and the sign-in session — stays there until you
 remove it in Home Assistant. Turning the Mac bridge off or unpairing deletes the pairing on the
 phone; notifications already shown on the Mac stay there until you close them or unpair the Mac too.
-Forgetting the vault deletes its key and the reference to its file on the phone; the file itself
-stays on your Google Drive. Unpairing a TV on the phone deletes its pairing and its copy on the
-phone and the phone's pairing on the TV; removing it on the phone only leaves the TV listing the
-phone until you remove it there too. On a TV, removing the News key deletes the key, and switching
-off YouTube resume detection deletes its list of videos and, in the main profile, the launcher's key
-for USB debugging; clearing the launcher's storage or uninstalling it there removes the rest.
+Removing a reader source deletes its articles, and removing a website tab its website's data, as
+described above; turning the reader off deletes its cache and keeps the rest. Forgetting the vault
+deletes its key and the reference to its file on the phone; the file itself stays on your Google
+Drive. Unpairing a TV on the phone deletes its pairing and its copy on the phone and the phone's
+pairing on the TV; removing it on the phone only leaves the TV listing the phone until you remove it
+there too. On a TV, removing the News key deletes the key, and switching off YouTube resume
+detection deletes its list of videos and, in the main profile, the launcher's key for USB debugging;
+clearing the launcher's storage or uninstalling it there removes the rest.
 
 ## Contact
 
 Cue: React & Act is developed by Jaroslav Sazma. Questions about this policy: apps@sazmovi.cz
+
+[webview-safe-browsing]: https://developer.android.com/develop/ui/views/layout/webapps/managing-webview#safe-browsing

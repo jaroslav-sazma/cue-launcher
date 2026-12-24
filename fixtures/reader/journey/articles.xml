@@ -1,0 +1,330 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Made up for the baseline profile journey; no real publisher's text. Its pictures are on .invalid,
+     a name no lookup ever finds: they fail at once, and no server is needed. -->
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>Baseline Articles</title>
+    <link>https://feeds.example.org/</link>
+    <description>Synthetic articles for the reader's baseline profile journey.</description>
+    <item>
+      <title>Harbour willow report number 1</title>
+      <link>https://feeds.example.org/articles/1</link>
+      <guid isPermaLink="false">bp-rss-1</guid>
+      <pubDate>Sun, 20 Dec 2026 09:00:00 +0000</pubDate>
+      <description>Harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow.</description>
+      <media:thumbnail url="https://images.invalid/journey/2.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Lantern glacier report number 2</title>
+      <link>https://feeds.example.org/articles/2</link>
+      <guid isPermaLink="false">bp-rss-2</guid>
+      <pubDate>Sun, 20 Dec 2026 06:00:00 +0000</pubDate>
+      <description>Lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber.</description>
+      <media:thumbnail url="https://images.invalid/journey/3.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Meadow orbit report number 3</title>
+      <link>https://feeds.example.org/articles/3</link>
+      <guid isPermaLink="false">bp-rss-3</guid>
+      <pubDate>Sun, 20 Dec 2026 03:00:00 +0000</pubDate>
+      <description>Meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon.</description>
+      <media:thumbnail url="https://images.invalid/journey/1.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Orbit amber report number 4</title>
+      <link>https://feeds.example.org/articles/4</link>
+      <guid isPermaLink="false">bp-rss-4</guid>
+      <pubDate>Sun, 20 Dec 2026 00:00:00 +0000</pubDate>
+      <description>Orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon.</description>
+      
+    </item>
+    <item>
+      <title>Pebble harvest report number 5</title>
+      <link>https://feeds.example.org/articles/5</link>
+      <guid isPermaLink="false">bp-rss-5</guid>
+      <pubDate>Sat, 19 Dec 2026 21:00:00 +0000</pubDate>
+      <description>Pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta.</description>
+      <media:thumbnail url="https://images.invalid/journey/3.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Ribbon pebble report number 6</title>
+      <link>https://feeds.example.org/articles/6</link>
+      <guid isPermaLink="false">bp-rss-6</guid>
+      <pubDate>Sat, 19 Dec 2026 18:00:00 +0000</pubDate>
+      <description>Ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember.</description>
+      <media:thumbnail url="https://images.invalid/journey/1.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Signal beacon report number 7</title>
+      <link>https://feeds.example.org/articles/7</link>
+      <guid isPermaLink="false">bp-rss-7</guid>
+      <pubDate>Sat, 19 Dec 2026 15:00:00 +0000</pubDate>
+      <description>Signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable.</description>
+      <media:thumbnail url="https://images.invalid/journey/2.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Timber island report number 8</title>
+      <link>https://feeds.example.org/articles/8</link>
+      <guid isPermaLink="false">bp-rss-8</guid>
+      <pubDate>Sat, 19 Dec 2026 12:00:00 +0000</pubDate>
+      <description>Timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier.</description>
+      
+    </item>
+    <item>
+      <title>Valley ribbon report number 9</title>
+      <link>https://feeds.example.org/articles/9</link>
+      <guid isPermaLink="false">bp-rss-9</guid>
+      <pubDate>Sat, 19 Dec 2026 09:00:00 +0000</pubDate>
+      <description>Valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest.</description>
+      <media:thumbnail url="https://images.invalid/journey/1.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Willow canyon report number 10</title>
+      <link>https://feeds.example.org/articles/10</link>
+      <guid isPermaLink="false">bp-rss-10</guid>
+      <pubDate>Sat, 19 Dec 2026 06:00:00 +0000</pubDate>
+      <description>Willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island.</description>
+      <media:thumbnail url="https://images.invalid/journey/2.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Amber quiet report number 11</title>
+      <link>https://feeds.example.org/articles/11</link>
+      <guid isPermaLink="false">bp-rss-11</guid>
+      <pubDate>Sat, 19 Dec 2026 03:00:00 +0000</pubDate>
+      <description>Amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet.</description>
+      <media:thumbnail url="https://images.invalid/journey/3.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Beacon signal report number 12</title>
+      <link>https://feeds.example.org/articles/12</link>
+      <guid isPermaLink="false">bp-rss-12</guid>
+      <pubDate>Sat, 19 Dec 2026 00:00:00 +0000</pubDate>
+      <description>Beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour.</description>
+      
+    </item>
+    <item>
+      <title>Canyon delta report number 13</title>
+      <link>https://feeds.example.org/articles/13</link>
+      <guid isPermaLink="false">bp-rss-13</guid>
+      <pubDate>Fri, 18 Dec 2026 21:00:00 +0000</pubDate>
+      <description>Canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern.</description>
+      <media:thumbnail url="https://images.invalid/journey/2.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Delta harbour report number 14</title>
+      <link>https://feeds.example.org/articles/14</link>
+      <guid isPermaLink="false">bp-rss-14</guid>
+      <pubDate>Fri, 18 Dec 2026 18:00:00 +0000</pubDate>
+      <description>Delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow.</description>
+      <media:thumbnail url="https://images.invalid/journey/3.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Ember timber report number 15</title>
+      <link>https://feeds.example.org/articles/15</link>
+      <guid isPermaLink="false">bp-rss-15</guid>
+      <pubDate>Fri, 18 Dec 2026 15:00:00 +0000</pubDate>
+      <description>Ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit.</description>
+      <media:thumbnail url="https://images.invalid/journey/1.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Fable ember report number 16</title>
+      <link>https://feeds.example.org/articles/16</link>
+      <guid isPermaLink="false">bp-rss-16</guid>
+      <pubDate>Fri, 18 Dec 2026 12:00:00 +0000</pubDate>
+      <description>Fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble.</description>
+      
+    </item>
+    <item>
+      <title>Glacier lantern report number 17</title>
+      <link>https://feeds.example.org/articles/17</link>
+      <guid isPermaLink="false">bp-rss-17</guid>
+      <pubDate>Fri, 18 Dec 2026 09:00:00 +0000</pubDate>
+      <description>Glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon.</description>
+      <media:thumbnail url="https://images.invalid/journey/3.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Harvest valley report number 18</title>
+      <link>https://feeds.example.org/articles/18</link>
+      <guid isPermaLink="false">bp-rss-18</guid>
+      <pubDate>Fri, 18 Dec 2026 06:00:00 +0000</pubDate>
+      <description>Harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal.</description>
+      <media:thumbnail url="https://images.invalid/journey/1.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Island fable report number 19</title>
+      <link>https://feeds.example.org/articles/19</link>
+      <guid isPermaLink="false">bp-rss-19</guid>
+      <pubDate>Fri, 18 Dec 2026 03:00:00 +0000</pubDate>
+      <description>Island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber.</description>
+      <media:thumbnail url="https://images.invalid/journey/2.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Quiet meadow report number 20</title>
+      <link>https://feeds.example.org/articles/20</link>
+      <guid isPermaLink="false">bp-rss-20</guid>
+      <pubDate>Fri, 18 Dec 2026 00:00:00 +0000</pubDate>
+      <description>Quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley.</description>
+      
+    </item>
+    <item>
+      <title>Harbour willow report number 21</title>
+      <link>https://feeds.example.org/articles/21</link>
+      <guid isPermaLink="false">bp-rss-21</guid>
+      <pubDate>Thu, 17 Dec 2026 21:00:00 +0000</pubDate>
+      <description>Harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow.</description>
+      <media:thumbnail url="https://images.invalid/journey/1.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Lantern glacier report number 22</title>
+      <link>https://feeds.example.org/articles/22</link>
+      <guid isPermaLink="false">bp-rss-22</guid>
+      <pubDate>Thu, 17 Dec 2026 18:00:00 +0000</pubDate>
+      <description>Lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber.</description>
+      <media:thumbnail url="https://images.invalid/journey/2.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Meadow orbit report number 23</title>
+      <link>https://feeds.example.org/articles/23</link>
+      <guid isPermaLink="false">bp-rss-23</guid>
+      <pubDate>Thu, 17 Dec 2026 15:00:00 +0000</pubDate>
+      <description>Meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon.</description>
+      <media:thumbnail url="https://images.invalid/journey/3.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Orbit amber report number 24</title>
+      <link>https://feeds.example.org/articles/24</link>
+      <guid isPermaLink="false">bp-rss-24</guid>
+      <pubDate>Thu, 17 Dec 2026 12:00:00 +0000</pubDate>
+      <description>Orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon.</description>
+      
+    </item>
+    <item>
+      <title>Pebble harvest report number 25</title>
+      <link>https://feeds.example.org/articles/25</link>
+      <guid isPermaLink="false">bp-rss-25</guid>
+      <pubDate>Thu, 17 Dec 2026 09:00:00 +0000</pubDate>
+      <description>Pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta.</description>
+      <media:thumbnail url="https://images.invalid/journey/2.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Ribbon pebble report number 26</title>
+      <link>https://feeds.example.org/articles/26</link>
+      <guid isPermaLink="false">bp-rss-26</guid>
+      <pubDate>Thu, 17 Dec 2026 06:00:00 +0000</pubDate>
+      <description>Ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember.</description>
+      <media:thumbnail url="https://images.invalid/journey/3.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Signal beacon report number 27</title>
+      <link>https://feeds.example.org/articles/27</link>
+      <guid isPermaLink="false">bp-rss-27</guid>
+      <pubDate>Thu, 17 Dec 2026 03:00:00 +0000</pubDate>
+      <description>Signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable.</description>
+      <media:thumbnail url="https://images.invalid/journey/1.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Timber island report number 28</title>
+      <link>https://feeds.example.org/articles/28</link>
+      <guid isPermaLink="false">bp-rss-28</guid>
+      <pubDate>Thu, 17 Dec 2026 00:00:00 +0000</pubDate>
+      <description>Timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier.</description>
+      
+    </item>
+    <item>
+      <title>Valley ribbon report number 29</title>
+      <link>https://feeds.example.org/articles/29</link>
+      <guid isPermaLink="false">bp-rss-29</guid>
+      <pubDate>Wed, 16 Dec 2026 21:00:00 +0000</pubDate>
+      <description>Valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest.</description>
+      <media:thumbnail url="https://images.invalid/journey/3.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Willow canyon report number 30</title>
+      <link>https://feeds.example.org/articles/30</link>
+      <guid isPermaLink="false">bp-rss-30</guid>
+      <pubDate>Wed, 16 Dec 2026 18:00:00 +0000</pubDate>
+      <description>Willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island.</description>
+      <media:thumbnail url="https://images.invalid/journey/1.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Amber quiet report number 31</title>
+      <link>https://feeds.example.org/articles/31</link>
+      <guid isPermaLink="false">bp-rss-31</guid>
+      <pubDate>Wed, 16 Dec 2026 15:00:00 +0000</pubDate>
+      <description>Amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet.</description>
+      <media:thumbnail url="https://images.invalid/journey/2.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Beacon signal report number 32</title>
+      <link>https://feeds.example.org/articles/32</link>
+      <guid isPermaLink="false">bp-rss-32</guid>
+      <pubDate>Wed, 16 Dec 2026 12:00:00 +0000</pubDate>
+      <description>Beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour.</description>
+      
+    </item>
+    <item>
+      <title>Canyon delta report number 33</title>
+      <link>https://feeds.example.org/articles/33</link>
+      <guid isPermaLink="false">bp-rss-33</guid>
+      <pubDate>Wed, 16 Dec 2026 09:00:00 +0000</pubDate>
+      <description>Canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern.</description>
+      <media:thumbnail url="https://images.invalid/journey/1.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Delta harbour report number 34</title>
+      <link>https://feeds.example.org/articles/34</link>
+      <guid isPermaLink="false">bp-rss-34</guid>
+      <pubDate>Wed, 16 Dec 2026 06:00:00 +0000</pubDate>
+      <description>Delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow.</description>
+      <media:thumbnail url="https://images.invalid/journey/2.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Ember timber report number 35</title>
+      <link>https://feeds.example.org/articles/35</link>
+      <guid isPermaLink="false">bp-rss-35</guid>
+      <pubDate>Wed, 16 Dec 2026 03:00:00 +0000</pubDate>
+      <description>Ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit.</description>
+      <media:thumbnail url="https://images.invalid/journey/3.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Fable ember report number 36</title>
+      <link>https://feeds.example.org/articles/36</link>
+      <guid isPermaLink="false">bp-rss-36</guid>
+      <pubDate>Wed, 16 Dec 2026 00:00:00 +0000</pubDate>
+      <description>Fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble.</description>
+      
+    </item>
+    <item>
+      <title>Glacier lantern report number 37</title>
+      <link>https://feeds.example.org/articles/37</link>
+      <guid isPermaLink="false">bp-rss-37</guid>
+      <pubDate>Tue, 15 Dec 2026 21:00:00 +0000</pubDate>
+      <description>Glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon.</description>
+      <media:thumbnail url="https://images.invalid/journey/2.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Harvest valley report number 38</title>
+      <link>https://feeds.example.org/articles/38</link>
+      <guid isPermaLink="false">bp-rss-38</guid>
+      <pubDate>Tue, 15 Dec 2026 18:00:00 +0000</pubDate>
+      <description>Harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal.</description>
+      <media:thumbnail url="https://images.invalid/journey/3.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Island fable report number 39</title>
+      <link>https://feeds.example.org/articles/39</link>
+      <guid isPermaLink="false">bp-rss-39</guid>
+      <pubDate>Tue, 15 Dec 2026 15:00:00 +0000</pubDate>
+      <description>Island lantern pebble timber amber delta glacier quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber.</description>
+      <media:thumbnail url="https://images.invalid/journey/1.png" width="264" height="264"/>
+    </item>
+    <item>
+      <title>Quiet meadow report number 40</title>
+      <link>https://feeds.example.org/articles/40</link>
+      <guid isPermaLink="false">bp-rss-40</guid>
+      <pubDate>Tue, 15 Dec 2026 12:00:00 +0000</pubDate>
+      <description>Quiet meadow ribbon valley beacon ember harvest harbour orbit signal willow canyon fable island lantern pebble timber amber delta glacier quiet meadow ribbon valley.</description>
+      
+    </item>
+  </channel>
+</rss>

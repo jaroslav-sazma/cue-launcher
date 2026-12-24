@@ -16,6 +16,7 @@ it or help with a release; what the launcher does and how to use it is in the [R
   - [The TV launcher](#the-tv-launcher)
   - [The Mac bridge and its macOS app](#the-mac-bridge-and-its-macos-app)
   - [The vault format and its recovery script](#the-vault-format-and-its-recovery-script)
+  - [The reader](#the-reader)
 - [Tests and checks](#tests-and-checks)
 - [Translations](#translations)
 - [Documentation](#documentation)
@@ -148,9 +149,15 @@ runs all day on someone's phone.
   locks it then, armed anew whenever the session changes. Outside `run()` the time since the unlock
   is checked lazily, when `run()` starts, on every call of the provider and before every read of a
   descriptor it handed out, and a process that starts with the provider still enabled, left behind
-  by one that died unlocked, disables it. The watch adds the rest: Google Play services binds
-  `WatchLinkService` only when a paired watch sends a request on a path the manifest lists or the
-  watch app's capability changes, unbinds it about 1.5 s later, and each is handled in one short
+  by one that died unlocked, disables it. The reader, Cue: Feed & Follow, adds no entry point that
+  wakes for the system: its process, `:reader`, fetches only while its screen is started and holds
+  nothing once it stops — no connection, WebView, binding or receiver. Away from its screen only the
+  launcher starts it, through the unexported `ReaderConfigProvider`, for a backup's export, a
+  restore or switching the reader off, each one short step waited for 5 s at most, and its one
+  timer, `ReaderProcessExit`, ends the process 8 s after the last screen stop or bridge call once
+  Chromium ran in it (see [The reader](#the-reader)). The watch adds the rest: Google Play services
+  binds `WatchLinkService` only when a paired watch sends a request on a path the manifest lists or
+  the watch app's capability changes, unbinds it about 1.5 s later, and each is handled in one short
   step — a request for the Home Assistant states the watch app shows reads them once and keeps
   nothing open; and while a watch with Cue: is connected and a watch scenario reads the state, the
   watch's wakes listed under [The phone side and the projection](#the-phone-side-and-the-projection)
@@ -161,39 +168,39 @@ runs all day on someone's phone.
   holds back every render of the widget asked for meanwhile — its own once the last is half a day
   old among them — until it stops. The README section
   [Battery and background](README.md#battery-and-background) describes the result as a user sees it,
-  and `scripts/background-audit.sh` checks it on the phone, the watch and the TV, as
-  [Tests and checks](#tests-and-checks) describes. The TV launcher has one background path of its
-  own: the WorkManager job that refreshes the News cache once a day while a usable key is stored,
-  and once more when a key is saved, each run a few requests and done. WorkManager starts on demand
-  rather than at process start, and the job is cancelled with the key: by the settings when the key
-  is removed, by the screen when it finds the key turned down or unreadable, and by the job's own
-  next run when the key is gone any other way. Its notification listener is no background path:
-  unlike the phone's, it is bound only while the home screen is started. `TvNotifications` asks for
-  the binding when the screen starts and releases it when the screen stops, the manifest keeps the
-  system from binding it on its own, and a binding that arrives while nobody wants it is released at
-  once. Its scenes add no background path either: the scene in force is worked out only while the
-  home screen is started — when it starts, on the minute ticks of a receiver registered meanwhile,
-  on a change of the scenes or of a switch by hand, and at the end of a switch by hand, waited for
-  exactly while the screen is on and never set as an alarm (see [TV scenes](#tv-scenes)). Management
-  from a phone adds none: its listener runs only while the home screen is started and a phone is
-  paired or the code page is open, owned by a `LifecycleStartEffect` in `ManageEffect`, and the
-  code's secret only while that page is open and started; the screen's stop closes the listener,
-  every connection and the DNS-SD advertisement. Its two switches each bring one exception, and only
-  while the user has them on (see [TV background switches](#tv-background-switches)): the home
-  switch's accessibility service, which the system binds while it is enabled in the TV's settings,
-  reacts only to Home, to Back on the Assistant's results and to Google TV's home coming to the
-  front, and holds one receiver, of the screen going off and the screensaver starting and stopping,
-  while it is bound; and, for YouTube resume detection, the helper — a process under the shell's uid
-  outside the launcher's, one per device and package, which the main profile starts over the TV's
-  adbd and stops over its binder, and which ends by itself once nothing needs it — with its
-  provider, each call one short step admitted for the shell's uid alone, and its boot receiver,
-  enabled only while the switch is on in the main profile. Connections to adbd are short and made
-  only by the user's **Confirm**, **Try again** or **Allow it with USB debugging**, by a start of
-  the main profile's screen that brings the helper back or keeps the authorization from lapsing, by
-  the settings' main page showing with YouTube on while neither the link nor the helper is known
-  (`ScreenFeatures.watchFromSettings`), by a previous build's helper saying hello after an update,
-  which starts this build's own, and by the boot worker. With both switches off, nothing of either
-  exists.
+  and `scripts/background-audit.sh` checks it on the phone, in the reader's process, on the watch
+  and on the TV, as [Tests and checks](#tests-and-checks) describes. The TV launcher has one
+  background path of its own: the WorkManager job that refreshes the News cache once a day while a
+  usable key is stored, and once more when a key is saved, each run a few requests and done.
+  WorkManager starts on demand rather than at process start, and the job is cancelled with the key:
+  by the settings when the key is removed, by the screen when it finds the key turned down or
+  unreadable, and by the job's own next run when the key is gone any other way. Its notification
+  listener is no background path: unlike the phone's, it is bound only while the home screen is
+  started. `TvNotifications` asks for the binding when the screen starts and releases it when the
+  screen stops, the manifest keeps the system from binding it on its own, and a binding that arrives
+  while nobody wants it is released at once. Its scenes add no background path either: the scene in
+  force is worked out only while the home screen is started — when it starts, on the minute ticks of
+  a receiver registered meanwhile, on a change of the scenes or of a switch by hand, and at the end
+  of a switch by hand, waited for exactly while the screen is on and never set as an alarm (see
+  [TV scenes](#tv-scenes)). Management from a phone adds none: its listener runs only while the home
+  screen is started and a phone is paired or the code page is open, owned by a
+  `LifecycleStartEffect` in `ManageEffect`, and the code's secret only while that page is open and
+  started; the screen's stop closes the listener, every connection and the DNS-SD advertisement. Its
+  two switches each bring one exception, and only while the user has them on (see
+  [TV background switches](#tv-background-switches)): the home switch's accessibility service, which
+  the system binds while it is enabled in the TV's settings, reacts only to Home, to Back on the
+  Assistant's results and to Google TV's home coming to the front, and holds one receiver, of the
+  screen going off and the screensaver starting and stopping, while it is bound; and, for YouTube
+  resume detection, the helper — a process under the shell's uid outside the launcher's, one per
+  device and package, which the main profile starts over the TV's adbd and stops over its binder,
+  and which ends by itself once nothing needs it — with its provider, each call one short step
+  admitted for the shell's uid alone, and its boot receiver, enabled only while the switch is on in
+  the main profile. Connections to adbd are short and made only by the user's **Confirm**, **Try
+  again** or **Allow it with USB debugging**, by a start of the main profile's screen that brings
+  the helper back or keeps the authorization from lapsing, by the settings' main page showing with
+  YouTube on while neither the link nor the helper is known (`ScreenFeatures.watchFromSettings`), by
+  a previous build's helper saying hello after an update, which starts this build's own, and by the
+  boot worker. With both switches off, nothing of either exists.
 - **The scenario format is a public contract.** `schemaVersion 1` is frozen: adding an optional
   field or an enum value is fine and keeps the version; removing or renaming anything needs the
   maintainer's agreement and a `schemaVersion` bump. Exported files people keep and share depend on
@@ -274,9 +281,9 @@ project's `test` runs along with every module's.
 
 | Path | Contents |
 |---|---|
-| `app/` | the phone launcher, Cue: React & Act; its baseline profile is generated into `app/src/release/generated/baselineProfiles/` by `:baselineprofile:app`, and `src/main/baselineProfiles/` adds by hand what no journey reaches — the watch link, the notification listener and the manifest receivers |
+| `app/` | the phone launcher, Cue: React & Act; its baseline profile is generated into `app/src/release/generated/baselineProfiles/` by `:baselineprofile:app`, and `src/main/baselineProfiles/` adds by hand what no journey reaches — the watch link, the notification listener and the manifest receivers; `src/benchmark/` is what only the benchmark builds carry, the reader's seed for the baseline profile's journey (see [Baseline profile](#baseline-profile)) |
 | `designsystem/` | the design system core shared by the phone, TV and watch launchers: tokens, contrast engine, type, motion, MDI glyphs, theme |
-| `engine/` | the scenario engine, model and format (see [Modules](#modules)), in the packages they had in the phone launcher: `engine` (the vault reader in `engine/safe/`), the model with the TV scenes' `Scene` and the format — `ScenarioFormat`, its reader, the validator and the length caps, the whole-configuration envelope — in `data.scenario`, and the few `data.calendar` and `data.ha` types it reads, the bridge's `X25519`, `Hkdf` and `ChaCha20Poly1305` in `system.bridge`, the license texts' `reflowLicense` in `system.licenses` (new with the TV launcher — the phone had it in `feature.settings`), and over them, in `system.tvmanage`, the wire of the TV configuration protocol both launchers speak — handshake, records, frames and the pairing code's `PairingOffer`; the phone launcher uses all of it, the TV launcher the model, the format and the evaluation rules for its scenes. The Compose compiler runs over it with `app/compose-stability.conf`, so the model's classes stay as stable in the phone launcher's composables as they were inside it |
+| `engine/` | the scenario engine, model and format (see [Modules](#modules)), in the packages they had in the phone launcher: `engine` (the vault reader in `engine/safe/`), the model with the TV scenes' `Scene` and the format — `ScenarioFormat`, the scenario reader, the validator and the length caps, the whole-configuration envelope — in `data.scenario`, and the few `data.calendar` and `data.ha` types it reads, the bridge's `X25519`, `Hkdf` and `ChaCha20Poly1305` in `system.bridge`, the license texts' `reflowLicense` in `system.licenses` (new with the TV launcher — the phone had it in `feature.settings`), and over them, in `system.tvmanage`, the wire of the TV configuration protocol both launchers speak — handshake, records, frames and the pairing code's `PairingOffer`; the phone launcher uses all of it, the TV launcher the model, the format and the evaluation rules for its scenes. The Compose compiler runs over it with `app/compose-stability.conf`, so the model's classes stay as stable in the phone launcher's composables as they were inside it |
 | `tv/` | the TV launcher (see [Modules](#modules)); it follows `:app`'s Metro conventions — the singletons live in `di/TvGraph`, which `TvApplication` holds as `CueApplication` holds `AppGraph`, the home screen gets its sources as one unscoped `TvHomeServices`, and WorkManager builds the News worker through `TvWorkerFactory`, so the worker's class name is the job's stored key; `TvTokens` holds only the TV layer of the design system, `AccentRoles` derives the accent family from the accent each profile picks, and `TvTokensContractTest` keeps both to the design's `tokens.json` — the derived family by feeding the design's accent through the derivation, and the few values the owner overrode by its list of overrides; `continuewatching/` reads Watch Next behind `ContinueWatchingSource` for the Continue row, adds the YouTube videos the helper reports (`YoutubeProgress`, `YoutubeContinue`) and keeps those and the titles hidden from the row in a Room database of its own (schema in `tv/schemas/`), `adb/` is the minimal adb client the background switches reach the TV's own adbd with, its key in the Keystore, `helper/` the helper of YouTube resume detection that runs under the shell's uid, with the provider it reports to, its boot path and the binder link to it, `homeservice/` the home switch's accessibility service and its decisions (`HomeGuard`), `apps/` lists the TV apps and holds the dock's order rules and the Apps grid's column rules, `settings/` is the per-profile store with the Streaming Availability key sealed under a Keystore key and the TV's `LicenseNotice` list, `news/` is the News data — the Streaming Availability client, the Room cache with the titles hidden from it (schema in `tv/schemas/`), the daily WorkManager refresh and the rules, applied at read, for which titles the row shows and in which genre, `system/` the system screens the header opens (search, Google TV's profile chooser, settings) in their order of fallbacks and the minute ticks, `scenes/` the scenes — `SceneStore` keeps the documents as files read through the shared format, `SceneRules` picks the scene in force with the engine's rules over the clock and the switch by hand stored in the settings, `TvScenes` works it out while the screen collects it, and `HomeRows` with its siblings turns the winner's look into the dock, the rows, the genre and the accent — `manage/` the management from a phone — `ManageServer` and `ManageConnection` the listener and one connection of `docs/tv-config-protocol.md` over the wire shared in `:engine`, `TvConfig` the configuration a phone reads and writes, `PinGate` the parent PIN of a child's profile and `TvManage` what ties them to the screen — `notifications/` the notification listener behind the header's bell (`ShadeLink` binds it only while the screen is started) with the access screens it tries in order, and `home/` is the screen: header, hero, Continue row, dock, News row with its detail, Apps grid, the Discover page, the rows' filter cards with the filter panel (`HomeFilters`, the News row's genres derived in `NewsFeed`) and the options, profile, settings and notification panels, with `TvHomeState` moving focus between them and keeping the anchor focus returns to from the header; the glass blurs live through Haze on the header, the dock's tray and the side panels only (`home/Glass.kt`, the backdrop and the scrolling content as its two sources), and `TvAppearance` turns it opaque and every move into a jump when the animator duration scale is zero, Android TV having no reduce-transparency switch; its baseline profile is generated into `tv/src/release/generated/baselineProfiles/` by `:baselineprofile:tv`, and `src/main/baselineProfiles/` adds by hand what no journey reaches, the home switch's service |
 | `watch/` | the watch launcher (see [Modules](#modules)): `datalayer/` holds the Data Layer listener, `PhoneLink`, which finds the phone and its app, and `PhoneTaps`, which sends it the taps, and `PhoneHaStates`, which asks it for the Home Assistant states, `tap/` where a tap goes and its dialogs (`TapSession`, `TapHost`), `place/` remembering the place on the watch (`PlaceActivity`, `PlaceSession`, `WatchLocator`), `home/` the app's screen — what it stands on across a recreation (`HomeModel`), the start that takes the phone's answer only after the launch animation (`StartGate`, `startPlanOf`), what each answer shows (`HomeScreen`), the following of the stack and of the live states (`HomeFollow`, `LiveFollow`) and of the screen going off (`ScreenOn`), `stack/` the entries as both draw them and the app's list of them, `widget/` the Cue: widget, a Glance Wear document whose card the host switches by its clock and whose tap opens the app, `glyph/` the MDI glyphs as vectors, looked up in the index's bytes (`GlyphIndex`); `src/debug` holds the widget's preview exporter and the in-range hook, `src/releaseHooks` the release build's twin of that hook and `src/benchmark` the benchmark builds' one, which fakes the phone (`benchmark/BenchmarkPhone`), with the seed of the baseline profile's journeys, both left out of the generated profile; `src/main/baselineProfiles/` adds by hand what no journey reaches, the widget's render and the Data Layer listener; the singletons live in `di/WatchGraph`; its baseline profile is generated into `watch/src/release/generated/baselineProfiles/` by `:baselineprofile:watch` |
 | `watchface/` | the watch face `:watch` pushes as its default, Cue: Watch (see [The watch face](#the-watch-face)); `design/` is its design as data (the scene, the PNGs, the Cue Sans fonts, the reference renders and the scripts that rebuild the icons and compare screenshots); its keys are under [Release build](#release-build) |
@@ -292,6 +299,7 @@ project's `test` runs along with every module's.
 | `fixtures/scenarios/` | example scenarios in the JSON contract, a TV scene among them; also used by round-trip tests |
 | `fixtures/bridge/` | the bridge protocol's test vectors, CC0-1.0 like the spec; the canonical copy, see [The Mac bridge and its macOS app](#the-mac-bridge-and-its-macos-app) |
 | `fixtures/vault/` | the vault format's test vectors, `vectors.json` and the `*.cuevault` files, CC0-1.0 like the spec; the canonical copy, see [The vault format and its recovery script](#the-vault-format-and-its-recovery-script) |
+| `fixtures/reader/` | made-up feeds, pages and OPML files for the reader's tests, written for the cases they test — charsets, entities, a DOCTYPE, truncations, what servers append after the root — and holding no publisher's content; `journey/` holds the two feeds and icons the baseline profile's reader journey is seeded with, packaged into the benchmark builds only |
 | `fixtures/baselineprofile/` | the whole configuration the baseline profile journeys seed the measured app with; packaged into the test APK only, not an example to import |
 | `ha/launcher_event.yaml`, `ha/launcher_event.cs.yaml` | the Home Assistant blueprint in English and Czech, packaged into the APK straight from here |
 | `baselineprofile/app/` | baseline profile generator for the phone launcher |
@@ -320,9 +328,9 @@ with the app's singletons, and `MainActivity` shows the home screen and runs
 
 | Package | What it holds |
 |---|---|
-| `feature/` | the screens: `home/` (the home screen, its tiles and folders), `panel/` (the widget page), `drawer/` (the app drawer and its search), `scenarios/` (the list, `builder/`, `edit/`, the import and the backups), `settings/` (a package per larger screen: `ha/`, `bridge/`, `safe/`, `tv/`, `watch/`), `onboarding/`, `widgets/`, `icons/`, `dragdrop/` and `lock/` (the layout lock's actions) |
-| `system/` | what talks to Android: `ForegroundSession`, the one owner of the work the launcher does on its own while the home screen is started; `ActionExecutor`, where every action runs; the condition sources (`*Conditions.kt`) and the manifest receivers; and a package per integration — `notifications/`, `ha/`, `bridge/`, `safe/`, `watch/`, `tvmanage/`, `widget/`, `media/`, `iconpack/`, `aichat/` |
-| `data/` | what is stored: the Room database `CueDatabase` — the layout, the widgets, the launch log, the scenarios and their activations (`scenario/`) — and the DataStore-backed settings and configurations (`settings/`, `ha/`, `bridge/`, `safe/`, `tv/`), with the keys sealed under the Keystore beside them |
+| `feature/` | the screens: `home/` (the home screen, its tiles and folders), `panel/` (the widget page), `drawer/` (the app drawer and its search), `scenarios/` (the list, `builder/`, `edit/`, the import and the backups), `settings/` (a package per larger screen: `ha/`, `bridge/`, `safe/`, `tv/`, `watch/`), `onboarding/`, `widgets/`, `icons/`, `dragdrop/`, `lock/` (the layout lock's actions) and `reader/` (the reader's activity, screens, graph and process session, see [The reader](#the-reader)) |
+| `system/` | what talks to Android: `ForegroundSession`, the one owner of the work the launcher does on its own while the home screen is started; `ActionExecutor`, where every action runs; the condition sources (`*Conditions.kt`) and the manifest receivers; and a package per integration — `notifications/`, `ha/`, `bridge/`, `safe/`, `watch/`, `tvmanage/`, `widget/`, `media/`, `iconpack/`, `aichat/`, `reader/` (the launcher's facade, the backup's bridge and the reader's Android parts) |
+| `data/` | what is stored: the Room database `CueDatabase` — the layout, the widgets, the launch log, the scenarios and their activations (`scenario/`) — and the DataStore-backed settings and configurations (`settings/`, `ha/`, `bridge/`, `safe/`, `tv/`), with the keys sealed under the Keystore beside them; and in `reader/` the reader's own Room database, `ReaderDatabase` in `reader.db`, with its rules, parsers and network client, which only the reader's process opens |
 | `designsystem/` | the phone's own components of the launcher surface — the glass, the cards, the app icon — over the tokens of the shared `:designsystem` |
 | `di/` | `AppGraph` |
 
@@ -345,6 +353,7 @@ each module's `src/test/`. The log tag is what `adb logcat -s <tag>` follows.
 | Mac bridge, phone side | `system/bridge/`, `data/bridge/`, `feature/settings/bridge/` | `BridgeCompanionService`, `BridgeComponentGate` | `SessionLoopbackTest`, `BridgeSpecParityTest`, `MirrorFilterVectorsTest` | `CueBridge` |
 | Vault | `:engine`'s `engine/safe/`, `system/safe/`, `data/safe/`, `feature/settings/safe/` | `SafeVault`, `SafeDocumentsProvider`, `VaultReader` | `VaultVectorsTest`, `SafeVaultTest` | `CueSafe` |
 | Watch, phone side | `system/watch/`, `feature/settings/watch/`; the rules in `:engine` (`WatchSupport.kt`, `WatchQueue.kt`) | `WatchPublisher`, `WatchMirror`, `WatchLinkService`, `WatchWakes` | `WatchQueueTest`, `WatchSupportTest`, `WatchPublisherTest`, `WatchHaStatesTest` | `CueWatch`, `CueWatchPeers` |
+| Reader | `feature/reader/`, `data/reader/`, `system/reader/`; the backup model and address rule in `:engine`'s `data.reader` and `ReaderCheck.kt`; `Tokens.Reader` in `:designsystem` | `ReaderActivity`, `ReaderLink`, `ReaderConfigProvider`, `ReaderLoader`, `FeedParser`, `ArticleListModel`, `ArticleLayout`, `ListAnchor`, `ImageSizes`, `WebTabController`, `ReaderProcessExit` | `ReaderProcessBoundaryTest`, `ReaderStoreTest`, `FeedParserTest`, `ArticleDaysTest`, `ArticleListRulesTest`, `WebRulesTest`, `ReaderBridgeCallsTest`, `ReaderConfigFormatTest`, `ReaderSessionTest`, `ReaderExitPolicyTest` | `CueReader`, `CueReaderSeed` (the benchmark builds' seed), `CueBackupProbe` (the debug builds' export probe) |
 | Phone↔watch protocol | `:wearcontract` | `WearProtocol`, `WearPaths`, `WatchContent` | `WatchContentTest` | — |
 | Remembering the place | `:wearcontract`'s `PlaceFix.kt`, `system/PlaceReader.kt`, `feature/home/PlaceSearchBanner.kt`, the watch's `place/` | `FixSearch`, `searchFix`, `PlaceReader`, `WatchLocator`, `PlaceSession` | `PlaceFixTest`, `PlaceSessionTest` | `CueWatchPlace` |
 | Watch app | `:watch` — `datalayer/`, `widget/`, `stack/`, `tap/`, `place/`, `home/`; the content's comparisons in `:wearcontract`'s `WatchShown.kt` | `WatchListenerService`, `CueWidget`, `TapSession`, `PlaceActivity`, `StartGate`, `HomeModel`, `LiveFollow` | `HostScheduleTest`, `StackModelTest`, `StartGateTest`, `LiveFollowTest`, `PhoneTapsTest`, `GlyphIndexTest`, `WatchShownTest` | `CueWatchLink`, `CueWatchTap`, `CueWatchHa`, `CueWatchPlace`, `CueWidget` |
@@ -366,6 +375,8 @@ cannot show by itself. The files are written into the app's own `files/` with `r
 | `files/debug_phone_in_range` | watch | the widget and the app take a phone as present, for an emulator paired with none | [The watch widget](#the-watch-widget) |
 | `WidgetPreviewReceiver` | watch | draws the stored content on the widget, or renders the picker's previews into `files/previews/` | [The watch widget](#the-watch-widget) |
 | `BridgeFixtureReceiver` and the debug section of the Mac bridge screen | phone | post the fixture notifications the bridge mirrors; the receiver requires `android.permission.DUMP` | [The Mac bridge and its macOS app](#the-mac-bridge-and-its-macos-app) |
+| `ReaderProbeReceiver` | phone | in the reader's process, what the JVM tests cannot do: the platform's parser and SQLite, the real network and WebView, the stored sources and tabs, the list's pictures and big cards; requires `android.permission.DUMP` | [The reader](#the-reader) |
+| `BackupExportProbeReceiver` | phone | reads a backup export as *Backups* does, the reader's bridge included, and writes nothing, for the background audit; requires `android.permission.DUMP` | [The reader](#the-reader) |
 | **Pair without Bluetooth** | phone | pairs the bridge with the Mac at `10.0.2.2` over the network alone | [The Mac bridge and its macOS app](#the-mac-bridge-and-its-macos-app) |
 | `files/news-host.txt` | TV | sends the News refresh to a mock's base URL, with plain HTTP to `10.0.2.2` allowed | [News and Discover](#news-and-discover) |
 | `files/fake-inputs.txt` | TV | fake inputs in place of the TV's list, for the Inputs row | [Inputs](#inputs) |
@@ -1850,15 +1861,14 @@ bridge protocol is, and lives here too.
   this repository sits beside it. Cue Vault's Swift writer has to reproduce the positive files byte
   for byte; a format change lands as a pair of commits carrying the same format version, one here
   and one in Cue Vault's repository with its Swift codec and the synced copy of the vectors.
-- **The launcher's reader.** `engine/safe/` reads a vault in plain Kotlin, without the Android
-  framework, so `VaultVectorsTest` opens the vectors in place on the JVM, through the same
-  random-access reader the phone uses: every positive case with its password and with its stored
-  key, every accepted case to exactly its entries, and every negative case with exactly its category
-  — or, in the order the phone checks a pipe, whose length it learns only from its copy, the
-  credential before the length, the alternative a case names for a reader that learns the length
-  late. `SafeVaultTest` runs the negative cases through the whole unlock as well, with the
-  descriptor's length (exactly the category) and as a pipe (the alternative allowed). A format
-  change updates it in the same commit.
+- **The vault reader.** `engine/safe/` reads a vault in plain Kotlin, without the Android framework,
+  so `VaultVectorsTest` opens the vectors in place on the JVM, through the same random-access reader
+  the phone uses: every positive case with its password and with its stored key, every accepted case
+  to exactly its entries, and every negative case with exactly its category — or, in the order the
+  phone checks a pipe, whose length it learns only from its copy, the credential before the length,
+  the alternative a case names for a reader that learns the length late. `SafeVaultTest` runs the
+  negative cases through the whole unlock as well, with the descriptor's length (exactly the
+  category) and as a pipe (the alternative allowed). A format change updates it in the same commit.
 - **The vault on the phone.** `system/safe/` and `data/safe/` hold it, named `safe` because
   `feature/drawer/vault/` is the drawer's A–Z index. `SafeVault` is the one entry point: its state
   flow, the unlock with the kept key or with the password, the lock and the settings. The CEK is
@@ -1891,6 +1901,411 @@ bridge protocol is, and lives here too.
   — by the home screen, or for an event's five seconds — a wait for the limit turns it false on time
   and ends with the collection.
 
+### The reader
+
+The reader, Cue: Feed & Follow, is part of `:app` but runs as an app of its own; the README's
+[Cue: Feed & Follow](README.md#cue-feed--follow) describes what it does. `feature/reader/` holds its
+activity, screens, graph and process session, `data/reader/` its database, rules, parsers and
+network client, and `system/reader/` what talks to Android — the launcher's facade `ReaderLink`, the
+backup's bridge `ReaderConfigProvider`, Coil (`ReaderImages`), the platform's parser, image decoder
+and connectivity check (`ReaderPlatform.kt`), the WebViews and the process's exit. `data/reader/` is
+pure Kotlin by sub-package: `text` (entities and cleaning), `feed` (time, XML input, the parser,
+pictures), `html` (a page's head), `net` (the address filter, the client, redirects, the fetcher),
+`db` (Room), `load` (the rules, the trigger, the store and the loader), `sources`, `icons`, `opml`,
+`tabs`, `web` and `backup`, with `ReaderUrls`, `ReaderRepository` and `SiteData` beside them. What
+the backup's checks share with the reader is in `:engine`'s `data.reader` — the model with its caps
+(`ReaderConfig.kt`: `ReaderConfig`, `ReaderLimits`), the address rule `ReaderAddress` and the stored
+form `ReaderUrlForm` — beside `checkReaderConfig` in `data.scenario`'s `ReaderCheck.kt`. Its tokens
+are `Tokens.Reader` in `:designsystem`.
+
+#### Its process and the boundary
+
+- **A process of its own.** `ReaderActivity` runs in `:reader` with a task affinity of its own
+  (`${applicationId}.reader`) and the default launch mode, so an article's Custom Tab, opened
+  without `NEW_TASK`, lies in the reader's task and the icon brings that task back as it was;
+  `singleTask` would close the article. `CueApplication.onCreate` returns at once in that process
+  (`isReaderProcess`), before the vault's copies are discarded and `AppGraph` is built: `cue.db` and
+  `settings.json` assume a single process, and discarding the copies there would pull them from
+  under an unlocked vault. The reader's Metro graph, `ReaderGraph`, is one per process through
+  `ReaderGraphs.of`, built off the main thread at the activity's first start; `ReaderGraphs.peek`
+  reads it without building it.
+- **The switch is the component.** `ReaderActivity` is declared disabled, and whether it is enabled
+  is the reader's on and off, so the switch outlives a restart and cannot disagree with a stored
+  flag; `ReaderLink` switches it with `setGatedComponentEnabled`. `open_reader` starts the reader
+  through `LauncherApps.startMainActivity`, as a launcher's icon does: only an intent equal to the
+  task's root brings the task back with its article, and one with the component alone would stack a
+  second `ReaderActivity` over the Custom Tab, so an instance that is not the task's root finishes
+  at once (`isTaskRoot`). The drawer's app list carries `ReaderLink.switchCount` in its stamp, since
+  a change of the app's own components is no change of the app list. `ReaderActivity` is in
+  `allowedExported` and reads nothing from its intent.
+- **Start and stop belong to the process.** The activity is rebuilt for a theme or a language, so
+  each instance holds a `ScreenLifecycle` whose stop reaches the process's `ReaderSession` through
+  `ReaderGraphs.peek`, and instances started at once are counted (`StartedScreens`): only the last
+  stop ends the work. A stop cancels the loading, every call of the reader's client —
+  `ScreenBoundClient` watches the dispatchers of the feeds' client and Coil's, and evicts the pool
+  once the last call is done — and the scope in which `ReaderSession.onScreen` runs the user's own
+  network work, such as looking up a source. Writes the user started run in `NonCancellable`, so
+  leaving does not cut them in half.
+- **One name for each file.** `ReaderFiles` names them: `reader.db`, `cache/reader-images` (Coil's
+  disk cache, 24 MB) and the WebView's data directory, which `ReaderWebViews.prepare()` gives the
+  suffix `reader` before anything in the process touches Chromium — a WebView, a feature check, the
+  cookie store — so it is always `app_webview_reader`, its cache `cache/webview_reader`.
+  `ReaderFiles.everRan` tells by these three whether the reader ever ran; the launcher does not
+  start the process for an export or a switching off when it did not. The bridge's transfer files
+  live in `no_backup/reader-transfer`.
+- **The boundary is a rule, not a module.** Room and DataStore assume a single process, so
+  `ReaderProcessBoundaryTest` holds the line: the reader's code imports nothing of the launcher and
+  never names its database, settings or graph; the launcher knows the reader only through
+  `ReaderLink`, which lives in the launcher's process and alone of the reader's files may import
+  `isGatedComponentEnabled`, `setGatedComponentEnabled`, `ReaderBackupLink` and `ReaderExport`;
+  nothing that runs in the reader's process names `ReaderLink` — the test looks for the name, not an
+  import, since the two share a package; and the shared `app/…/designsystem` reaches neither `di`,
+  `data` nor `system`. What `:engine` declares in `data.reader` (not `internal`) is plain classes
+  without state, shared by both sides, so the backup's checks are the reader's own.
+
+#### The bridge for backups and switching off
+
+`ReaderConfigProvider` is the launcher's one way into the reader's data, which only the reader's
+process opens. It is not exported and grants no URI permissions, so only the app's own uid reaches
+it, and it stays enabled while the reader is off, since switching off goes through it. Its `call`
+knows three methods; `export` and `replace` answer in a `Bundle` under `result`, `disable` with
+`Bundle.EMPTY`:
+
+- **`export`** writes the sources and tabs into a transfer file and answers its name.
+- **`replace`** replaces the sources and tabs with a transfer file's in one transaction
+  (`ReaderBackup`): a source with the same stored address keeps its id, articles and what was read,
+  a new one gets no article, so its first loading brings its 20 newest, and the tabs are the file's
+  in its order. It answers `done` right after the transaction; the rest runs after the answer, held
+  by `ReaderProcessExit.hold`: Coil drops the removed articles' pictures, and on the main thread the
+  dropped tabs' WebViews are destroyed (`ReaderWebViews.destroyTabs`, which also keeps their ids
+  from opening again) before their websites' data is cleared, as `SiteData.clearedByRestore`
+  decides.
+- **`disable`** empties Coil's caches — through the graph if the process has one, otherwise by
+  deleting the directory — and, if the WebView's data directory exists, destroys the live WebViews
+  on the main thread and clears the HTTP cache through a temporary WebView, waiting 4 s at most;
+  logins and the websites' storage stay.
+
+`ReaderLink` calls it through `ReaderBridgeCalls` over an unstable client, since a stable one would
+have the system kill the launcher with the reader should the reader die. A binder call cannot be
+interrupted, so the call runs in the process scope and `ReaderLink` waits 5 s for it: a hung reader
+holds one IO thread, not the switch, and a later `enable` is not blocked. A `DeadObjectException` is
+retried once on a new client, since a client acquired just as the reader's process ended holds the
+dead one and only a new one starts the process again. The answer is `Answered`, `Failed` — a
+`RemoteException`, a second `DeadObjectException`, a failure thrown in the provider's `call`, which
+arrives rethrown, or a missing provider — or `TimedOut`; every failure is logged. Switching, export
+and replace hold one lock (`switching`), so they never overlap.
+
+`ReaderTransfer.write` names each transfer file in `ReaderFiles.transfer` a random UUID with
+`.json`, and the reader takes only a bare name of exactly that shape — no path, no `..` — of at most
+16 MB (`ReaderTransfer.MAX_BYTES`). Before each export and replace the launcher deletes what earlier
+calls left there once older than a minute (`ReaderTransfer.clean`), so a reader that answers late
+keeps the file it took. `ReaderTransfer.take` renames the file to `<name>.taken`, reads that and
+deletes it whatever it held; after a timeout the launcher tries `ReaderTransfer.withdraw`, a delete
+under the first name. If that succeeds, the reader never took the file and the restore reports the
+reader not restored; if it fails, the reader took it and finishes, so the restore reports success
+and switches the reader as the file asks (`handedOver`, `replaceThroughFile`). A reader that never
+ran is not started for an export (`ReaderLink.exportPlan`): off, it gives no part; on, an empty one.
+`ConfigBackup.restoreInOrder` restores the reader before the home screen and switches it only when
+the file asks for another state; a replace that fails leaves the reader, switch included, as it was.
+
+Switching off runs in a fixed order, so nothing can start the reader in between: the state, under
+the lock `ReaderLink.open` starts the reader under — a start either finishes and its task is closed
+next, or finds the reader off — then the component, then every task whose root is `ReaderActivity`
+(`getAppTasks` and `finishAndRemoveTask`, which takes an article's Custom Tab along), and last the
+bridge's `disable`, only if the reader ever ran. A reader that cannot be reached, fails or hangs is
+switched off all the same, its cache left until the system or the next switching off clears it. A
+process started for `disable` ends itself 8 s after the call when the WebView's data directory
+exists, since `clearHttpCache` goes through `prepare()`, which sets `loaded`; otherwise it stays an
+empty cached process until the system reclaims it.
+
+The backup's part passes `checkReaderConfig` in `:engine` before anything is applied, with the
+reader's own caps and address rule: `ReaderLimits` (500 sources, 50 tabs, 200 characters a name) and
+`ReaderAddress.check`, which returns exactly the form the reader stores — OkHttp's
+`HttpUrl.toString()`, written without OkHttp in `ReaderUrlForm` — with duplicates judged in that
+form; the reader stores an address only when OkHttp's form is the one the check saw. The part's
+traps:
+
+- **An absent `reader` means "do not touch".** `LauncherConfig.reader` is null for a file without
+  the part, and a null leaves the reader as it is, where a missing part of the launcher restores its
+  default; so the null is never written (`EncodeDefault.Mode.NEVER`).
+- **`reader` is not in `CONFIG_FIELDS`.** `ScenarioReader` takes a file for a whole configuration by
+  those fields; a file of a reader part alone would otherwise count as one and restore every other
+  part to its default, emptying the home screen.
+- **`enabled` is optional.** Without it a restore keeps the switch as it is (`restoreInOrder`), and
+  the preview says *Switch unchanged*; it is never written as null either.
+
+#### Feeds, the network and the parser
+
+- **One client.** `readerHttpClient` serves feeds, pages, icons and pictures: `MODERN_TLS` only, so
+  OkHttp itself refuses a plain `http` the app-wide cleartext permission (kept for Home Assistant)
+  would let through; at most 6 requests, 2 per host; no redirect followed by OkHttp —
+  `ReaderRedirects` follows at most 5 and passes each step, the first included, through
+  `ReaderAddressGuard`, which refuses anything but `https`, credentials and an address literal that
+  is not public, because OkHttp connects to a literal without asking `Dns`; and `PublicDns`, which
+  keeps only a name's public addresses, by the ranges of `PublicAddresses`. Coil runs on
+  `newBuilder()` of the same client with a dispatcher of its own and `ReaderBodyLimit`, 4 MB a
+  picture.
+- **OkHttp needs its context by hand.** The manifest removes OkHttp's startup initializer, and
+  `androidx.startup` does not run in `:reader` anyway, so `ReaderHttp` calls
+  `OkHttp.initialize(application)` before the first client and the first `topPrivateDomain()`;
+  without it OkHttp has no public suffix list.
+- **The platform's parser.** On the phone the parser is `Xml.newPullParser()` (`PlatformXml`), set
+  up by `readerSettings()`: namespaces and the relaxed mode on, `FEATURE_PROCESS_DOCDECL` off and
+  checked off, so no DTD is read and no entity expanded. It reads decoded text from `XmlBytes`,
+  which picks the charset — BOM, the HTTP header, the declaration, UTF-8 — with one fixed exception:
+  Apache's default header ISO-8859-1 gives way to a declaration of another charset
+  (`XmlBytes.chosen`); without a BOM a declared UTF-16 or UTF-32 counts as none, since a declaration
+  legible in ISO-8859-1 was written in an ASCII-compatible charset. Its `MarkupReader` fails a
+  single tag over 64 k characters and stops at the root's end tag, which also tells a whole document
+  from one cut short. Caps: 5 MB a body, 2000 items read and the 200 newest kept, 32 k characters of
+  raw text a field.
+- **kxml2 on the JVM is not the phone's parser.** The unit tests parse with kxml2 2.3.0, a test
+  dependency whose `org.xmlpull` classes win over the stubs of `android.jar` on the test classpath
+  (a test checks it). It differs from the phone's `KXmlParser` in five ways: `&nbsp;`, an undeclared
+  prefix such as `media:`, whitespace before `<?xml`, an invalid character reference like
+  `&#xFFFFFFF;` — which kxml2 passes and the phone fails — and a truncated document, which kxml2
+  closes by itself. The JVM tests assert none of these; the probe's `parser` runs them on the
+  emulator.
+- **The SQL runs for real.** Every statement of `reader.db` is a constant in `ReaderSql`, which the
+  DAOs use, and the tests run them unchanged on SQLite through `sqlite-jdbc`, a test dependency,
+  with the schema created from the exported JSON in `app/schemas/`: `ReaderSqlite`, `JdbcLoadDao`,
+  `JdbcTransactions` and, in `ReaderTabsTest`, `JdbcTabDao`. So the loading's rules — the first 20,
+  the cap of 200, forgetting keys after 14 days, removing a source, merging an article two feeds
+  list — are tested on the real SQL.
+- **Logging.** `android.util.Log` throws in JVM tests, so the reader logs through `ReaderLog`, which
+  on the phone is `Log.w` under `CueReader`.
+
+#### The article list
+
+`ArticleListModel` (`ArticleList.kt`) builds what Articles shows off the main thread: the first
+screen from its own rows, then the whole list from the keys of every article (id, time, read,
+picture, big picture), batched to one emission per 250 ms while a loading runs (`batchedWhile`),
+with the rows of only a window of 40-article chunks around the screen (`ArticleWindow`).
+`ArticleLayout.of` (`ArticleDays.kt`) groups the keys by the local day of `publishedAt` — an article
+without a date stores there the time it was first seen — gives each day its header and bounds and
+each article its segment shape and kind (`TEXT`, `IMAGE`, `BIG`), and maps articles to the lazy
+list's items and back. It also holds the ids as a `LongArray` with an index from id to position
+(`ArticleLayout.indexOf`, an `androidx.collection` `LongIntMap`) and the lowest id, so the anchor,
+the *N new* pill and a restore find an article without walking the list on the main thread. Today
+and Yesterday are decided whenever the layout is built; there is no timer for midnight. The chips'
+unread counts are one query, `UNREAD_COUNTS`, observed by `UnreadCountsModel` with the same
+batching, and the chips' rules (twelve sources, then *More*, the source picked from it pinned after
+*All*) are the pure `SourceChipRules`.
+
+- **The anchor and the day headers.** The day headers are items of their own in the `LazyColumn`, so
+  an article's index is not its item's: `ArticleLayout` maps between the two, and everything that
+  keeps the list in place — `ListAnchor`, `requestScrollToItem`, `ArticleWindow`, the *N new* pill,
+  the restore after a process death — goes through it. The anchor is always an article:
+  `ListAnchor.placeOf` takes the first article whose bottom is below the stuck header, with its own
+  offset, which may be negative. The list has no top `contentPadding`, so the header sticks to the
+  very top and the offset counts from zero, and the window starts at the first article in its own
+  place, not at the stuck header, whose day may have begun far above. A requested scroll reaches
+  `layoutInfo` only with the next measure, so `RequestedPlace` stands in for the list's place until
+  then. A new width (a rotation) keeps the lazy list's first item and its pixel offset while the
+  cards change height, so the saved article is put back under the stuck header instead
+  (`ListAnchor.resizedPlace`).
+- **A restore finds its article.** A restore after a process death, and Back from *Read today*,
+  whose switch keeps the unread list's place in `SavedAnchor`, take the first screen when the saved
+  article is in it, otherwise wait for the whole list, and find the article by id, or the first
+  after its time when a new process swept it away (`ListAnchor.restoredArticle`); until then only
+  the header shows. The article's neighbours are placeholders until its window comes, and one above
+  it that grows into its card would push it down, so each list pins the article again up to the one
+  that brings its card (`SavedAnchor.pinsRestored`), and no longer once the user has scrolled it out
+  of sight.
+- **A list that comes during a scroll** is left to the lazy list's own keys (`ListFollow`), since a
+  requested scroll would stop the fling and reset the cards' item animations — but only where those
+  keys hold: the lazy list follows its first item by key only within about a hundred items of the
+  old index (foundation 1.13.1), so a batch of more than 90 above the anchor, or articles that come
+  in under a day's header that is the first item, place the list anyway
+  (`ListFollow.whileScrolling`): the fling stops, the content does not jump. Should the lazy list
+  still lose its key, none of the cards in sight before is in sight after the measure, and the
+  scroll's end moves the list by the anchor's shift (`RequestedPlace.settled`). A restore and a
+  switch of lists always place it. The *N new* pill decides whether to count once it has a list:
+  after a process death the load begins before the list is there, so the first list decides
+  (`NewArticles.onList`).
+- **Placeholders take their height from their kind** (`placeholderTextHeight`,
+  `placeholderBigTextHeight` and the picture's `BIG_IMAGE_RATIO`), since a big card is taller than a
+  row; otherwise the list jumps when the rows come.
+- **The big card is decided by stored data only.** The parser keeps a second picture beside the
+  thumbnail, `bigImageUrl`: the smallest candidate with a declared width that fills the card at its
+  widest, otherwise the largest declared at least 560 px wide (`FeedImages.chooseBig`), and such an
+  article gets `bigImage` when it is stored. Few feeds declare widths, so a thumbnail without a
+  declared big picture is measured once it is shown: `ImageSizes` reads only the header of the file
+  Coil already has on disk (`ReaderImages.sizeOf`), inside `ReaderSession.onScreen`, downloading
+  nothing, and writes the size into the side table `image_size`; the next loading's
+  `ReaderStore.sweep` moves the sizes onto their articles and sets `bigImage` from 560 px up
+  (`APPLY_IMAGE_SIZES`). The side table is deliberate: writing into `article` would invalidate every
+  observer of the list, so each picture shown would read the keys, the rows and the counts again,
+  and a size applied only at a loading never changes a card's height under the user's eyes. The row
+  query's `measure` column says which rows still need measuring. `ArticleLayout` makes the first
+  `bigImage` article of each day `BIG`, never in Read today; the big card reuses the thumbnail's
+  file when the feed declared no big picture, decoded at the slot's size, and a phone on its side
+  draws it as a row.
+- **The rows' shapes are made once, under 24 dp corners.** `SegmentedListItem` and its pressed and
+  dragged shapes read the theme's large shape, which stays 16 dp for Sources and the sheets.
+  `WithSegmentShapes` (`ReaderTheme.kt`) makes the four segment shapes once for the whole list under
+  a `MaterialTheme` with 24 dp large corners and hands them to every row and placeholder
+  (`SegmentShapes`), while the list keeps the outer theme: the card's menu is a popup that takes the
+  theme where it is composed, and its groups read the same large shape, which must stay that of
+  every other menu, as must the day headers', *Mark all as read*'s and the empty states'. A card
+  composes its menu only from its first opening on.
+- **Colours of the screen and the cards** come from `Tokens.Reader.screen` and `card`, a pair that
+  takes different roles in light and dark (`readerScreen`, `readerCard` in `ReaderTheme.kt`); the
+  rest take plain roles — a read card `surfaceContainerLow`, the tab bar `surfaceContainerHigh`, the
+  sheets' rows `surfaceContainer`.
+- **The list is read while the first frame is composed.** On the first start of a new instance or
+  process, `ReaderActivity` collects `ArticleListModel.ui` off the main thread until the first
+  complete list, while started, so the model's queries run beside the first composition, not after
+  it; the screen's own collector then finds the list there, and a restore after a process death
+  reports *Fully drawn* a frame after the first. Each list asks for its keys at once, beside the
+  first screen and the labels. The labels are one `StateFlow` the header and the list share
+  (`SourceItemsModel`), parsed only when a feed's name, title or addresses change, not when a
+  loading writes its status; `PlainHost` reads a stored address's plain host without OkHttp, exactly
+  as OkHttp would, and leaves anything else to it. `ReportDrawnWhen` in `ArticlesTab` reports *Fully
+  drawn* once the list is loaded, so `am start -W` and the benchmark's `timeToFullDisplay` measure
+  to the first list, not to the empty backdrop of the first frame.
+
+Compose traps of the reader's screens:
+
+- `SwipeToDismissBox` calls `onDismiss` from an effect keyed by the callback itself, so a new lambda
+  for a card the swipe just toggled toggled it again; the callback is one per item
+  (`rememberUpdatedState`).
+- `LazyListState.layoutInfo.visibleItemsInfo` does not emit while the list scrolls without other
+  items coming into view, so the saved anchor reads the place through `snapshotFlow` on
+  `RequestedPlace.current`, and an empty first frame after a restore must not overwrite it.
+- The large top bar's nested scroll sits on the `LazyColumn` inside `PullToRefreshBox`, so the rest
+  of a pull at the top first expands the bar and only then refreshes. The bar's expanded height is
+  fixed, so `largeBarExpandedHeight` grows it by as much as the title and subtitle grow at a large
+  font, measured from the font's size: a nonlinear font scale grows a line by more than it grows the
+  line's height in sp, so `lineHeight.toDp()` falls short. On a phone on its side the chips sit in a
+  small bar's title slot instead (`ArticlesCompactBar`).
+- The large bar composes the one title lambda twice, under `displaySmall` and `titleLarge`, so
+  `EmphasizedTitle` tells the row by the provided style.
+- A second tap reaches the list after `onPause`, before the Custom Tab's window shows, so
+  `ArticleOpener` holds a lock from the first tap (`claim`) until `onResume` (`resumed`), and gives
+  it back when the launch fails.
+
+#### Website tabs
+
+`data/reader/web/WebRules.kt` decides as pure functions what `shouldOverrideUrlLoading`,
+`shouldInterceptRequest` and `onPageStarted` do, which screen an error gets and whether the saved
+state fits; `data/reader/tabs/` holds the tabs' rules and transactions; `SiteData` decides whose
+data a removal clears, with the registrable domain passed in, since `okhttp-android` reads its
+public suffix list from the assets and the JVM tests have none. In `feature/reader/`,
+`WebTabController` owns the one WebView of an activity instance, its clients and its saved state
+(`WebStateMemory`, only the open tab's, 96 kB in memory and, under 100 kB packed, in the activity's
+state), `WebTabPane` draws the page and the reader's own screens, and `TabBar`, `TabsController` and
+`TabSheets` are the bar and its actions. JavaScript is switched on in one place,
+`WebTabController.configure`, with the settings beside it. Each call behind a WebView feature checks
+`WebViewFeature.isFeatureSupported` at that very place, so lint sees it (`RequiresFeature`).
+`ReaderActivity` takes `adjustResize`, without which the keyboard's insets do not reach the page.
+
+#### The process's exit
+
+A destroyed WebView leaves Chromium's connection pool and its renderer behind — 17 connections half
+a minute after leaving a website, two still after six minutes — and WebView has no call that closes
+them. So once `ReaderWebViews.loaded` is set — by any start of Chromium in the process: a website
+tab, the deletion of a dropped tab's site data after a restore, or `clearHttpCache` when switching
+off finds the WebView's data — `ReaderProcessExit` ends the process 8 s after the last screen
+stopped or the last bridge call ended. A start of the screen calls it off, a configuration change
+never starts it, and a later return is a cold start that restores the page from the saved state.
+Screen off on a website tab is a stop like any other: keeping Chromium's pool alive with the screen
+off would wake the radio, and the README lists the reload as a known limit. 8 s is below the cached
+apps freezer's 10 s on purpose: a frozen timer runs only at the thaw, which may be the reader coming
+back, so a timer more than 2 s late only waits again, and nothing ends while the process or the
+reader's task is visible, under a Custom Tab or a file picker too. A bridge call holds the exit off
+while it runs (`ReaderProcessExit.call`), and so does the work it leaves after its answer (`hold`,
+60 s at most). Because of the kill, the cookie store is flushed whenever a tab's WebView is
+destroyed (`WebTabController.drop`) and at every stop once Chromium is loaded: Chromium commits
+cookies in batches, and a login on a tab left for Articles before the stop would be lost. The flush
+blocks its thread, so it runs on `Dispatchers.IO` under `hold`. A process in which no WebView ran
+stays an ordinary cached process. The decisions — late, in sight, exit, and the counting of calls
+and holds — are the pure `ReaderExitPolicy`; `ReaderProcessExit` only gives it the clock, the timer
+and the system's answers.
+
+#### The debug probes
+
+The debug build carries `ReaderProbeReceiver`, in the reader's process, for what the JVM tests
+cannot do — the platform's parser and SQLite, the real network and WebView — and
+`BackupExportProbeReceiver`, in the launcher's process, which reads a backup export as *Backups*
+does, the reader's bridge included, and writes nothing. Both are behind `android.permission.DUMP`
+like the bridge's fixtures and in `forbiddenInRelease`. The probe's commands, given as `--es probe`:
+
+| Command | What it does |
+|---|---|
+| `parser`, `plans` | the cases where kxml2 differs, on the phone's parser; the query plans on the phone's SQLite |
+| `smoke` | adds the `--es urls` feeds over the real network, fetches them twice and the first one's icon, then removes them unless `--ez keep true` |
+| `sources`, `add`, `remove`, `clear` | lists the sources; stores addresses as sources without fetching, a slow one included; removes those stored under the `--es urls` addresses and no other; removes them all |
+| `icons` | which sources' icons were asked for |
+| `tabs`, `tabs-add`, `tabs-clear`, `bridge-tabs` | the tabs; `bridge-tabs` replaces them through the bridge as a restore would, which the emulator cannot do otherwise while the reader is on screen |
+| `db-hold` | holds `reader.db`'s write transaction for `--el millis` |
+| `webdata`, `cookies` | the WebView's data and cache sizes; the cookie store's count for the given addresses |
+| `webview`, `webview-warm` | the first WebView's cost in a fresh process, with the features and the HTTP cache's default quota |
+| `renderer` | ends the open tab's renderer as a crash would |
+| `load-watch` | follows the loadings for `--el millis` and logs their times, counts and redraws |
+| `undo-mark` | makes the newest read stamp unread again, as *Undo* would, from Read today too |
+| `forget-newest` | forgets the newest `--el millis` articles of the given sources with their keys and validators, so the next pull brings them back as new — the way to the *N new* pill on the emulator |
+| `pictures`, `big-flags` | per source, the unread articles with a picture, a declared big one, a measured size and a big card, and the sizes waiting for the next loading; turns every big card off, or back on with `--ez keep true` |
+
+```bash
+adb -e shell am broadcast -n app.cue.launcher.debug/app.cue.launcher.debug.reader.ReaderProbeReceiver --es probe parser
+adb -e shell am broadcast -n app.cue.launcher.debug/app.cue.launcher.debug.reader.ReaderProbeReceiver --es probe smoke --es urls https://example.org/feed.xml
+adb -e shell am broadcast -n app.cue.launcher.debug/app.cue.launcher.debug.backup.BackupExportProbeReceiver
+adb -e logcat -s CueReader CueBackupProbe
+```
+
+#### The reader's tests
+
+- **Process and session.** `CueApplicationTest` holds the early return and the manifest's `process`
+  attributes, `ReaderProcessBoundaryTest` the boundary, `ReaderBridgeTest` the bridge's authority
+  against the manifest, `ScreenLifecycleTest` the stop of a rebuilt instance and of two at once,
+  `ReaderSessionTest` the network check, the cancellation of `onScreen`, start and stop, a second
+  start of the same screen and the load kind an interrupted import leaves for the next start, and
+  `ReaderExitPolicyTest` the exit's decisions.
+- **Backup.** `ReaderConfigFormatTest` and `ReaderAddressTest` in `:engine`, `ReaderBackupTest`,
+  `ReaderTransferTest`, `ConfigBackupReaderTest`, `ReaderBridgeCallsTest` and
+  `ImportReaderPreviewTest`; `ReaderUrlsTest` holds `ReaderUrlForm` equal to OkHttp's form on tricky
+  addresses.
+- **Network and feeds.** `PublicAddressesTest` holds the ranges and `PublicDns`, `ReaderNetTest` the
+  client, the conditional requests, the redirects, the guard and the fetcher's answers,
+  `ReaderBodyLimitTest` the body limit, `ReaderCapsTest` and `IconCapTest` the caps on items,
+  fields, pictures and icons, `ReaderRulesTest` and `ReaderLoaderTest` the loading's rules and its
+  run, `FeedParserTest` the parser, `OpmlTest` OPML, and `SourceFinderTest` adding a source.
+- **The list and the tabs.** `ArticleListRulesTest` and `ArticleDaysTest` hold the layout, the
+  anchor and the restore, `WebRulesTest` and `SiteDataTest` the website tabs' rules.
+- **The background.** `scripts/background-audit.sh --reader` checks what the reader's process holds
+  after it was left and after a backup export, as [Tests and checks](#tests-and-checks) describes.
+
+#### On the emulator
+
+Switch the reader on with **Cue: Feed & Follow** in the launcher's settings: the shell may not
+`pm enable` an app's component, and nothing else switches it.
+
+- **A late answer of the bridge** comes from freezing the reader's process:
+  `adb -e shell run-as app.cue.launcher.debug kill -STOP <pid>`, the pid from
+  `adb -e shell pidof app.cue.launcher.debug:reader`, then `kill -CONT`. The probe's `db-hold` makes
+  a replace that has already taken its file answer after the launcher stopped waiting.
+- **A renderer crash** cannot be had from `chrome://crash`: the address rule wants `https`, and no
+  website may navigate to `chrome:`. The probe's `renderer` stands in.
+- **A rebuild** of the activity comes from switching dark mode; turning the screen does not rebuild
+  it, since the manifest takes those changes itself.
+- **A key sent over `adb`**, Enter in the tab sheet say, leaves the tab bar showing a focus pill
+  until the screen is touched: the system's keyboard mode, which touch never enters.
+- **WebView DevTools** reach a tab through `adb forward` to `webview_devtools_remote_<pid>`, which
+  prompts like every `adb forward`.
+- **TalkBack** is on the emulator, but its speech cannot be read over `adb` nor driven by a script,
+  so listening to it is left to a phone.
+- **A screenshot test's preview name** must not contain a dot (`font-1.3`), which breaks the
+  reference file's name; `ReaderPreviews` writes `font-130`.
+- **The cold start** is `am start -W` on the reader's component after killing `:reader`, with *Fully
+  drawn* in the output; with the reader's task still there it is a restore, which waits for a list
+  that holds the saved card. Start it with the launcher's intent
+  (`-a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000`): `am start -n`
+  without the action and the category is not the task's root intent and stacks one more
+  `ReaderActivity`, which finishes itself at once and so measures nothing.
+  `./gradlew :app:assembleBenchmarkRelease` builds a minified build signed with the debug key, which
+  installs with `adb -e install` beside the debug build, as `app.cue.launcher`.
+
 ---
 
 ## Tests and checks
@@ -1909,6 +2324,7 @@ scripts/background-audit.sh --watch       # with a watch paired: exactly the arm
 scripts/background-audit.sh --tv          # the same for the TV launcher, on a TV emulator
 scripts/background-audit.sh --tv --switches-on   # with a background switch on: its exceptions reported
 scripts/background-audit.sh --watch-app --serial=<watch serial>   # the watch app, on a watch emulator
+scripts/background-audit.sh --reader     # the reader's process, after it was left and after a backup export
 build/cuevault-venv/bin/python scripts/cuevault.py vectors --check fixtures/vault   # vault vectors
 ```
 
@@ -1921,61 +2337,84 @@ report form, the Mac bridge protocol and its vectors
 ([The Mac bridge and its macOS app](#the-mac-bridge-and-its-macos-app)) and the vault's vectors to
 keep them in step with the code. The engine's tests live in `:engine`, beside the fakes, scenario
 builders and vault fixtures in its `src/testFixtures/`, which the phone launcher's tests use as
-well. Gradle does not see such reads, so the files are listed as inputs of the test task in
-`app/build.gradle.kts`, `tv/build.gradle.kts` and `engine/build.gradle.kts`
+well. The reader's tests parse the made-up files of `fixtures/reader/` with kxml2 and run the
+statements of `reader.db` on SQLite through `sqlite-jdbc`, two test dependencies of `:app`, as
+[The reader](#the-reader) describes, and `BaselineProfileFixtureTest` reads the benchmark builds'
+`src/benchmark/`. Gradle does not see such reads, so the files are listed as inputs of the test task
+in `app/build.gradle.kts`, `tv/build.gradle.kts` and `engine/build.gradle.kts`
 (`testedRepositoryFiles`); a test that reads another one adds it there, or a change to only that
 file leaves the tests up to date. Screenshot tests (`./gradlew validateDebugScreenshotTest`) render
 previews of the design system through layoutlib — a tile's glass and the page indicator through a
-swipe — and `updateDebugScreenshotTest` writes their reference images.
+swipe — and of the reader's screens (`ReaderPreviews`, in both themes and languages, at large fonts
+and in landscape too), and `updateDebugScreenshotTest` writes their reference images. Layoutlib
+draws no glyph of the bundled icon font and no network picture, so the reader's previews show
+pictures as plain areas.
 
 `scripts/background-audit.sh`, with `[seconds] [--with-listener] [--vault-unlocked] [--watch]` and
-`[--serial=SERIAL]` — or `--tv [seconds] [--with-listener] [--switches-on]` for the TV launcher and
-`--watch-app [seconds] --serial=SERIAL` for the watch app, both described below — sends a debug
-build of the launcher behind Settings on a connected emulator and reposts a notification every two
-seconds, the way a progress notification is updated. It then fails if the process holds a content
-observer, a registered receiver, a binding to another app's service or one of its own other than the
-notification listener, keeps the listener bound although the need it stored says nothing wants it,
-is in another state than the one the listener calls for — a bound service while it is bound,
-otherwise the home state or a cached one — or spent more than 0.3 s of CPU a minute. The one
-receiver it lets through is the Mac bridge's single registration for the Bluetooth adapter's state
-and nothing else, and only while the system binds the companion service. `--with-listener` grants
-notification access for the run; the listener binds only while badges are on, a scenario watches
-notifications or a running tile waits for one to end it. The vault's provider must be disabled and
-its reading thread absent, unless `--vault-unlocked` says the vault was unlocked on the emulator
-before the run, with an automatic lock longer than the run; then both must be there, and content
-observers under `<package>.vault/document/` pass too — the cursor a file manager keeps on a vault
-folder it shows, which lives in the launcher's process until the file manager lets it go or the
-vault locks. The watch's wakes must all be off — no record in `watch_wakes.xml`, the Bluetooth
-receiver disabled, no watch hold of the listener and no job of the package — unless `--watch` says a
-watch with Cue: is paired and watch scenarios exist; then the armed ones are reported, and the
-receiver, the hold and the calendar job have to be exactly those the record names. Either way the
-package may have no job but that one. The reposted notification stays in the shade under the tag
-`cue-audit`, as the shell cannot cancel it. With `--tv` it audits the TV launcher's debug build,
-`app.cue.launcher.tv.debug`, on a TV emulator instead: it opens the launcher — and with
-`--with-listener` fails unless the notification listener is bound while the launcher is on screen —
-then leaves it with Home, or for Settings where it holds the Home role itself or its home service is
-bound, which would bring it back over Google TV's home, and applies the same checks, with no
-listener bound at all afterwards and no vault. A binding marked `DEAD` passes with a note: the
-system's accessibility manager can keep one of the home service after the service was switched off
-while its process was dead, and it runs nothing. It then reads the stored settings: with a key
-stored that the API has not turned down, exactly one job of the package — the daily News refresh —
-must be registered and WorkManager's boot receiver enabled; without one, no job and the receiver
-disabled; and the package may hold no alarm either way. Last, no TCP socket of the package's uid may
-be listening in `/proc/net/tcp` or `tcp6`, and none of the phone listener's `CueTvManage` threads
-may be left; with a phone paired, the run exercises that listener. Both background switches must be
-off: no helper process of the package — `app_process` running `HelperMain` with its `--package` —
-the helper's boot receiver disabled, the home service not bound, and no socket of the package left
-on adbd's port 5555. `--switches-on` lets the exceptions of a switch that is on through and reports
-them instead: for the home switch the service's binding, its one receiver, of the screen going off
-and the screensaver, and the bound-service state `BFGS` of the process; for YouTube resume detection
-the helper's process, with the user it runs as, and its boot receiver, enabled in the main profile.
-A switch that is off is held to the rule all the same. With `--watch-app` it audits the watch app's
-debug build on a Wear OS emulator instead: it opens the watch app, leaves it for the watch face,
-waits, and then fails if the package holds an alarm, a job, a location request, a wake lock or a
-dynamically registered receiver, or if a service of it is still bound or running once the widget has
-rendered and the Data Layer listener's binding has ended. With more than one device connected — a
-phone and a TV emulator side by side — it stops unless `--serial=SERIAL` or `ANDROID_SERIAL` names
-the one to audit.
+`[--serial=SERIAL]` — or `--tv [seconds] [--with-listener] [--switches-on]` for the TV launcher,
+`--watch-app [seconds] --serial=SERIAL` for the watch app and `--reader [seconds] [--serial=SERIAL]`
+for the reader's process, all described below — sends a debug build of the launcher behind Settings
+on a connected emulator and reposts a notification every two seconds, the way a progress
+notification is updated. It then fails if the process holds a content observer, a registered
+receiver, a binding to another app's service or one of its own other than the notification listener,
+keeps the listener bound although the need it stored says nothing wants it, is in another state than
+the one the listener calls for — a bound service while it is bound, otherwise the home state or a
+cached one — or spent more than 0.3 s of CPU a minute. The one receiver it lets through is the Mac
+bridge's single registration for the Bluetooth adapter's state and nothing else, and only while the
+system binds the companion service. `--with-listener` grants notification access for the run; the
+listener binds only while badges are on, a scenario watches notifications or a running tile waits
+for one to end it. The vault's provider must be disabled and its reading thread absent, unless
+`--vault-unlocked` says the vault was unlocked on the emulator before the run, with an automatic
+lock longer than the run; then both must be there, and content observers under
+`<package>.vault/document/` pass too — the cursor a file manager keeps on a vault folder it shows,
+which lives in the launcher's process until the file manager lets it go or the vault locks. The
+watch's wakes must all be off — no record in `watch_wakes.xml`, the Bluetooth receiver disabled, no
+watch hold of the listener and no job of the package — unless `--watch` says a watch with Cue: is
+paired and watch scenarios exist; then the armed ones are reported, and the receiver, the hold and
+the calendar job have to be exactly those the record names. Either way the package may have no job
+but that one. The reposted notification stays in the shade under the tag `cue-audit`, as the shell
+cannot cancel it. With `--tv` it audits the TV launcher's debug build, `app.cue.launcher.tv.debug`,
+on a TV emulator instead: it opens the launcher — and with `--with-listener` fails unless the
+notification listener is bound while the launcher is on screen — then leaves it with Home, or for
+Settings where it holds the Home role itself or its home service is bound, which would bring it back
+over Google TV's home, and applies the same checks, with no listener bound at all afterwards and no
+vault. A binding marked `DEAD` passes with a note: the system's accessibility manager can keep one
+of the home service after the service was switched off while its process was dead, and it runs
+nothing. It then reads the stored settings: with a key stored that the API has not turned down,
+exactly one job of the package — the daily News refresh — must be registered and WorkManager's boot
+receiver enabled; without one, no job and the receiver disabled; and the package may hold no alarm
+either way. Last, no TCP socket of the package's uid may be listening in `/proc/net/tcp` or `tcp6`,
+and none of the phone listener's `CueTvManage` threads may be left; with a phone paired, the run
+exercises that listener. Both background switches must be off: no helper process of the package —
+`app_process` running `HelperMain` with its `--package` — the helper's boot receiver disabled, the
+home service not bound, and no socket of the package left on adbd's port 5555. `--switches-on` lets
+the exceptions of a switch that is on through and reports them instead: for the home switch the
+service's binding, its one receiver, of the screen going off and the screensaver, and the
+bound-service state `BFGS` of the process; for YouTube resume detection the helper's process, with
+the user it runs as, and its boot receiver, enabled in the main profile. A switch that is off is
+held to the rule all the same. With `--watch-app` it audits the watch app's debug build on a Wear OS
+emulator instead: it opens the watch app, leaves it for the watch face, waits, and then fails if the
+package holds an alarm, a job, a location request, a wake lock or a dynamically registered receiver,
+or if a service of it is still bound or running once the widget has rendered and the Data Layer
+listener's binding has ended. With `--reader` it audits the reader's own process,
+`app.cue.launcher.debug:reader`, which needs the reader switched on: it opens the reader as its icon
+does, leaves it with Home after 8 s, waits 10 s — past the process's own exit after a website tab
+and the render thread's tidying of the window — and watches it for the run's seconds, 60 by default.
+The process must be gone, or cached and holding nothing: no WebView (the WebView package's APK in
+its `maps`, since every process maps WebView's loader), no binding to another app's service, such as
+a renderer or the browser's Custom Tabs, or to one of the app's own, no registered receiver, no
+service of the app, no established TCP connection (`/proc/<pid>/fd` against `/proc/net/tcp*`), no
+thread running in all of three samples a second apart, matched by thread id, and no more CPU than
+the phone's limit; a process that appears during the wait started while nothing of the reader was on
+screen, and fails the run. The icon brings back the task as it was left, so leave the reader on a
+website tab for the run after one, and on Articles in a process where no tab ran for the run
+without. Then `BackupExportProbeReceiver` reads a backup export through the reader's bridge, which
+starts the process if it is not running; 4 s after the broadcast the script samples the process and
+holds it to the same rule for the run's seconds, and another pid, or a process that came up after
+the sample, fails the run as well. The launcher's own process is not audited in this mode, and the
+Chromium processes of the browser a Custom Tab warmed up are not the reader's. With more than one
+device connected — a phone and a TV emulator side by side — it stops unless `--serial=SERIAL` or
+`ANDROID_SERIAL` names the one to audit.
 
 ### What CI checks
 
@@ -1996,32 +2435,34 @@ fail when a library brings a provider or startup initializer outside the allowli
 component, the app's own as much as a library's, is a boot receiver that is not declared disabled or
 is exported without a permission outside `allowedExported` — an `exported` given as a resource
 reference counts as `true`. `allowedExported` names every entry another app must reach — in the
-phone launcher its home screen, *Send to Mac*, the watch's link, the Data Layer service, the two
-Bluetooth receivers and `HaEventReceiver`, plus the debug build's Compose `PreviewActivity`, which
-Android Studio starts to run a preview on a device. `BootManifestTest` and `TvManifestTest` hold
-what the source manifests remove. The release's check also fails when its merged manifest is
-debuggable, by `true` or a resource reference, leaves `android:allowBackup` anything but `false`, or
-carries a component `forbiddenInRelease` names — the phone's bridge fixtures and `PreviewActivity`,
-the watch app's `WidgetPreviewReceiver` and the benchmark builds' `BenchmarkSeedReceiver`; each
-app's release packaging and `check` depend on it, so `assembleRelease` runs it as well. It reads
-only the merged manifest, so it needs no signing key. `verifyReleaseDependencyFloors` fails when a
-floor in the `dependencyFloors` block of `app/build.gradle.kts` no longer raises anything, because
-the libraries that bring the module ask for that release themselves or no longer bring it, so a
-floor goes with the update that made it pointless. `licensee` (the Licensee plugin) reads the
-license every library in each app declares and fails on any outside the allowed list in the same
-files, which hold exactly the licenses whose texts are in `LICENSES/` — so a dependency update that
-switches license, or pulls in a library under a new one, cannot slip through. All of them are named
-on their own because `check` would pull in the screenshot tests as well. Lint fails the build on any
-error in any app, and its security checks (unsafe intent launches, mutable pending intents,
-receivers without an export flag, trust-all TLS, backup rules, among others) are promoted to errors.
-The shared `:engine` and `:wearcontract`, JVM modules without variants, have no `lintRelease`:
-`:engine:lint` and `:wearcontract:lint` check their sources with lint's default severities, and fail
-on any error just the same, while an app's lint sees them only as compiled jars, through checks that
-read bytecode, trust-all TLS among them. There is no lint baseline: an error is fixed, or suppressed
-at the line with the reason next to it, never hidden in bulk. Warnings stay visible in the report;
-the ones a security reader will look for — the exported `HaEventReceiver` and cleartext traffic —
-are deliberate and explained in `docs/security.md`. Screenshot tests run too but do not block yet,
-until rendering on Linux and macOS is known to match.
+phone launcher its home screen, the reader's `ReaderActivity`, *Send to Mac*, the watch's link, the
+Data Layer service, the two Bluetooth receivers and `HaEventReceiver`, plus the debug build's
+Compose `PreviewActivity`, which Android Studio starts to run a preview on a device.
+`BootManifestTest` and `TvManifestTest` hold what the source manifests remove. The release's check
+also fails when its merged manifest is debuggable, by `true` or a resource reference, leaves
+`android:allowBackup` anything but `false`, or carries a component `forbiddenInRelease` names — the
+phone's bridge fixtures, the reader's probe, the backup's export probe, the benchmark builds'
+`ReaderBenchmarkSeedReceiver` and `PreviewActivity`, the watch app's `WidgetPreviewReceiver` and the
+benchmark builds' `BenchmarkSeedReceiver`; each app's release packaging and `check` depend on it, so
+`assembleRelease` runs it as well. It reads only the merged manifest, so it needs no signing key.
+`verifyReleaseDependencyFloors` fails when a floor in the `dependencyFloors` block of
+`app/build.gradle.kts` no longer raises anything, because the libraries that bring the module ask
+for that release themselves or no longer bring it, so a floor goes with the update that made it
+pointless. `licensee` (the Licensee plugin) reads the license every library in each app declares and
+fails on any outside the allowed list in the same files, which hold exactly the licenses whose texts
+are in `LICENSES/` — so a dependency update that switches license, or pulls in a library under a new
+one, cannot slip through. All of them are named on their own because `check` would pull in the
+screenshot tests as well. Lint fails the build on any error in any app, and its security checks
+(unsafe intent launches, mutable pending intents, receivers without an export flag, trust-all TLS,
+backup rules, among others) are promoted to errors. The shared `:engine` and `:wearcontract`, JVM
+modules without variants, have no `lintRelease`: `:engine:lint` and `:wearcontract:lint` check their
+sources with lint's default severities, and fail on any error just the same, while an app's lint
+sees them only as compiled jars, through checks that read bytecode, trust-all TLS among them. There
+is no lint baseline: an error is fixed, or suppressed at the line with the reason next to it, never
+hidden in bulk. Warnings stay visible in the report; the ones a security reader will look for — the
+exported `HaEventReceiver` and cleartext traffic — are deliberate and explained in
+`docs/security.md`. Screenshot tests run too but do not block yet, until rendering on Linux and
+macOS is known to match.
 
 A second job, beside the build, runs in a `python:3.9-slim` container pinned by digest, because 3.9
 is the oldest Python the vault format's reference script supports: it installs the script's pinned
@@ -2061,8 +2502,8 @@ blueprint question settled — open an issue first so it can be planned.
 `README.md` is the user documentation, ordered from the general to the specific: what the launcher
 is and how it works; *On the phone*, with its screens and settings, scenarios with the catalogs of
 conditions, tile content and actions, the Home Assistant setup, the Mac bridge, the vault, the
-examples and scenarios made in an AI chat; *On a TV* and *On a watch*; *Reference*, with backups,
-permissions, battery, privacy and security; and *The project*, with download, the roadmap,
+reader, the examples and scenarios made in an AI chat; *On a TV* and *On a watch*; *Reference*, with
+backups, permissions, battery, privacy and security; and *The project*, with download, the roadmap,
 contributing and the license. It is written for someone using the phone — plain words, the labels
 the app shows, a short example where a description alone would not do — and leaves out how the code
 works. [`docs/scenario-format.md`](docs/scenario-format.md) is the reference of the scenario JSON:
@@ -2101,13 +2542,15 @@ What has to follow a change to the build, and when:
 | An update of the watch face validator (`watchFaceValidator`) | The `:watch` build checks the validator jar's SHA-256 before running it, so a new version fails until `watchFaceValidatorSha256` in `gradle/libs.versions.toml` is restated: take the jar's SHA-256 from the Gradle cache (`shasum -a 256`) and check its SHA-1 against the `.sha1` Google Maven publishes beside it (`https://dl.google.com/dl/android/maven2/com/google/android/wearable/watchface/validator/validator-push-cli/<version>/`). |
 | An advisory on a library the app gets only through another | When the library that brings it has no release with the fix yet, a line `floor(module, first fixed version, because = advisory)` in the `dependencyFloors` block of `app/build.gradle.kts` raises it: the plugin `cue.dependency-floors` turns it into a dependency constraint, and `./gradlew :app:dependencyInsight --configuration releaseRuntimeClasspath --dependency <module>` shows the result. The floor names the first fixed release, not the newest, so nothing has to keep it current. Whether the release APK was exposed — R8 may have stripped the affected classes, the mapping in `app/build/outputs/mapping/release/` tells — goes into [Build and supply chain](docs/security.md#build-and-supply-chain) in `docs/security.md`. `verifyReleaseDependencyFloors` fails as soon as the libraries ask for that release themselves or stop bringing the module, typically on the Renovate pull request that updates them; the floor and its note there are removed then. |
 | A new library | `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` shows what it pulls in. Nothing that reports anywhere — analytics, crash reporting, ads — belongs in the app, and of Google Play services only `play-services-wearable`, for the Data Layer to the watch, with the libraries it brings: each is allowed by exact version in the `licensee` blocks of `:app` and `:watch`, on the strength of the additional permission in `NOTICE`, which names them, and `:app`'s `LicenseNoticesTest` checks that `NOTICE` names every one `:app` pins and that `:watch` pins the same ones at the same versions — it compares only these Play services pins, not the rest of the two blocks. A provider or startup initializer such a library adds to start itself, or a component it exports without a permission, fails `check` in every app until it is removed in the manifest or allowlisted in the app's `mergedManifest` block; no library may bring a boot receiver or the boot permission into the phone launcher, which `BootManifestTest` holds, and in `:tv` and `:watch` a boot receiver a library brings has to stay declared disabled, which their merged manifest checks hold. If it talks to the network, `PRIVACY.md`, `SECURITY.md` and `docs/security.md` change with it. If it needs keep rules its own artifact does not ship, they go into `app/proguard-rules.pro`, `tv/proguard-rules.pro` for the TV launcher or `watch/proguard-rules.pro` for the watch app, with the reason. Its license goes into `NOTICE`, and its license text into `LICENSES/` and the phone and TV launchers' lists of licenses (`LicenseNotice` in `:app` and in `:tv`, with its title and covers line in both languages) if it is not there yet; each of the two `LicenseNoticesTest`s keeps its list and `LICENSES/` in step. The watch app has no such list: it packages every text in `LICENSES/` as it is (`cue.license-assets`). A license that is new to the project fails `licensee` until it is added to the `licensee` block in `app/build.gradle.kts` together with its text, in `tv/build.gradle.kts` too when the TV launcher uses the library, and in `watch/build.gradle.kts` when the watch app does — its `licensee` block allows only Apache-2.0, MIT and BSD-3-Clause besides the Play services libraries it pins. |
+| The reader's libraries — `androidx.webkit` and Coil in `:app`, `kxml2` and `sqlite-jdbc` in its tests | After an `androidx.webkit` update, every call behind a WebView feature still checks `WebViewFeature.isFeatureSupported` at its place, and the probe's `webdata` and `cookies` show on the emulator that clearing a website's data and the HTTP cache still works. After a Coil update, the reader's `ImageLoader` still runs on `newBuilder()` of the reader's client, with the dispatcher `ScreenBoundClient` watches and `ReaderBodyLimit`, and the TV launcher's rows move with it. After a `kxml2` update, the JVM tests still pass without asserting the cases the phone's parser reads differently, and the probe's `parser` shows them on the emulator; `sqlite-jdbc` is shared with `:tv`'s migration tests. Coil and `androidx.webkit` are Apache-2.0, covered in `NOTICE` and the phone's `LicenseNotice`; the two test libraries ship in no APK. |
+| A change to the reader's process after its screen stops — a WebView, a connection, a receiver, a call of the bridge | `scripts/background-audit.sh --reader` on the emulator, once after a website tab (leave the reader on one before the run) and once without, and `SECURITY.md`, `docs/security.md` and `PRIVACY.md` when it changes what the reader fetches, keeps or deletes. |
 | `compileSdk`, `compileSdkMinor` or build-tools | The `packages:` line in **both** jobs of `ci.yml` installs the same platform and build-tools. |
 | The JDK | `./gradlew updateDaemonJvm --jvm-version=<n>`, `CUE_JVM_TARGET` in `build-logic/` — the bytecode level of every module and detekt's `jvmTarget` — and `java-version` in both CI jobs move together. detekt 1.23.8 cannot run on JVM 25 or newer. Renovate does not propose a new major JDK, so the move is always made by hand. |
 | The Gradle version | `./gradlew wrapper --gradle-version <x> --gradle-distribution-sha256-sum <sum>`, with the sum from [gradle.org/release-checksums](https://gradle.org/release-checksums) — the task refuses to drop the `distributionSha256Sum` that pins the download — and then `./gradlew wrapper` once more, so that the new version writes its own `gradle-wrapper.jar` and scripts. Never a hand edit of the URL; a Renovate pull request does exactly that and leaves the old jar behind. |
-| A Room entity or DAO query that changes the schema | The database version goes up, a migration comes with it, and the schema exported into `app/schemas/` is committed. A user's database is never thrown away. The TV launcher's Continue database holds the titles the user hid there and the YouTube history, and follows the same rule, its schema in `tv/schemas/`; a new version adds its step to `ContinueMigrationTest` (see [TV background switches](#tv-background-switches)), which runs the migrations on a real SQLite file built from the exported schemas. Its News database is a cache the next refresh fills again: its version goes up, it starts empty — the titles hidden from News, which live beside the cache and go with their shows, included — and its schema in `tv/schemas/` is committed with it. |
+| A Room entity or DAO query that changes the schema | The database version goes up, a migration comes with it, and the schema exported into `app/schemas/` is committed. A user's database is never thrown away. The TV launcher's Continue database holds the titles the user hid there and the YouTube history, and follows the same rule, its schema in `tv/schemas/`; a new version adds its step to `ContinueMigrationTest` (see [TV background switches](#tv-background-switches)), which runs the migrations on a real SQLite file built from the exported schemas. Its News database is a cache the next refresh fills again: its version goes up, it starts empty — the titles hidden from News, which live beside the cache and go with their shows, included — and its schema in `tv/schemas/` is committed with it. The reader's `reader.db` follows the launcher's rule — a migration with every new version, its schema in `app/schemas/app.cue.launcher.data.reader.db.ReaderDatabase/` — and its JVM tests build the database from that exported schema, so a change shows up there at once. |
 | The manifest — a permission, a component, an intent filter, an `exported` flag | `SECURITY.md` (the security model in brief) and `docs/security.md` (entry points and permissions) when an entry point or a permission changes, `PRIVACY.md` when data flows change, and the README's [Permissions](README.md#permissions) table. A component exported without a permission goes into `allowedExported` in the app's `mergedManifest` block, or the merged manifest check fails; every debug-only component goes into `forbiddenInRelease`, which keeps it out of the release — nothing fails when one is forgotten there. |
 | A GitHub Action, new or updated | Pinned to a full commit hash with the version as a comment, because a tag can be moved to other code and a commit cannot; Renovate keeps existing pins current. `gradle/actions` is held on v5 on purpose: from v6 its caching is a proprietary component under Gradle's own terms of use, and `renovate.json` keeps it below 6. |
-| Startup or the first interactions | Regenerate the baseline profiles, see below — the phone's with `:app:generateBaselineProfile`, the TV's with `:tv:generateBaselineProfile`, the watch app's with `:watch:generateBaselineProfile`, also after a change to its stack's screens or to the seed of `watch/src/benchmark`. Over the TV's stress set, `build/tv-seed/suite.sh` stays within the budgets under [TV performance](#tv-performance). |
+| Startup or the first interactions | Regenerate the baseline profiles, see below — the phone's with `:app:generateBaselineProfile`, the TV's with `:tv:generateBaselineProfile`, the watch app's with `:watch:generateBaselineProfile`, also after a change to its stack's screens or to the seed of `watch/src/benchmark`, and the phone's after a change to the reader's start or list or to the seed of `app/src/benchmark`. Over the TV's stress set, `build/tv-seed/suite.sh` stays within the budgets under [TV performance](#tv-performance). |
 | What the TV's helper and launcher say to each other — `HelperProtocol`, `HelperArgs`, the provider's calls | `HelperProtocol.VERSION` goes up; no older counterpart is ever served (see [TV background switches](#tv-background-switches)). A new class the helper runs joins the list in `HelperClassesTest`, which keeps coroutines, Metro and Compose out of them, and the entry point and its lock field stay kept in `tv/proguard-rules.pro`. A change to what the helper reads or may do updates `SECURITY.md`, `PRIVACY.md` and `docs/security.md`. |
 | What the phone and the watch say to each other — `:wearcontract` | An added optional field to a message keeps `WearProtocol.VERSION`; anything else raises it, and each app then shows the other as needing an update until both are. The hello — `HelloRequest`, `HelloReply` and `WearPaths.HELLO` — is the exception: it is how each side learns the other's version, so every version, past and future, has to read it, and it never changes but by an added optional field. A new path lives under `WearPaths.PREFIX`, and each app's manifest lists every path its listener answers exactly — the phone's held by `WatchLinkManifestTest` — so neither side wakes for anything else. |
 | A new condition, action or content kind | Classify it for the watch: `watchSignal` for a condition, `watchRun` for an action, `watchBlocks` for what keeps a scenario off the watch. A condition classified `SIGNALLED` needs its wake in `watchWakeOf` — exhaustive, so a new state does not compile until it is decided there — or has to be one the Mac bridge's window reports; `WatchSupportTest` fails otherwise. Then `docs/scenario-format.md`'s table under [The watch](docs/scenario-format.md#the-watch) and the README's list under [Scenarios on the watch](README.md#scenarios-on-the-watch) follow. |
@@ -2258,6 +2701,34 @@ Cue: React & Act is started through the HOME intent, never the LAUNCHER one. Bes
 the journeys cover the widget panel, the folder, paging the 2×2 stack, the dynamic folder, the
 drawer's vault, a query typed letter by letter with a typo in it and launched with Enter, and coming
 back from another app the way the home button does.
+
+The seed also switches the reader on, with two made-up feeds on a reserved domain,
+`https://feeds.example.org/articles.xml` and `…/notes.xml`, and one website tab,
+`https://example.com/`. No server answers the feeds: before each opening the journey calls
+`ReaderBenchmarkSeedReceiver` (`app/src/benchmark/`, which the build script adds to
+`nonMinifiedRelease` and `benchmarkRelease` alone, with `fixtures/reader/journey/` as their assets),
+which writes both feeds from the assets through the reader's own parser and `ReaderStore`, as a
+loading writes a fetched document, with their icons, the attempt made now — so the opening fetches
+nothing for five minutes. It runs in the reader's process, behind `android.permission.DUMP`, which
+the shell holds, and is in `forbiddenInRelease`; it answers `result=1` with what it wrote, or 0 with
+the reason, which the journey checks. The articles' pictures point at `.invalid` and fail at once,
+so the profile still covers the parser's choice of a picture and Coil's request; only the website
+tab needs the network, and without it shows its offline screen. The test `reader` (`readerRoundTrip`
+in `CueJourney.kt`) opens the reader as its icon does, flings through the list, opens Sources and
+comes back, opens the website tab and ends back on Articles, inside the reader: its process ends 8 s
+after its screen stops once a website ran in it, which could beat the saving of the profile at the
+end of an iteration. `copyReleaseBaselineProfileIntoSrc` drops `Lapp/cue/launcher/benchmark/` from
+both generated files, since no release app has the seed, and `BaselineProfileFixtureTest` holds the
+seed's reader part to the reserved domain, the fixtures and what the receiver knows.
+`StartupBenchmark` seeds `home-without-reader.json`, which `FixtureProvider` derives by dropping the
+reader's part, so the home screen's cold start is measured with the reader off, as after a fresh
+install. To try the seed by hand, install the benchmark build and the test APK with `adb`, run the
+`reader` test alone with `am instrument` and `androidx.benchmark.enabledRules=BaselineProfile`, and
+send the receiver:
+
+```bash
+adb -e shell am broadcast -f 0x20 -n app.cue.launcher/app.cue.launcher.benchmark.ReaderBenchmarkSeedReceiver
+```
 
 The connected test task removes the APKs it installed once the run is over, so every run starts from
 a fresh install of the measured `app.cue.launcher` and seeds it again; the debug build keeps its own

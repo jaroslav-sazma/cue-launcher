@@ -33,5 +33,13 @@
       "widgets": [ { "position": 0, "kind": "launcher_widget", "widget": "calendar" } ],
       "dock": []
     }
+  },
+  "reader": {
+    "enabled": true,
+    "feeds": [
+      { "url": "https://feeds.example.org/articles.xml", "title": "Baseline Articles" },
+      { "url": "https://feeds.example.org/notes.xml", "title": "Baseline Notes" }
+    ],
+    "tabs": [ { "url": "https://example.com/" } ]
   }
 }

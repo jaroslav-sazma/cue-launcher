@@ -58,9 +58,10 @@ internal fun inventorySection(
     appendLine(INVENTORY_INTRO)
     appendLine()
     appendApps(inventory, share.shortcuts)
-    if (inventory.unavailableSystemActions.isNotEmpty()) {
+    val unavailable = inventory.unavailableSystemActions - withheldSystemActions(inventory.unavailableSystemActions)
+    if (unavailable.isNotEmpty()) {
         appendLine("### System actions")
-        val names = inventory.unavailableSystemActions.sorted().joinToString { "`${it.jsonName}`" }
+        val names = unavailable.sorted().joinToString { "`${it.jsonName}`" }
         appendLine("Not available on this phone, so never use them: $names.")
         appendLine()
     }

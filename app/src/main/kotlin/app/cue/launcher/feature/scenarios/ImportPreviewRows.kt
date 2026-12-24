@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import app.cue.launcher.R
 import app.cue.launcher.data.scenario.Condition
+import app.cue.launcher.data.scenario.SystemActionType
 import app.cue.launcher.data.scenario.TapAction
 import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.designsystem.supportingInk
@@ -53,8 +54,13 @@ internal fun ImportDetailRow(
 @Composable
 internal fun ImportTapLines(tap: TapDisclosure) {
     val context = LocalContext.current
-    val unavailable = remember(tap, context) {
-        if (tap.actions.none { it is TapAction.SystemAction }) emptySet() else unavailableSystemActions(context)
+    val readerOn = LocalImportedReaderOn.current
+    val unavailable = remember(tap, context, readerOn) {
+        if (tap.actions.none { it is TapAction.SystemAction }) {
+            emptySet()
+        } else {
+            unavailableSystemActions(context, readerOn)
+        }
     }
     tap.actions.forEach { action ->
         when (action) {
@@ -69,8 +75,12 @@ internal fun ImportTapLines(tap: TapDisclosure) {
             else -> ImportSupportingLine(actionSummary(action))
         }
     }
-    if (tap.actions.any { it is TapAction.SystemAction && it.action in unavailable }) {
+    val systemActions = tap.actions.mapNotNullTo(HashSet()) { (it as? TapAction.SystemAction)?.action }
+    if (SystemActionType.TV_REMOTE in systemActions && SystemActionType.TV_REMOTE in unavailable) {
         ImportWarningLine(stringResource(R.string.action_google_tv_missing))
+    }
+    if (SystemActionType.OPEN_READER in systemActions && SystemActionType.OPEN_READER in unavailable) {
+        ImportWarningLine(stringResource(R.string.action_reader_off))
     }
     if (tap.unconfirmed) ImportWarningLine(stringResource(R.string.import_runs_unconfirmed))
 }

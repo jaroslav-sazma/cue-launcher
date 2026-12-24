@@ -241,4 +241,5 @@ internal fun ActionOutcome.messageRes(): Int? = when (this) {
     ActionOutcome.MAC_LOCAL_NETWORK -> R.string.action_mac_local_network
     ActionOutcome.MAC_UNREACHABLE -> R.string.action_mac_unreachable
     ActionOutcome.VAULT_SETTINGS -> null
+    ActionOutcome.READER_OFF -> R.string.action_reader_off
 }

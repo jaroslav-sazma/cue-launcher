@@ -39,7 +39,12 @@ enum class ContentHealth {
     HA_STATE_MISSING,
 
     GOOGLE_TV_MISSING,
+
+    READER_OFF,
 }
+
+private fun List<TapAction>.runs(action: SystemActionType, unavailable: Set<SystemActionType>): Boolean =
+    action in unavailable && any { it is TapAction.SystemAction && it.action == action }
 
 data class ScenarioDiagnosis(
     val conditions: List<ConditionDiagnosis>,
@@ -93,7 +98,8 @@ private fun templateHealth(
     val actions = content.items.flatMap(TemplateItem::actions)
     return when {
         refs.isNotEmpty() && haRead != null && haRead.missing(refs).isNotEmpty() -> ContentHealth.HA_STATE_MISSING
-        actions.any { it is TapAction.SystemAction && it.action in unavailable } -> ContentHealth.GOOGLE_TV_MISSING
+        actions.runs(SystemActionType.TV_REMOTE, unavailable) -> ContentHealth.GOOGLE_TV_MISSING
+        actions.runs(SystemActionType.OPEN_READER, unavailable) -> ContentHealth.READER_OFF
         else -> ContentHealth.READY
     }
 }

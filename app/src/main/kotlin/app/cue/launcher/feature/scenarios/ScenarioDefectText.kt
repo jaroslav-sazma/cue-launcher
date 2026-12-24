@@ -83,6 +83,12 @@ fun defectText(defect: ScenarioDefect): String = when (defect) {
 
     is ScenarioDefect.TooLong -> stringResource(R.string.defect_too_long, defect.field, defect.max)
 
+    is ScenarioDefect.TooMany -> stringResource(R.string.defect_too_many, defect.field, defect.max)
+
+    is ScenarioDefect.InvalidAddress -> stringResource(R.string.defect_invalid_address, defect.field)
+
+    is ScenarioDefect.DuplicateAddress -> stringResource(R.string.defect_duplicate_address, defect.field)
+
     ScenarioDefect.NoSurface -> stringResource(R.string.defect_no_surface)
 
     is ScenarioDefect.WatchUnsupported ->

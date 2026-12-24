@@ -197,6 +197,7 @@ private fun contentHealthText(health: ContentHealth): Int = when (health) {
     ContentHealth.WIDGET_UNSUPPORTED -> R.string.edit_content_widget_unsupported
     ContentHealth.HA_STATE_MISSING -> R.string.edit_content_ha_missing
     ContentHealth.GOOGLE_TV_MISSING -> R.string.edit_content_google_tv_missing
+    ContentHealth.READER_OFF -> R.string.edit_content_reader_off
 }
 
 @Composable

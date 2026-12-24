@@ -68,6 +68,7 @@ val SYSTEM_ACTION_GLYPHS: Map<SystemActionType, String> = mapOf(
     SystemActionType.PANEL_WIFI to "wifi",
     SystemActionType.PANEL_NFC to "nfc",
     SystemActionType.OPEN_SETTINGS to "cog",
+    SystemActionType.OPEN_READER to "newspaper-variant-outline",
     SystemActionType.REMEMBER_PLACE to "map-marker-plus",
     SystemActionType.SHOW_PLACE to "map-marker",
     SystemActionType.MAC_LOCK to "laptop",

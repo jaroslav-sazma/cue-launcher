@@ -44,7 +44,7 @@ internal val CONTENT_KINDS: List<String> =
 
 internal val ACTION_KINDS: List<String> = ACTION_SUBCLASSES.elementNames.sortedBy { ACTION_MEANINGS.keys.indexOf(it) }
 
-internal fun scenarioReference(): String = buildString {
+internal fun scenarioReference(withheld: Set<SystemActionType> = emptySet()): String = buildString {
     appendLine("### Scenario object")
     appendLine("- `schemaVersion` (integer, required): always $SCENARIO_SCHEMA_VERSION.")
     appendFields(SCENARIO_OWNER, Scenario.serializer().descriptor, indent = "")
@@ -56,7 +56,7 @@ internal fun scenarioReference(): String = buildString {
     appendLine("Each object in a template's `items`:")
     appendFields(ITEM_OWNER, TemplateItem.serializer().descriptor, indent = "")
     appendLine()
-    appendActions()
+    appendActions(withheld)
     appendLine("### Values from a notification")
     appendLine("Each rule in a notification condition's `extract` pulls one value out of the notification's")
     appendLine("title and text, which the tile's texts then read as `{notif:<name>}`:")
@@ -113,34 +113,39 @@ private fun StringBuilder.appendContent() {
     appendLine()
 }
 
-private fun StringBuilder.appendActions() {
+private fun StringBuilder.appendActions(withheld: Set<SystemActionType>) {
     appendLine("### Actions")
     appendLine("Each action object names its kind in `\"kind\"`.")
     ACTION_KINDS.forEach { kind ->
         appendLine("- `$kind`: ${ACTION_MEANINGS.getValue(kind)}")
-        appendFields(kind, ACTION_SUBCLASSES.subclass(kind), indent = NESTED)
+        appendFields(kind, ACTION_SUBCLASSES.subclass(kind), indent = NESTED, withheld.mapTo(HashSet()) { it.jsonName })
     }
     appendLine()
     appendLine("System actions, the `action` of kind system:")
-    SystemActionType.entries.forEach { appendLine("- `${it.jsonName}`: ${it.meaning()}") }
+    (SystemActionType.entries - withheld).forEach { appendLine("- `${it.jsonName}`: ${it.meaning()}") }
     appendLine()
 }
 
-private fun StringBuilder.appendFields(owner: String, descriptor: SerialDescriptor, indent: String) {
+private fun StringBuilder.appendFields(
+    owner: String,
+    descriptor: SerialDescriptor,
+    indent: String,
+    withheld: Set<String> = emptySet(),
+) {
     for (index in 0..<descriptor.elementsCount) {
         val field = descriptor.getElementName(index)
-        val type = TYPE_OVERRIDES["$owner.$field"] ?: typeOf(descriptor.getElementDescriptor(index))
+        val type = TYPE_OVERRIDES["$owner.$field"] ?: typeOf(descriptor.getElementDescriptor(index), withheld)
         val presence = if (descriptor.isElementOptional(index)) "optional" else "required"
         appendLine("$indent- `$field` ($type, $presence): ${fieldNote(owner, field)}")
     }
 }
 
 @OptIn(ExperimentalSerializationApi::class)
-private fun typeOf(descriptor: SerialDescriptor): String = when (descriptor.kind) {
+private fun typeOf(descriptor: SerialDescriptor, withheld: Set<String> = emptySet()): String = when (descriptor.kind) {
     PrimitiveKind.STRING -> "string"
     PrimitiveKind.INT, PrimitiveKind.LONG -> "integer"
     PrimitiveKind.BOOLEAN -> "boolean"
-    SerialKind.ENUM -> descriptor.elementNames.joinToString(" | ") { "\"$it\"" }
+    SerialKind.ENUM -> (descriptor.elementNames - withheld).joinToString(" | ") { "\"$it\"" }
     StructureKind.LIST -> "array of ${typeOf(descriptor.getElementDescriptor(0))}s"
     StructureKind.MAP -> "JSON object"
     else -> OBJECT_NAMES.getValue(descriptor.serialName.removeSuffix("?").substringAfterLast('.'))

@@ -2,9 +2,10 @@
 
 Trigger-driven Android launcher "Cue: React & Act" (its Play name and the label under its icon on
 the phone and the TV; only the watch app keeps the short "Cue:"). Kotlin + Compose, applicationId
-`app.cue.launcher` (phone `:app`, minSdk 37; TV `:tv`, minSdk 34; watch `:watch`, minSdk 37 for
-Wear OS 7, with its pushed default face in `:watchface` and the phone↔watch protocol in
-`:wearcontract`). GPL-3.0-or-later.
+`app.cue.launcher` (phone `:app`, minSdk 37; TV `:tv`, minSdk 34; watch `:watch`, minSdk 37 for Wear
+OS 7, with its pushed default face in `:watchface` and the phone↔watch protocol in `:wearcontract`).
+Its feed reader "Cue: Feed & Follow" is a second launcher entry of `:app`, switched on in the
+settings, with its own icon, task and process (`:reader`). GPL-3.0-or-later.
 
 ## Hard rules
 - Visuals go through `designsystem` tokens only — no literal colors or dimensions in feature code.
@@ -109,27 +110,36 @@ Wear OS 7, with its pushed default face in `:watchface` and the phone↔watch pr
   and gives them up when it stops. A widget render asked for while the app's launch animation runs
   waits for its end, 1.5 s at most, and one still pending when the app dies goes at its next start.
   The one user-started exception is the Home Assistant sign-in, whose loopback server waits behind
-  the browser until its own timeout. The TV launcher, beside its daily News job while a usable key
-  is stored, has three more, and none while both switches are off: the home switch's accessibility
-  service, `CueHomeService`, bound by the system whenever it is enabled in the TV's accessibility
-  settings — past the launcher's confirmation page or there directly — which holds one receiver, of
-  the screen going off and the screensaver starting and stopping, while bound, and acts only once
-  the user has confirmed that page, and then only on Home, on Back on the Assistant's results and on
-  Google TV's home coming to the front; for YouTube resume detection, only while the user has
-  switched it on past its confirmation page, the helper — a separate process under the shell's uid,
-  started over the TV's own adb, one per device and package and owned by the main profile, which
-  ends when its binder is told to stop or by itself once nothing needs it — with its
-  `HelperProvider`, each call one short step admitted for the shell's uid alone, and
-  `HelperBootReceiver`, enabled only while the switch is on in the main profile; and short loopback
-  connections to the TV's adbd, only from the user's Confirm, Try again or Allow it with USB
-  debugging, from a start of the main profile's home screen that brings the helper back or keeps the
-  authorization from lapsing, from its settings page showing while YouTube is on and neither the
-  link nor the helper is known, from a previous build's helper saying hello after an update, which
-  starts this build's own, and from the boot worker that receiver enqueues.
-  `scripts/background-audit.sh` checks this on an emulator, with no watch wake armed, or with
-  `--watch` exactly the armed ones, with `--watch-app` the watch app on a watch emulator, and with
-  `--tv` the TV launcher on a TV emulator, with both switches off, or with `--switches-on` reporting
-  their exceptions.
+  the browser until its own timeout. The reader, Cue: Feed & Follow, adds no sixth entry point: its
+  process, `:reader`, fetches only while its screen is started and then holds nothing — no
+  connection, WebView, binding, receiver, job or timer but one. Away from its screen only the
+  launcher starts it, through the unexported `ReaderConfigProvider`, for a backup's export, a
+  restore or switching the reader off, each one short step waited for 5 s at most, and never for an
+  export or switching off when the reader never ran. The one timer is its self-exit: once Chromium
+  has started in the process — a website tab, or the website data a restore or switching off clears
+  — `ReaderProcessExit` ends it 8 s after the last screen stop or bridge call, waiting while a call
+  runs or a restore's leftover work is held (`hold()`, 60 s at most), and never while the reader's
+  task is visible. The TV launcher, beside its daily News job while a usable key is stored, has
+  three more, and none while both switches are off: the home switch's accessibility service,
+  `CueHomeService`, bound by the system whenever it is enabled in the TV's accessibility settings —
+  past the launcher's confirmation page or there directly — which holds one receiver, of the screen
+  going off and the screensaver starting and stopping, while bound, and acts only once the user has
+  confirmed that page, and then only on Home, on Back on the Assistant's results and on Google TV's
+  home coming to the front; for YouTube resume detection, only while the user has switched it on
+  past its confirmation page, the helper — a separate process under the shell's uid, started over
+  the TV's own adb, one per device and package and owned by the main profile, which ends when its
+  binder is told to stop or by itself once nothing needs it — with its `HelperProvider`, each call
+  one short step admitted for the shell's uid alone, and `HelperBootReceiver`, enabled only while
+  the switch is on in the main profile; and short loopback connections to the TV's adbd, only from
+  the user's Confirm, Try again or Allow it with USB debugging, from a start of the main profile's
+  home screen that brings the helper back or keeps the authorization from lapsing, from its settings
+  page showing while YouTube is on and neither the link nor the helper is known, from a previous
+  build's helper saying hello after an update, which starts this build's own, and from the boot
+  worker that receiver enqueues. `scripts/background-audit.sh` checks this on an emulator, with no
+  watch wake armed, or with `--watch` exactly the armed ones, with `--watch-app` the watch app on a
+  watch emulator, with `--reader` the reader's process, after it was left and after a backup export,
+  and with `--tv` the TV launcher on a TV emulator, with both switches off, or with `--switches-on`
+  reporting their exceptions.
 
 ## Language
 - Everything written by hand is in English: code, identifiers, comments, commit messages, README,
@@ -144,23 +154,24 @@ Wear OS 7, with its pushed default face in `:watchface` and the phone↔watch pr
 Two prose documents, split by reader, and one reference beside them. `README.md` is the user
 documentation, ordered from the general to the specific: what Cue: React & Act is and how it works;
 then the phone — its screens, the settings, scenarios with the catalogs of conditions, content and
-actions, the Home Assistant setup, the Mac bridge, the vault, the examples and the AI chat; then the
-TV and the watch; then the reference parts (backups, permissions, battery, privacy) and last
-download, roadmap and contributing. It is written for someone using the phone: plain words, the
-labels the app shows, and a short example wherever a description alone would not make the point; how
-the code achieves it stays out. `CONTRIBUTING.md` is the contributor documentation: getting started,
-the rules above in human terms, the project's structure with an index of where everything is, the
-debug-only hooks and the helper tools under `build/`, working on each part — the watch, its face,
-the TV, the Mac bridge and the vault, with their emulators' traps — tests and CI, translations, the
-build-change table, release and baseline profile. `docs/scenario-format.md` is the reference of the
-scenario JSON — every field, the notification value rules, the envelopes and the import checks; the
-README links to it rather than repeating it.
+actions, the Home Assistant setup, the Mac bridge, the vault, the reader, the examples and the AI
+chat; then the TV and the watch; then the reference parts (backups, permissions, battery, privacy)
+and last download, roadmap and contributing. It is written for someone using the phone: plain words,
+the labels the app shows, and a short example wherever a description alone would not make the point;
+how the code achieves it stays out. `CONTRIBUTING.md` is the contributor documentation: getting
+started, the rules above in human terms, the project's structure with an index of where everything
+is, the debug-only hooks and the helper tools under `build/`, working on each part — the watch, its
+face, the TV, the Mac bridge, the vault and the reader, with their emulators' traps — tests and CI,
+translations, the build-change table, release and baseline profile. `docs/scenario-format.md` is the
+reference of the scenario JSON — every field, the notification value rules, the envelopes and the
+import checks; the README links to it rather than repeating it.
 
-Prose names the products in full, so they never blur: the launcher is "Cue: React & Act", the Mac
-app of the bridge "Cue: Relay & Reply", the Mac app of the vault
-"Cue: Vault & View (for Google Drive)", or "Cue Vault" for short. A bare "Cue:" stays only where it
-quotes what a screen shows — the watch app's label, the Mac's menu, *Do Not Disturb (Cue:)*, the
-blueprint's title — and where it stands for the name they share, as in `NOTICE`.
+Prose names the products in full, so they never blur: the launcher is "Cue: React & Act", its feed
+reader "Cue: Feed & Follow", or "the reader" for short, the Mac app of the bridge "Cue: Relay &
+Reply", the Mac app of the vault "Cue: Vault & View (for Google Drive)", or "Cue Vault" for short. A
+bare "Cue:" stays only where it quotes what a screen shows — the watch app's label, the Mac's menu,
+*Do Not Disturb (Cue:)*, the blueprint's title — and where it stands for the name they share, as in
+`NOTICE`.
 
 **Every change ends with a review of both**, in this order:
 1. Does the change touch something either file already describes? Then update that passage — a

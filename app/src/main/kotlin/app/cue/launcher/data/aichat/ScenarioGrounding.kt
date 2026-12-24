@@ -75,8 +75,15 @@ fun GroundingProblem.description(): String = when (this) {
         "Service \"$service\" takes no entity; leave the entity out."
 
     is GroundingProblem.UnavailableSystemAction ->
-        "System action \"${action.jsonName}\" is not available on this phone; leave it out."
+        "System action \"${action.jsonName}\" ${UNAVAILABLE_BECAUSE.getOrDefault(action, UNAVAILABLE)}; " +
+            "leave it out."
 }
+
+private const val UNAVAILABLE = "is not available on this phone"
+
+private val UNAVAILABLE_BECAUSE = mapOf(
+    SystemActionType.OPEN_READER to "needs Cue: Feed & Follow, which is switched off in Launcher settings",
+)
 
 private fun choices(ids: List<String>): String =
     if (ids.size < 2) ids.joinToString() else ids.dropLast(1).joinToString() + " or " + ids.last()

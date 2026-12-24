@@ -154,6 +154,9 @@ internal fun SystemActionType.meaning(): String = when (this) {
     SystemActionType.PANEL_WIFI -> "opens the Wi-Fi panel"
     SystemActionType.PANEL_NFC -> "opens the NFC panel"
     SystemActionType.OPEN_SETTINGS -> "opens the phone's settings"
+    SystemActionType.OPEN_READER ->
+        "opens Cue: Feed & Follow, Cue:'s feed reader, its own app for the articles of the user's feeds " +
+            "and websites in tabs, where it was left; needs it turned on in Cue:'s settings"
     SystemActionType.REMEMBER_PLACE ->
         "reads where the phone is, once, at the tap, and fires place_saved; needs the location permission"
     SystemActionType.SHOW_PLACE -> "opens the place a place_saved tile holds in the maps app"

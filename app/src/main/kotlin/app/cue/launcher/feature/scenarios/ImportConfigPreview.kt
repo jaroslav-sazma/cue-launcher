@@ -4,26 +4,36 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.cue.launcher.R
+import app.cue.launcher.data.reader.ReaderAddress
+import app.cue.launcher.data.reader.ReaderConfig
+import app.cue.launcher.data.reader.ReaderFeedConfig
+import app.cue.launcher.data.reader.ReaderTabConfig
 import app.cue.launcher.data.scenario.AccentSource
 import app.cue.launcher.data.scenario.AppearanceConfig
 import app.cue.launcher.data.scenario.IconMode
+import app.cue.launcher.data.scenario.LauncherConfig
+import app.cue.launcher.data.scenario.LauncherWidgetType
 import app.cue.launcher.data.scenario.accentHexOf
 import app.cue.launcher.data.scenario.customAccentRgb
 import app.cue.launcher.data.scenario.effectiveAccent
-import app.cue.launcher.data.scenario.LauncherConfig
-import app.cue.launcher.data.scenario.LauncherWidgetType
 import app.cue.launcher.designsystem.SectionLabel
 import app.cue.launcher.designsystem.Tokens
 import app.cue.launcher.designsystem.supportingInk
 import app.cue.launcher.designsystem.supportingStyle
 import app.cue.launcher.feature.scenarios.builder.launcherWidgetLabel
+import app.cue.launcher.system.reader.ReaderLink
 
 @Composable
 internal fun ImportConfigSection(config: LauncherConfig, modifier: Modifier = Modifier) {
@@ -55,6 +65,92 @@ internal fun ImportConfigSection(config: LauncherConfig, modifier: Modifier = Mo
         )
     }
 }
+
+// A restore makes these the websites the reader loads, and the file may come from anywhere, so no
+// address is hidden: every tab is listed, and the sources, which may be hundreds, one tap away.
+internal fun LazyListScope.importReaderSection(
+    reader: ReaderConfig,
+    sourcesShown: Boolean,
+    onToggleSources: () -> Unit,
+) {
+    item(key = KEY_READER) {
+        Column(verticalArrangement = Arrangement.spacedBy(Tokens.Settings.rowGap)) {
+            SectionLabel(title = stringResource(R.string.settings_reader_section))
+            val sources = pluralStringResource(R.plurals.import_reader_sources, reader.feeds.size, reader.feeds.size)
+            val tabs = pluralStringResource(R.plurals.import_reader_tabs, reader.tabs.size, reader.tabs.size)
+            ImportDetailRow(
+                title = stringResource(R.string.settings_reader),
+                detail = stringResource(
+                    when (reader.enabled) {
+                        true -> R.string.import_reader_on
+                        false -> R.string.import_reader_off
+                        null -> R.string.import_reader_unchanged
+                    },
+                    sources,
+                    tabs,
+                ),
+            )
+            if (reader.tabs.isNotEmpty()) ImportReaderTabs(reader.tabs)
+        }
+    }
+    if (reader.feeds.isNotEmpty()) {
+        item(key = KEY_READER_TOGGLE) {
+            TextButton(
+                onClick = onToggleSources,
+                modifier = Modifier.padding(horizontal = Tokens.Settings.surfacePadding),
+            ) {
+                Text(
+                    text = if (sourcesShown) {
+                        stringResource(R.string.import_reader_hide_sources)
+                    } else {
+                        pluralStringResource(R.plurals.import_reader_show_sources, reader.feeds.size, reader.feeds.size)
+                    },
+                )
+            }
+        }
+        if (sourcesShown) {
+            itemsIndexed(items = reader.feeds, key = { index, _ -> "reader:source:$index" }) { _, feed ->
+                ImportDetailRow(title = feed.name ?: feed.title ?: feed.url, detail = feed.url) {
+                    shownSite(feed)?.let { ImportSupportingLine(stringResource(R.string.import_reader_site, it)) }
+                }
+            }
+        }
+    }
+    item(key = KEY_READER_NOTE) {
+        Text(
+            text = stringResource(R.string.import_reader_note),
+            style = supportingStyle,
+            color = supportingInk(),
+            modifier = Modifier.padding(horizontal = Tokens.Settings.screenPadding),
+        )
+    }
+}
+
+// Whether the file being previewed switches the reader on or off, so open_reader is judged by the
+// state the restore leaves; null while it leaves the switch alone.
+internal val LocalImportedReaderOn = staticCompositionLocalOf<Boolean?> { null }
+
+// The reader fetches a source's icon from its website, so a website elsewhere than the feed is shown.
+internal fun shownSite(feed: ReaderFeedConfig): String? =
+    feed.siteUrl?.takeIf { ReaderAddress.authority(it) != ReaderAddress.authority(feed.url) }
+
+@Composable
+private fun ImportReaderTabs(tabs: List<ReaderTabConfig>) {
+    ImportDetailRow(title = stringResource(R.string.import_reader_tabs_title), detail = null) {
+        val resources = LocalResources.current
+        val named = { url: String, name: String -> resources.getString(R.string.import_reader_tab_named, url, name) }
+        tabs.forEach { ImportSupportingLine(shownTab(it, named)) }
+    }
+}
+
+// The address leads, so a long name never pushes it out of the line's limit; the name is the one the
+// restore will store, none when it cleans to nothing.
+internal fun shownTab(tab: ReaderTabConfig, named: (String, String) -> String): String =
+    ReaderLink.restoredTabName(tab.name)?.let { named(tab.url, it) } ?: tab.url
+
+private const val KEY_READER = "reader"
+private const val KEY_READER_TOGGLE = "reader:toggle"
+private const val KEY_READER_NOTE = "reader:note"
 
 @Composable
 private fun ConfigSettingRows(config: LauncherConfig) {

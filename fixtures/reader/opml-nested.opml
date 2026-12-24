@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="1.0">
+  <head><title>Subscriptions from another reader</title></head>
+  <body>
+    <outline text="News" title="News">
+      <outline type="rss" text="Example News" title="Example News" xmlUrl="https://news.example/feed.xml" htmlUrl="https://news.example/"/>
+      <outline text="Deeper">
+        <outline text="Blog without type" xmlUrl="http://blog.example/atom.xml" htmlUrl="http://blog.example/"/>
+        <outline type="rss" text="Lower case" xmlurl="https://lower.example/rss"/>
+      </outline>
+    </outline>
+    <outline type="rss" text="Duplicate of news" xmlUrl="https://news.example/feed.xml"/>
+    <outline type="rss" text="Already there" xmlUrl="https://known.example/rss"/>
+    <outline type="rss" text="Not a web address" xmlUrl="ftp://files.example/rss"/>
+    <outline type="rss" text="With credentials" xmlUrl="https://user:pass@private.example/rss"/>
+    <outline text="A folder without feeds"/>
+    <outline type="rss" title="Title wins" text="Text loses" xmlUrl="https://titles.example/feed?a=1&amp;b=2"/>
+  </body>
+</opml>

@@ -64,6 +64,7 @@ internal fun systemActionSectionTitle(section: SystemActionSection): String = st
         SystemActionSection.PLACE -> R.string.action_system_place
         SystemActionSection.MAC -> R.string.action_system_mac
         SystemActionSection.VAULT -> R.string.action_system_vault
+        SystemActionSection.READER -> R.string.action_system_reader
     },
 )
 
@@ -83,6 +84,7 @@ internal fun systemActionLabel(action: SystemActionType): String = stringResourc
         SystemActionType.PANEL_WIFI -> R.string.action_system_panel_wifi
         SystemActionType.PANEL_NFC -> R.string.action_system_panel_nfc
         SystemActionType.OPEN_SETTINGS -> R.string.action_system_open_settings
+        SystemActionType.OPEN_READER -> R.string.action_system_open_reader
         SystemActionType.REMEMBER_PLACE -> R.string.action_system_remember_place
         SystemActionType.SHOW_PLACE -> R.string.action_system_show_place
         SystemActionType.MAC_LOCK -> R.string.action_system_mac_lock
@@ -93,6 +95,7 @@ internal fun systemActionLabel(action: SystemActionType): String = stringResourc
 )
 
 @Composable
+@Suppress("CyclomaticComplexMethod")
 internal fun systemActionDetail(action: SystemActionType): String? = when (action) {
     SystemActionType.DND_ON -> stringResource(R.string.action_system_dnd_access)
     SystemActionType.DND_OFF -> stringResource(R.string.action_system_dnd_off_detail)
@@ -109,6 +112,7 @@ internal fun systemActionDetail(action: SystemActionType): String? = when (actio
     SystemActionType.VAULT_UNLOCK -> stringResource(R.string.action_system_vault_unlock_detail)
     SystemActionType.VAULT_LOCK -> stringResource(R.string.action_system_vault_lock_detail)
     SystemActionType.VAULT_TOGGLE -> stringResource(R.string.action_system_vault_toggle_detail)
+    SystemActionType.OPEN_READER -> stringResource(R.string.action_system_open_reader_detail)
     else -> null
 }
 

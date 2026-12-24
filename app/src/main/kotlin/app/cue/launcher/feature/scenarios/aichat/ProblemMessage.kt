@@ -8,6 +8,7 @@ import app.cue.launcher.R
 import app.cue.launcher.data.aichat.CandidateProblem
 import app.cue.launcher.data.aichat.GroundingProblem
 import app.cue.launcher.data.scenario.ScenarioDefect
+import app.cue.launcher.data.scenario.SystemActionType
 import app.cue.launcher.feature.scenarios.defectText
 
 internal data class ProblemMessage(@param:StringRes val text: Int, val first: Any? = null, val second: Any? = null)
@@ -68,7 +69,9 @@ private fun groundingMessage(problem: GroundingProblem): ProblemMessage = when (
     is GroundingProblem.HaServiceTakesNoEntity ->
         ProblemMessage(R.string.ai_chat_problem_service_no_entity, problem.service, problem.entity)
 
-    is GroundingProblem.UnavailableSystemAction ->
-        ProblemMessage(R.string.ai_chat_problem_system_action, problem.action.jsonName)
+    is GroundingProblem.UnavailableSystemAction -> when (problem.action) {
+        SystemActionType.OPEN_READER -> ProblemMessage(R.string.ai_chat_problem_reader_off, problem.action.jsonName)
+        else -> ProblemMessage(R.string.ai_chat_problem_system_action, problem.action.jsonName)
+    }
 }
 

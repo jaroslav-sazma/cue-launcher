@@ -114,6 +114,25 @@ class BaselineProfileFixtureTest {
         assertEquals(emptySet<String>(), apps.toSet() - STOCK_APPS)
     }
 
+    // No server answers the journey's feeds: the benchmark builds' ReaderBenchmarkSeedReceiver writes
+    // each from fixtures/reader/journey, which those builds carry as assets, for the address it names.
+    // A feed it does not know fails the journey's seed.
+    @Test
+    fun `the reader is on, with the feeds the benchmark seed writes and one website tab`() {
+        val reader = requireNotNull(config.reader) { "the fixture must switch the reader on" }
+        val seed = File(REPOSITORY, SEED_RECEIVER).readText()
+
+        assertEquals(true, reader.enabled)
+        assertEquals(1, reader.tabs.size)
+        assertTrue(reader.feeds.size >= 2)
+        reader.feeds.forEach { feed ->
+            assertTrue(feed.url.startsWith(JOURNEY_FEEDS)) { feed.url }
+            val name = feed.url.removePrefix(JOURNEY_FEEDS)
+            assertTrue(File(REPOSITORY, "fixtures/reader/journey/$name").isFile) { "$name is missing" }
+            assertTrue("JourneyFeed(\"${feed.url}\", \"$name\"" in seed) { "the seed does not write ${feed.url}" }
+        }
+    }
+
     private fun readOk(text: String): ScenarioRead.Ok {
         val read = ScenarioFormat.read(text)
         assertTrue(read is ScenarioRead.Ok) { read.toString() }
@@ -126,6 +145,11 @@ class BaselineProfileFixtureTest {
         const val SEEDED_FOLDER = "Tools"
         const val SEEDED_TILE = "Wind down"
 
+        const val JOURNEY_FEEDS = "https://feeds.example.org/"
+
+        const val SEED_RECEIVER =
+            "app/src/benchmark/kotlin/app/cue/launcher/benchmark/ReaderBenchmarkSeedReceiver.kt"
+
         val STOCK_APPS = setOf(
             "com.android.settings",
             "com.android.chrome",
@@ -133,8 +157,9 @@ class BaselineProfileFixtureTest {
             "com.android.camera2",
         )
 
-        val FIXTURE: File = generateSequence(File("").absoluteFile) { it.parentFile }
-            .map { File(it, "fixtures/baselineprofile/home.json") }
-            .first { it.isFile }
+        val REPOSITORY: File = generateSequence(File("").absoluteFile) { it.parentFile }
+            .first { File(it, "fixtures/baselineprofile/home.json").isFile }
+
+        val FIXTURE = File(REPOSITORY, "fixtures/baselineprofile/home.json")
     }
 }

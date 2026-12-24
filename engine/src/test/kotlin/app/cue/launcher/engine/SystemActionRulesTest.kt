@@ -32,6 +32,7 @@ class SystemActionRulesTest {
         assertFalse(needsDndAccess(SystemActionType.PANEL_WIFI))
         assertFalse(needsDndAccess(SystemActionType.PANEL_NFC))
         assertFalse(needsDndAccess(SystemActionType.OPEN_SETTINGS))
+        assertFalse(needsDndAccess(SystemActionType.OPEN_READER))
     }
 
     @Test

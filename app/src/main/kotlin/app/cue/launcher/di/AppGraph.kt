@@ -69,6 +69,7 @@ import app.cue.launcher.system.HaConditions
 import app.cue.launcher.system.LauncherAppsRepository
 import app.cue.launcher.system.MediaConditions
 import app.cue.launcher.system.PowerConditions
+import app.cue.launcher.system.ReaderBackupLink
 import app.cue.launcher.system.RingerConditions
 import app.cue.launcher.system.SystemActions
 import app.cue.launcher.system.SystemConditions
@@ -106,6 +107,7 @@ import app.cue.launcher.system.safe.SafeKeyGuard
 import app.cue.launcher.system.safe.SafeVault
 import app.cue.launcher.system.safe.safeCopyDirectory
 import app.cue.launcher.system.notifications.NotificationListenerLink
+import app.cue.launcher.system.reader.ReaderLink
 import app.cue.launcher.system.tvmanage.TvManagement
 import app.cue.launcher.system.watch.WatchHaStates
 import app.cue.launcher.system.watch.WatchMirror
@@ -242,6 +244,8 @@ interface AppGraph {
     // Built at the watch app's first request for Home Assistant states.
     val watchHaStates: WatchHaStates
 
+    val readerLink: ReaderLink
+
     @Provides
     @SingleIn(AppScope::class)
     fun provideProcessScope(): CoroutineScope = CoroutineScope(
@@ -300,6 +304,9 @@ interface AppGraph {
 
     @Binds
     val SystemConditions.bindSystemStateSource: SystemStateSource
+
+    @Binds
+    val ReaderLink.bindReaderBackupLink: ReaderBackupLink
 
     @Binds
     @IntoSet

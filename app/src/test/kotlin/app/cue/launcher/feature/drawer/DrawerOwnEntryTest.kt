@@ -28,6 +28,18 @@ class DrawerOwnEntryTest {
     }
 
     @Test
+    fun `the reader, the same package's other app, opens as itself`() {
+        assertFalse(opens(OWN.copy(className = "$OWN_PACKAGE.feature.reader.ReaderActivity")))
+    }
+
+    @Test
+    fun `a debug build's own icon opens the settings too, its package suffixed and its classes not`() {
+        val debug = "$OWN_PACKAGE.debug"
+
+        assertTrue(opensLauncherSettings(OWN.copy(packageName = debug), debug, OWN_SERIAL, HomeRoleStatus.HELD))
+    }
+
+    @Test
     fun `Cue in another profile is another installation and is launched`() {
         assertFalse(opens(OWN.copy(userSerial = WORK_SERIAL)))
     }

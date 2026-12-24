@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Benchmark builds only: seeds the reader the baseline profile's journey opens. No app a user
+             installs can hold DUMP and the shell does, so only adb sends this. In the reader's process,
+             the only one that opens reader.db. -->
+        <receiver
+            android:name="app.cue.launcher.benchmark.ReaderBenchmarkSeedReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:process=":reader" />
+    </application>
+</manifest>

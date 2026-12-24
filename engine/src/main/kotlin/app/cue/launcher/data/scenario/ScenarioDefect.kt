@@ -64,6 +64,12 @@ sealed interface ScenarioDefect {
 
     data class TooLong(val field: String, val max: Int) : ScenarioDefect
 
+    data class TooMany(val field: String, val max: Int) : ScenarioDefect
+
+    data class InvalidAddress(val field: String) : ScenarioDefect
+
+    data class DuplicateAddress(val field: String) : ScenarioDefect
+
     data object NoSurface : ScenarioDefect
 
     data class WatchUnsupported(val blocks: List<WatchBlock>) : ScenarioDefect

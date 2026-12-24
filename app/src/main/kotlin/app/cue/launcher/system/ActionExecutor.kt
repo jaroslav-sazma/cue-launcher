@@ -32,6 +32,7 @@ import app.cue.launcher.system.bridge.BridgeLockMac
 import app.cue.launcher.system.ha.HaGateway
 import app.cue.launcher.system.media.MediaPlayers
 import app.cue.launcher.system.notifications.NotificationReplySender
+import app.cue.launcher.system.reader.ReaderLink
 import app.cue.launcher.system.safe.SafeState
 import app.cue.launcher.system.safe.SafeVault
 import app.cue.launcher.system.watch.WatchDismissals
@@ -74,6 +75,8 @@ class ActionExecutor(
     private val safe: Lazy<SafeVault>,
 
     private val watchDismissals: WatchDismissals,
+
+    private val reader: Lazy<ReaderLink>,
 ) {
 
     private val service: LauncherApps = application.getSystemService(LauncherApps::class.java)
@@ -138,6 +141,7 @@ class ActionExecutor(
             ActionRoute.UnlockVault -> tapVault(toggle = false)
             ActionRoute.LockVault -> lockVault()
             ActionRoute.ToggleVault -> tapVault(toggle = true)
+            ActionRoute.OpenReader -> readerOutcome(reader.value.open(sourceBounds))
             ActionRoute.Malformed -> {
                 Log.w(TAG, "No handler for a malformed ${action::class.simpleName} action")
                 ActionOutcome.FAILED

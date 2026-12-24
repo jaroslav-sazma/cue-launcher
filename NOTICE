@@ -26,8 +26,8 @@ third-party material listed below.
     different from the original version, for example with a name of its own and an application ID
     other than app.cue.launcher, and must not be presented as the original.
 
-(b) Under section 7(e), this license grants no rights under trademark law to the names "Cue:" and
-    "Cue: React & Act" or to the Cue: icon and logo.
+(b) Under section 7(e), this license grants no rights under trademark law to the names "Cue:",
+    "Cue: React & Act" and "Cue: Feed & Follow" or to the Cue: icon and logo.
 
 (c) Additional permission under section 7: if you modify this program, or any covered work, by
     linking or combining it with the Google Play services client libraries
@@ -114,9 +114,10 @@ Open-source licenses), and the watch app carries them in its APK.
 - Libraries compiled into the app, all under the Apache License 2.0 (LICENSES/Apache-2.0.txt):
   AndroidX and Jetpack Compose (The Android Open Source Project), CameraX among them in the phone
   launcher; the Kotlin standard library, the JetBrains Java annotations, kotlinx.coroutines (with
-  kotlinx-coroutines-slf4j), kotlinx.serialization, kotlinx-io and Ktor (JetBrains); OkHttp and
-  Okio (Square); Metro (Zac Sweers); Guava's ListenableFuture (The Guava Authors); the JSpecify
+  kotlinx-coroutines-slf4j), kotlinx.serialization, kotlinx-io and Ktor (JetBrains); OkHttp and Okio
+  (Square); Metro (Zac Sweers); Guava's ListenableFuture (The Guava Authors); the JSpecify
   annotations (The JSpecify Authors); ZXing's core library (ZXing authors), which draws the pairing
-  code of Manage from phone in the TV launcher and reads it in the phone launcher; and, in the TV
-  launcher only, Coil (Coil Contributors) and Haze (Christopher Banes and the Haze project
-  contributors). The direct dependencies and their versions are in gradle/libs.versions.toml.
+  code of Manage from phone in the TV launcher and reads it in the phone launcher; Coil (Coil
+  Contributors), for the TV launcher's rows and the phone reader's article images; and, in the TV
+  launcher only, Haze (Christopher Banes and the Haze project contributors). The direct dependencies
+  and their versions are in gradle/libs.versions.toml.

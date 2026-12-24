@@ -43,7 +43,7 @@ class ActionFormTest {
 
     @Test
     fun `a value without a scheme passes`() {
-        assertNull(uriActionError("www.seznam.cz"))
+        assertNull(uriActionError("www.example.cz"))
     }
 
     @Test

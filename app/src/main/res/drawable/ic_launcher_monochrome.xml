@@ -1,17 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Themed icon (Android 13+). The system tints it with dynamic color; the segments keep their rhythm through 100 / 62 / 36 % alpha. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M43.553,63.828 A14.688,14.688 0 0,1 43.726,43.983"
-        android:strokeColor="#FFFFFFFF" android:strokeAlpha="0.36" android:strokeWidth="8.064"
-        android:strokeLineCap="butt" android:fillColor="#00000000"/>
-    <path android:pathData="M63.511,65.574 A14.688,14.688 0 0,1 43.553,63.828"
-        android:strokeColor="#FFFFFFFF" android:strokeAlpha="0.62" android:strokeWidth="8.064"
-        android:strokeLineCap="butt" android:fillColor="#00000000"/>
-    <path android:pathData="M43.726,43.983 A14.688,14.688 0 0,1 63.511,42.426"
-        android:strokeColor="#FFFFFFFF" android:strokeAlpha="1" android:strokeWidth="8.064"
-        android:strokeLineCap="butt" android:fillColor="#00000000"/>
-    <path android:fillColor="#FFFFFFFF" android:pathData="M66.096,49.536 a3.06,3.06 0 1,0 6.12,0 a3.06,3.06 0 1,0 -6.12,0 Z"/>
-    <path android:fillColor="#FFFFFFFF" android:pathData="M66.096,58.464 a3.06,3.06 0 1,0 6.12,0 a3.06,3.06 0 1,0 -6.12,0 Z"/>
+    android:viewportWidth="1296" android:viewportHeight="1296">
+    <group android:translateX="136" android:translateY="160">
+        <group android:scaleX="1.200" android:scaleY="1.200" android:translateX="-102.36" android:translateY="-97.60">
+            <path android:fillColor="#FF000000" android:fillAlpha="0.36" android:pathData="M350.68 638.31A224.64 224.64 0 0 1 353.32 334.80L423.72 400.44A128.38 128.38 0 0 0 422.21 573.90Z"/>
+            <path android:fillColor="#FF000000" android:fillAlpha="0.62" android:pathData="M655.92 665.02A224.64 224.64 0 0 1 350.68 638.31L422.21 573.90A128.38 128.38 0 0 0 596.66 589.17Z"/>
+            <path android:fillColor="#FF000000" android:fillAlpha="1" android:pathData="M353.32 334.80A224.64 224.64 0 0 1 655.92 310.98L596.66 386.83A128.38 128.38 0 0 0 423.72 400.44Z"/>
+            <path android:fillColor="#FF000000" android:fillAlpha="1" android:pathData="M657.15 434.43a36.72 36.72 0 1 0 73.44 0a36.72 36.72 0 1 0 -73.44 0Z"/>
+            <path android:fillColor="#FF000000" android:fillAlpha="1" android:pathData="M657.15 541.57a36.72 36.72 0 1 0 73.44 0a36.72 36.72 0 1 0 -73.44 0Z"/>
+        </group>
+    </group>
 </vector>

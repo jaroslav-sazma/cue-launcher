@@ -1,6 +1,8 @@
 package app.cue.launcher.data.scenario
 
+import app.cue.launcher.data.reader.ReaderConfig
 import app.cue.launcher.data.widgets.PANEL_WIDGET_ROWS_DEFAULT
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -14,6 +16,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonTransformingSerializer
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class LauncherConfig(
     val staticZone: StaticZoneConfig = StaticZoneConfig(),
@@ -21,6 +24,9 @@ data class LauncherConfig(
     val drawer: DrawerConfig = DrawerConfig(),
     val gestures: GesturesConfig = GesturesConfig(),
     val widgets: WidgetsConfig = WidgetsConfig(),
+    // Null leaves the reader as it is, where a missing part above restores its default.
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val reader: ReaderConfig? = null,
 )
 
 @Serializable

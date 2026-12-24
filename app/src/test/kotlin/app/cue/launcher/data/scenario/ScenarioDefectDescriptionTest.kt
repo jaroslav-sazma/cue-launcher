@@ -37,6 +37,9 @@ class ScenarioDefectDescriptionTest {
         ScenarioDefect.TooManyExtractRules(count = 5),
         ScenarioDefect.InvalidHaEntity("the TV"),
         ScenarioDefect.TooLong(field = "name", max = SCENARIO_NAME_MAX_LENGTH),
+        ScenarioDefect.TooMany(field = "reader.tabs", max = 50),
+        ScenarioDefect.InvalidAddress(field = "reader.feeds[3].url"),
+        ScenarioDefect.DuplicateAddress(field = "reader.tabs[1].url"),
         ScenarioDefect.NoSurface,
         ScenarioDefect.WatchUnsupported(
             listOf(

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Example News &amp; Views</title>
+    <link>https://news.example/</link>
+    <atom:link href="https://news.example/feed.xml" rel="self" type="application/rss+xml"/>
+    <description>Synthetic feed for the reader's tests</description>
+    <item>
+      <title><![CDATA[First <b>bold</b> story]]></title>
+      <link>https://news.example/2026/12/first?utm_source=rss&amp;utm_medium=feed&amp;id=7</link>
+      <guid isPermaLink="false">news-0001</guid>
+      <description><![CDATA[<p>The opening paragraph, with <a href="/x">a link</a> &amp; an entity.</p><script>var x = "<b>";</script>]]></description>
+      <pubDate>Tue, 22 Dec 2026 08:30:00 +0100</pubDate>
+      <media:thumbnail url="https://cdn.news.example/first-small.jpg" width="120" height="80"/>
+      <media:thumbnail url="https://cdn.news.example/first-large.jpg" width="640" height="427"/>
+    </item>
+    <item>
+      <title>Second story</title>
+      <link>/2026/12/second</link>
+      <guid>https://news.example/2026/12/second</guid>
+      <description>Plain text description &#8211; with a dash</description>
+      <dc:date>2026-12-22T07:00:00Z</dc:date>
+      <enclosure url="https://cdn.news.example/second.jpg" type="image/jpeg" length="123456"/>
+    </item>
+    <item>
+      <title>Third story without a guid</title>
+      <link>https://news.example/2026/12/third</link>
+      <content:encoded><![CDATA[<p><img src="https://track.example/pixel.gif" width="1" height="1"/>Body text of the third story.</p><p><img src="https://cdn.news.example/third.jpg"/></p>]]></content:encoded>
+      <pubDate>22 Dec 26 06:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Fourth with a time in the future</title>
+      <link>https://news.example/2026/12/fourth</link>
+      <pubDate>Fri, 01 Jan 2100 00:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Fifth with an unreadable time</title>
+      <link>https://news.example/2026/12/fifth</link>
+      <pubDate>yesterday-ish</pubDate>
+      <description>Fifth with an unreadable time</description>
+    </item>
+  </channel>
+</rss>

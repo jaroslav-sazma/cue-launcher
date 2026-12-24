@@ -25,6 +25,7 @@ import app.cue.launcher.system.bluetoothConnectGranted
 import app.cue.launcher.system.connectedBluetoothDevices
 import app.cue.launcher.system.ha.HaGateway
 import app.cue.launcher.system.pairedBluetoothDevices
+import app.cue.launcher.system.standsForPackage
 import app.cue.launcher.system.unavailableSystemActions
 import app.cue.launcher.system.widget.AvailableWidget
 import app.cue.launcher.system.widget.WidgetCatalog
@@ -77,7 +78,7 @@ class DeviceInventory(
     private suspend fun installedApps(): List<InventoryApp> {
         val searchable = withTimeoutOrNull(APPS_TIMEOUT) { apps.observeSearchableApps().take(2).last() }
             ?: apps.installedApps().map(::SearchableApp)
-        return recentFirst(searchable, launchLog.observeLaunchStats().first())
+        return recentFirst(searchable, launchLog.observeLaunchStats().first(), application.packageName)
     }
 
     private suspend fun bluetoothDevices(): List<InventoryDevice>? {
@@ -97,12 +98,17 @@ internal fun offeredServices(list: HaServiceList?): List<HaService>? =
     list?.services?.takeIf { list.probe is HaProbe.Ok && it.isNotEmpty() }
 
 // The most recently used apps lead; an app with a launcher entry in a work profile as well is listed
-// once.
-internal fun recentFirst(searchable: List<SearchableApp>, stats: Map<ComponentRef, LaunchStats>): List<InventoryApp> {
+// once. The launcher's own package stands for the launcher, never for the reader's entry under it.
+internal fun recentFirst(
+    searchable: List<SearchableApp>,
+    stats: Map<ComponentRef, LaunchStats>,
+    ownPackage: String,
+): List<InventoryApp> {
     val lastUsed = stats.entries
         .groupBy({ it.key.packageName }, { it.value.lastLaunchedAt })
         .mapValues { (_, times) -> times.max() }
     return searchable
+        .filter { standsForPackage(it.app.component, ownPackage) }
         .sortedByDescending { lastUsed[it.app.component.packageName] ?: 0L }
         .map { InventoryApp(it.app.label, it.app.component.packageName, it.englishLabel) }
         .distinctBy(InventoryApp::packageName)

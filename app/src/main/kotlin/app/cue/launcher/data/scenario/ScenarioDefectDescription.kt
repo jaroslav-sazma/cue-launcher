@@ -71,6 +71,13 @@ fun ScenarioDefect.description(): String = when (this) {
 
     is ScenarioDefect.TooLong -> "Field \"$field\" is longer than $max characters."
 
+    is ScenarioDefect.TooMany -> "Field \"$field\" holds more than $max entries."
+
+    is ScenarioDefect.InvalidAddress ->
+        "Field \"$field\" must be an https address without a user name or password."
+
+    is ScenarioDefect.DuplicateAddress -> "Field \"$field\" repeats an address listed before it."
+
     ScenarioDefect.NoSurface -> "\"surfaces\" must name at least one of \"phone\" and \"watch\"."
 
     is ScenarioDefect.WatchUnsupported ->

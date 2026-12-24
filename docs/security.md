@@ -39,13 +39,15 @@ export without a permission appears outside the short allowlist in `app/build.gr
 | `MainActivity` (`VIEW`, `SEND`) | any app | file import: the filters take `application/json` over `content:` only, and since an explicit intent skips them, the code checks the `content:` scheme again; the file lands in the import preview, nothing is applied on arrival |
 | `HaEventReceiver` | any app | the Home Assistant companion app is signed by someone else, so no permission can single it out; the pairing secret is the control, see below |
 | `BluetoothDisconnectReceiver`, `WatchBluetoothReceiver` | the Bluetooth module | it sends `ACL_DISCONNECTED` and the other connection broadcasts under its own uid, which an unexported receiver never hears; the actions are protected broadcasts no app can send, any other action is dropped, and each receiver is disabled while no scenario needs it |
+| `ReaderActivity` (`MAIN`, `LAUNCHER`) | any app | the icon of the reader, Cue: Feed & Follow; declared disabled and enabled only while the user has the reader switched on, it reads nothing from the intent that starts it, see [The reader](#the-reader) |
 | `ProcessTextActivity` | any app in the foreground | *Send to Mac* from the selection menu and the share sheet; enabled only while the Mac bridge is on and paired, plain text only, capped at 100 KB, and the Mac announces it |
 | `WatchOpenActivity` (`cue://<applicationId>/watch/open`) | any app or web page | the phone's Wear OS app opens it as a link; it runs nothing without a single-use token, see [The watch](#the-watch) |
 | `WatchLinkService` | Google Play services | the Data Layer listener; the library's binder admits Play services alone, which binds it only for the same app with the same key on a paired watch |
 | `CueNotificationListener`, `BridgeCompanionService` | the system | guarded by `BIND_NOTIFICATION_LISTENER_SERVICE` and `BIND_COMPANION_DEVICE_SERVICE`; the companion service is disabled while the bridge is off |
 | `SafeDocumentsProvider` | the system's document UI | guarded by `MANAGE_DOCUMENTS`; enabled only from the vault's unlock to its lock, see [The vault](#the-vault) |
 | `ProfileInstallReceiver` (`androidx.profileinstaller`) | the shell, or an app granted `DUMP` | guarded by `android.permission.DUMP` |
-| `NextAlarmReceiver`, `ZenModeStatusReceiver`, `AiChatFileProvider`, `WatchCalendarJob` | nobody | not exported; the alarm receiver is disabled while no scenario needs it and reads the alarm back from `AlarmManager`, never from the intent; the watch's calendar job carries `BIND_JOB_SERVICE`, so only the system binds it |
+| `ReaderProbeReceiver`, `BackupExportProbeReceiver` (debug builds), `ReaderBenchmarkSeedReceiver` (benchmark builds) | the shell, or an app granted `DUMP` | guarded by `android.permission.DUMP`, and absent from the release, which `forbiddenInRelease` holds |
+| `NextAlarmReceiver`, `ZenModeStatusReceiver`, `AiChatFileProvider`, `WatchCalendarJob`, `ReaderConfigProvider` | nobody | not exported, and the reader's bridge grants no URI permission either, see [The reader](#the-reader); the alarm receiver is disabled while no scenario needs it and reads the alarm back from `AlarmManager`, never from the intent; the watch's calendar job carries `BIND_JOB_SERVICE`, so only the system binds it |
 
 *The Home Assistant event broadcast.* The pairing secret, 16 characters from `SecureRandom` (about
 79 bits), is compared in constant time and kept out of the event's fields. The receiver never calls
@@ -61,11 +63,12 @@ broadcasts that a system component sends under its own uid, which an unexported 
 hear: the Bluetooth receivers of `BluetoothConditions` and of the bridge's window, and the bridge's
 `USER_PRESENT` receiver, which SystemUI sends.
 
-*Absent on purpose:* `WebView`, dynamic code loading, `Runtime.exec` and `ProcessBuilder` in the
-phone app, world-readable files, external storage, raw SQL, `sendBroadcast` and any `PendingIntent`
-the app creates. One method is called through reflection, a fixed system method that opens the
-notification shade; beside it, `java.lang.reflect.Array` only reads the elements of an array an
-event's extras carry.
+*Absent on purpose:* dynamic code loading, `Runtime.exec` and `ProcessBuilder` in the phone app, and
+a `WebView` anywhere but the reader's process, where it shows the website tabs under the settings in
+[The reader](#the-reader); world-readable files, external storage, raw SQL, `sendBroadcast` and any
+`PendingIntent` the app creates. One method is called through reflection, a fixed system method that
+opens the notification shade; beside it, `java.lang.reflect.Array` only reads the elements of an
+array an event's extras carry.
 
 *Permissions.* Each permission is matched to the feature that needs it and requested just in time,
 after the launcher has said what it reads and why; a denial stops only that feature. There is no
@@ -383,6 +386,133 @@ vectors in `fixtures/vault/`. The Mac's side is in the Vault repository's
   unlocked, and the `String` the password's normalization makes. Root or a debugger can read an
   unlocked vault — the rooted-device case.
 
+## The reader
+
+**What is protected.** The phone and the launcher against what the reader, Cue: Feed & Follow, reads
+from outside — feeds, web pages, icons and pictures from servers the user named, OPML files and the
+reader's part of a backup — and against the websites it shows in its tabs; the devices on the user's
+network against requests a feed or a redirect would aim at them; and the launcher's process and data
+against the reader's own.
+
+**The mechanism.**
+
+- **Entry points.** `ReaderActivity` is exported with `MAIN` and `LAUNCHER` only, as an app's icon
+  is, and declared disabled: it is enabled only while the user has the reader switched on, and it
+  reads nothing from the intent that starts it, so another app can only open it.
+  `ReaderConfigProvider`, the launcher's bridge into the reader's data, is not exported and grants
+  no URI permission, so only the app's own uid reaches it; it knows three calls — export, replace
+  and disable — and returns nothing but the sources' `url`, `title`, `name` and `siteUrl` and the
+  tabs' `url` and `name`. Those travel in a transfer file in `noBackupFilesDir/reader-transfer`
+  under a random name, which the reader takes only as a bare name of exactly that shape — no path,
+  no `..` — and at most 16 MB; the file is renamed when taken and deleted after reading or a
+  failure, and before every export and replace the launcher deletes what earlier calls left there
+  once it is older than a minute. The launcher waits 5 s for a call, over an unstable client, so a
+  hung or dying reader neither blocks nor kills the launcher. The reader's probes and benchmark seed
+  are in the table above. The reader uses the app's `INTERNET` permission and never asks for
+  `ACCESS_LOCAL_NETWORK`.
+- **One client, `https` only, public addresses only.** Feeds, pages, icons and pictures go through
+  one OkHttp client with `MODERN_TLS` alone, which refuses plain `http` by itself, although
+  `network_security_config.xml` permits cleartext app-wide for Home Assistant. It follows no
+  redirect on its own: `ReaderRedirects` follows at most five and passes every step, the first
+  included, through `ReaderAddressGuard`, which refuses anything but `https`, credentials in the
+  address and a host written as an address that is not public — OkHttp connects to such a literal
+  without asking `Dns`, and of the forms a resolver would read as an address only a plain dotted
+  quad and IPv6 are accepted, so `127.1` or `2130706433` are refused outright. Names go through
+  `PublicDns`, which keeps only the public addresses a lookup returns and fails when none is left.
+  `PublicAddresses` refuses the whole lists, not `isSiteLocalAddress`: in IPv4 `0/8`, `10/8`,
+  `100.64/10`, `127/8`, `169.254/16`, `172.16/12`, `192.0.0/24`, `192.0.2/24`, `192.168/16`,
+  `198.18/15`, `198.51.100/24`, `203.0.113/24` and `224/4` and above; in IPv6 `::/96`, `100::/64`,
+  `2001:db8::/32`, `64:ff9b:1::/48`, `fc00::/7`, `fe80::/10`, `fec0::/10` and `ff00::/8`, and the
+  IPv4 address inside `::ffff:0:0/96`, `64:ff9b::/96` and `2002::/16` judged by the IPv4 list.
+- **Addresses from the user and from files.** Every address the reader stores — typed, from a page's
+  head, an OPML file or a backup — passes `ReaderAddress` in `:engine`: `https` only (what is typed,
+  an OPML file and a page's head go through `normalize`, which rewrites `http://` and adds a missing
+  scheme; a backup's address is refused instead), no user name or password, no whitespace, control
+  character, backslash or lone surrogate, a host converted to ASCII by `IDN`, where an `xn--` label
+  is kept only when `IDN.toUnicode` decodes it to something other than itself, and at most 2048
+  characters in the stored form, which `ReaderUrlForm` writes exactly as OkHttp's `HttpUrl` would.
+  The import preview shows those ASCII forms, so a look-alike Unicode host cannot hide behind its
+  rendering, and lists every tab.
+- **Feeds, pages and OPML are hostile input.** The platform's `XmlPullParser` runs with
+  `FEATURE_PROCESS_DOCDECL` off, checked after it is set, so no DTD is read and no entity expanded;
+  it reads decoded text whose reader fails any single tag over 64 k characters, so a document of a
+  hundred thousand attributes fails in milliseconds. Caps: 5 MB a feed body, 2 MB an OPML file, 256
+  kB of a page's head, 512 kB an icon, 4 MB a picture (`ReaderBodyLimit`, also for a body that does
+  not declare its length), 2000 items read and 200 kept, 32 k characters of raw text a field, and
+  lengths on titles, summaries and keys. Texts are stored as plain text, markup stripped before
+  entities are decoded, with entity lookups bounded by the longest name. An article's address must
+  be `http` or `https` to be opened at all, and a picture `https`. A failure in one feed fails that
+  feed, and an exception never reaches a dispatcher's thread, where it would end the process.
+- **The backup's part.** `checkReaderConfig` in `:engine` holds it to the same caps and address rule
+  before anything is applied — 500 sources, 50 tabs, 200 characters a name — and the first breach
+  refuses the whole configuration. A restore downloads nothing; feeds load only when the user opens
+  the reader.
+- **The website tabs.** Each is a `WebView` in the reader's process, and its settings are the
+  boundary: no JavaScript interface, file and content access off, geolocation off, no windows opened
+  by script, media only after a gesture, mixed content never allowed, third-party cookies refused,
+  Safe Browsing on, and WebView's usage metrics opted out in the manifest (`MetricsOptOut`). Camera,
+  microphone and location requests are denied, file uploads refused, and a certificate error
+  cancelled, with the reader's own error screen in place of the page. `WebRules` decides every
+  navigation: a main frame loads only over `https` — a plain `http` one is tried once as `https`,
+  and a second time, or from a redirect, gets the *not secure* screen — a subframe is let through
+  over `http` or `https`, though in practice it loads only over `https`, since
+  `shouldInterceptRequest` empties every plain `http` request outside the main frame; `javascript:`,
+  `file:`, `content:`, `data:`, `blob:`, `about:`, `chrome:`, `view-source:`, `filesystem:` and
+  WebSockets are never handed on; any other scheme reaches the system only with a user gesture, as
+  an `ACTION_VIEW` with `CATEGORY_BROWSABLE` carrying the address and at most the package an
+  `intent:` link names, never its component, selector, flags or extras; an `intent:` link's inner
+  target is read as `Intent.parseUri` reads it and judged by the same rules — a web address loading
+  in the tab, a `file:` or a nested `intent:` blocked — and judged again after parsing, and its
+  `browser_fallback_url` loads in the tab when it is a web address. Because `onPageStarted` comes
+  only after the response, `shouldInterceptRequest` answers every main frame that is not `https` and
+  every plain `http` subresource with an empty response before anything is sent, a form's POST
+  included. A download never starts by itself: the reader offers to open it in the browser, for an
+  `https` address only, on the user's tap. A renderer that dies takes only its page, and a launch
+  that fails is caught, so no page can end the reader's process.
+- **Website data.** Cookies and storage live in the reader's own WebView directory,
+  `app_webview_reader`, apart from the browser's. Removing a tab, or moving it to another website,
+  deletes the data of its registrable domain unless another tab is on it, after its WebView is gone
+  so no page is left to write it again; a restore that drops a tab does the same; *Clear website
+  data* deletes all of it. Switching the reader off deletes its HTTP cache and the pictures' cache,
+  not the logins.
+- **Articles in the browser.** An article opens in a Custom Tab of the default browser, which then
+  holds the address and whatever the browser does with it; the reader hands it only the address.
+  *Share* and *Copy link* pass the article's title beside it.
+- **Process separation.** The reader runs in `:reader`, with its own Room database, graph and
+  WebView directory, and `CueApplication` builds nothing of the launcher there;
+  `ReaderProcessBoundaryTest` keeps the code apart. This protects memory and stability — a crash or
+  a hang of the reader or a website's renderer does not take the home screen along, and the
+  launcher's process holds no WebView — not files: both processes run under the same uid and could
+  read each other's storage.
+- **Nothing in the background.** The reader fetches only while its screen is started and cancels
+  every call when it stops. Once Chromium has been started in its process (`ReaderWebViews.loaded`)
+  — by a website tab, by the deletion of a dropped tab's site data after a restore, or by the HTTP
+  cache a switching off clears — it ends the process 8 s after its screen stopped or the last bridge
+  call ended, closing Chromium's connections. Away from its screen only the bridge's three calls
+  start it.
+
+**Accepted risks.**
+
+- **A website in a tab can reach the local network** once the user granted the launcher
+  `ACCESS_LOCAL_NETWORK` for Home Assistant, Mac bridge or TVs: the permission belongs to the whole
+  app, and a WebView, unlike the reader's own client, has no address filter to hold it off. It can
+  then probe devices on the network as it could in a browser. The reader never asks for the
+  permission, and fetches no icon or name for a tab on a local address.
+- **With a system proxy**, names are resolved by the proxy, out of `PublicDns`'s sight, so a feed's
+  name that points at a local address reaches the proxy; a host written as an address is still
+  refused by the guard.
+- **The websites are the user's choice.** A website in a tab runs its scripts, sets its cookies and
+  tracks as it would in a browser; the reader gives it no bridge into the app, nothing of the
+  phone's sensors or files, and keeps its data apart from the browser's.
+- **Safe Browsing talks to Google**, as WebView's own feature, to check addresses; what it sends is
+  WebView's and Google's matter, which `PRIVACY.md` links to.
+- **Per-site deletion needs a capable WebView.** On a WebView without `DELETE_BROWSING_DATA`, a
+  removed tab's website keeps its data until *Clear website data*, and the confirmation says so.
+- **A late answer of the bridge.** A reader that took a restore's transfer file and answers after
+  the launcher stopped waiting still finishes the replacing, and the launcher, which can no longer
+  withdraw the file, reports it done; the narrow window in which another call of the bridge could
+  clean up the taken file between the rename and the read is accepted.
+
 ## The watch
 
 **What is protected.** The phone's actions, against other apps and web pages on the phone, and
@@ -652,6 +782,10 @@ sealed with keys that never leave the Android Keystore:
 | TV pairings (`tv-manage.json`) | per TV profile its address, names, last configuration, unsent edits, and the pair key and a waiting News key sealed with a Keystore key | the profile is unpaired; the last one takes the Keystore key |
 | watch | a hash of the last content put with what the watch's widget draws of it, the Bluetooth addresses its wake listens for, when tiles were closed | *Remove watch*; the closings nine days at most |
 | watch app, and the Data Layer item it comes in | the last content the phone put: the cards' names and texts — a notification's title, text and pulled-out values, an event's fields — the buttons' labels and what they open, a remembered place's walking link; whether the phone's app is ready, when the widget was drawn, whether location was refused. Home Assistant states stay in memory | *Remove watch* on the phone, which deletes the item and makes the watch app drop its copy as soon as it hears of it; uninstalling the watch app |
+| reader (`reader.db`, in the reader's process) | the sources' addresses, names, websites and the state of their last loading, the website tabs' addresses and names, the articles' titles, summaries, addresses and picture addresses, with a shown picture's measured size in pixels and when they were read, the keys of the items seen, the sites' icons, the sort order, the view and the picked source | an article read before today goes at the next loading; an unread one beyond 200 a source at once; a seen item's key 14 days after its feed stops listing it; the rest until removed |
+| reader's caches (`cache/reader-images`, `cache/webview_reader`) | the articles' pictures, 24 MB at most, and the websites' HTTP cache, capped at 32 MB where WebView's own quota is larger and lets the reader set it | a picture goes with its article; switching the reader off clears both |
+| reader's website data (`app_webview_reader`) | the cookies and storage of the websites in the tabs | removing a tab or moving it to another website, for its website unless another tab is on it; a restore that drops a tab; *Clear website data* |
+| reader's transfer (`no_backup/reader-transfer`) | the reader's part of a backup on its way between the two processes | read and deleted within the call; what an earlier call left, once older than a minute, deleted before the next export or replace |
 | AI chat description, in the cache | the scenario format and the inventory the user chose to share | overwritten by the next send |
 | TV launcher | the Streaming Availability key sealed with a Keystore key; hidden titles; the News cache; with YouTube resume detection on, at most 30 unfinished videos of the last 30 days and, in the main profile, the adb key inside the Keystore; paired phones with sealed pair keys; the parent PIN as an HMAC | the key is removed; the switch goes off; the phone is unpaired |
 
@@ -659,8 +793,10 @@ Contacts, calendar entries, media metadata, Home Assistant states, notification 
 the bridge's mirror and clips, and the AI chat's inventory are held in memory only. Exported
 scenario and configuration files carry no credential, address, pairing secret or anything of the
 bridge; Bluetooth and Wi-Fi identifiers and widget ids in them are replaced by placeholders. What
-they carry as it is — names, notification filters, entity ids, links, shortcut ids, the layout and
-the hidden apps — is listed in the README and `PRIVACY.md`.
+they carry as it is — names, notification filters, entity ids, links, shortcut ids, the layout, the
+hidden apps, the reader's sources with their addresses, titles, names and websites, and the tabs'
+addresses and names — is listed in the README and `PRIVACY.md`; the reader's articles and the
+websites' data are never in them.
 
 *Logs.* The release builds of all three apps strip verbose, debug and info logging with an R8 rule
 (`app/proguard-rules.pro` and its TV and watch twins). What remains are warnings and errors, and
@@ -668,8 +804,9 @@ none prints a token, the pairing secret, a Home Assistant address, an entity id 
 notification or reply text, a contact or calendar entry, a Wi-Fi name, a Bluetooth address, a link
 or a shortcut id; an exception that may quote such a value is logged by its class only. The Mac
 bridge's protocol log, under `CueBridge`, is debug-level and stripped from release, and even there
-carries message types, key hashes and fingerprint prefixes only. Reading the log takes `READ_LOGS`
-or `adb`.
+carries message types, key hashes and fingerprint prefixes only. The reader's warnings name a feed
+by OkHttp's `redact()`, which keeps its scheme and host and drops its path and query. Reading the
+log takes `READ_LOGS` or `adb`.
 
 **Accepted risks.** The pairing secret in plain text and notification text in the activation store,
 described under
@@ -693,23 +830,25 @@ open export, no debug component, no tracking, and known-vulnerable libraries cau
   wired into `check`, fail the build when the merged manifest gains a library's provider or
   `androidx.startup` initializer, or a component exported without a permission, outside the
   allowlists in the app's build script — for exports, the phone's components named in its table
-  above (plus Compose's `PreviewActivity` in debug), the TV's `HomeActivity`, and the watch's
-  `MainActivity` and `WatchListenerService` — and when a boot receiver is not declared
-  `enabled="false"`. The release's task, on which packaging depends, also fails on a debuggable
-  manifest, on `allowBackup` other than `false`, and on a component the build script names in
-  `forbiddenInRelease`: the phone's `PreviewActivity` and the bridge's debug fixture receivers, the
-  watch's benchmark seed and widget preview receivers; the TV names none. It needs no signing key,
-  so it runs on every clone.
+  above, the reader's `ReaderActivity` among them (plus Compose's `PreviewActivity` in debug), the
+  TV's `HomeActivity`, and the watch's `MainActivity` and `WatchListenerService` — and when a boot
+  receiver is not declared `enabled="false"`. The release's task, on which packaging depends, also
+  fails on a debuggable manifest, on `allowBackup` other than `false`, and on a component the build
+  script names in `forbiddenInRelease`: the phone's `PreviewActivity`, the bridge's debug fixture
+  receivers, the reader's probe and the backup's export probe, and its benchmark builds' reader
+  seed, the watch's benchmark seed and widget preview receivers; the TV names none. It needs no
+  signing key, so it runs on every clone.
 - **Dependencies.** The release runtime has no analytics, crash reporting or advertising code and no
   Firebase; of Google Play services it carries only `play-services-wearable`, the watch's Data
-  Layer, with the libraries it brings. The network library is Ktor over OkHttp. A library the app
-  gets only through another, named by an advisory before the other has a fixed release, is raised by
-  a dependency floor in `app/build.gradle.kts`; `verifyReleaseDependencyFloors` fails once the floor
-  is no longer needed. Each floor says whether a release was exposed. Today one floor exists: Guava,
-  which arrives only through CameraX, is raised to 33.7.2 past GHSA-xxph-c9ww-hj94, a memory
-  exhaustion in the Java deserialization of its collections; R8 keeps nothing of Guava but
-  `ListenableFuture`, and the app deserializes no Java object from outside data, so no release was
-  exposed.
+  Layer, with the libraries it brings. The network library is Ktor over OkHttp; the reader has a
+  client of its own on the same OkHttp, which its pictures' Coil shares, and `androidx.webkit` for
+  its website tabs, over the system's WebView. A library the app gets only through another, named by
+  an advisory before the other has a fixed release, is raised by a dependency floor in
+  `app/build.gradle.kts`; `verifyReleaseDependencyFloors` fails once the floor is no longer needed.
+  Each floor says whether a release was exposed. Today one floor exists: Guava, which arrives only
+  through CameraX, is raised to 33.7.2 past GHSA-xxph-c9ww-hj94, a memory exhaustion in the Java
+  deserialization of its collections; R8 keeps nothing of Guava but `ListenableFuture`, and the app
+  deserializes no Java object from outside data, so no release was exposed.
 - **CI.** It builds debug and release, runs lint with its security checks promoted to errors and no
   baseline, the unit tests, detekt, the merged manifest and dependency floor checks and the license
   check, and the vault's reference vectors. Its token is read-only but for the one job that submits
@@ -741,6 +880,9 @@ open export, no debug component, no tracking, and known-vulnerable libraries cau
   builds are not verified to be reproducible.
 - **Home Assistant itself.** The blueprint was reviewed as the launcher's contract; hardening an
   instance is out of scope.
+- **WebView and the websites.** The reader's website tabs rest on the system's WebView, its Chromium
+  sandbox and its Safe Browsing, which were not reviewed; the websites themselves are the user's
+  choice. The reader was exercised on an emulator, against real feeds and websites, not on a phone.
 - **The Mac apps**, reviewed in their own repositories; here each Mac is only the peer its
   specification describes.
 - **The TV launcher on real TVs.** Its background behaviour and traffic were checked on a TV
@@ -807,6 +949,17 @@ lint and the merged manifest checks.
 | On the watch, a tap ends within its budget, and a button the content changed under is stale before it is sent | `PhoneTapsTest`, `TapRouteTest` |
 | A place from the watch is taken only as specified, and the watch asks the phone first, sends nothing after a denial or a stopped screen, and keeps only fresh fixes no rougher than 50 m | `WatchTapsTest`, `PlaceSessionTest`, `PlaceFixTest` |
 | Home Assistant states for the watch are paced, limited to scenarios that show now, built from the phone's own scenarios, and asked for by the watch only while its screen is on | `WatchHaStatesTest`, `WatchLiveTest`, `LiveFollowTest`, `StackModelTest` |
+| **Reader** | |
+| The reader's code imports nothing of the launcher and names none of its stores, the launcher reaches the reader only through `ReaderLink`, and `CueApplication` builds nothing in the reader's process | `ReaderProcessBoundaryTest`, `CueApplicationTest` |
+| The bridge's authority is the manifest's; a call that fails, hangs past its wait or finds no provider is no answer; a reader that never ran is not started for an export; a late replace is reported as it ended | `ReaderBridgeTest`, `ReaderBridgeCallsTest` |
+| A transfer file is taken once, only by a bare name of its own shape, at most 16 MB, and deleted whatever it held; a withdrawn one is never taken | `ReaderTransferTest` |
+| The backup's part holds its caps and the address rule, is refused as a whole on a breach, comes out of the check with its addresses in the stored ASCII form, and is stored one to one as the check passed it; the preview does not repeat a website on a feed's own host | `ReaderConfigFormatTest`, `ReaderAddressTest`, `ReaderBackupTest`, `ConfigBackupReaderTest`, `ImportReaderPreviewTest` |
+| The stored form of an address is the one OkHttp gives, and the reader stores no other | `ReaderUrlsTest` |
+| Private, shared, local, multicast and reserved addresses are refused, after a lookup and as a literal, before the first request and after every redirect; at most five redirects, never to `http`; the client is TLS only | `PublicAddressesTest`, `ReaderNetTest` |
+| No DTD is read and no entity expanded; a huge tag fails fast; a feed's body, the 2000 items read and the 200 kept, the 32 k characters of a field, a page's head, a 512 kB icon and a 4 MB picture hold their caps; OPML is read through the address rule and capped | `FeedParserTest`, `ReaderCapsTest`, `ReaderTextTest`, `ReaderBodyLimitTest`, `HtmlHeadTest`, `IconCapTest`, `OpmlTest` |
+| A website tab loads only `https`, hands nothing of the app's own schemes on, hands a link to the system only on a gesture and only when it is neither the app's own nor a web address, judges an `intent:` link's target as Android reads it, and answers a non-`https` main frame or an `http` subresource before it is sent | `WebRulesTest` |
+| A removed tab's website loses its data only when no other tab is on it | `SiteDataTest`, `ReaderTabsTest` |
+| A read article goes the day after, a key 14 days after its feed drops it, an unread one beyond 200 a source at once; a new source brings 20 | `ReaderStoreTest`, `ReaderRulesTest`, `ReaderLoaderTest` |
 | **AI chat** | |
 | The switch is off by default, and an export is the same byte for byte whatever the user chose to share | `LauncherSettingsSerializerTest`, `AiChatPendingTest`, `LauncherConfigTest` |
 | A pasted answer passes exactly the import gate, is one scenario, is cut at 32 768 characters, and is checked only on the user's tap | `CandidateCheckTest`, `PastedScenarioTest`, `PasteStateTest` |

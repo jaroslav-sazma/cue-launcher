@@ -27,6 +27,7 @@ fun SheetHeader(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     @StringRes backDescription: Int = R.string.builder_sheet_back,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -44,11 +45,13 @@ fun SheetHeader(
                 )
             }
         }
+        val start = if (onBack == null) Tokens.Settings.highlightPadding else 0.dp
+        leading?.let { Box(Modifier.padding(start = start)) { it() } }
         Text(
             text = title,
             modifier = Modifier
                 .weight(1f)
-                .padding(start = if (onBack == null) Tokens.Settings.highlightPadding else 0.dp),
+                .padding(start = if (leading != null) Tokens.Settings.highlightPadding else start),
             style = MaterialTheme.typography.titleLargeEmphasized,
         )
         IconButton(onClick = onClose) {

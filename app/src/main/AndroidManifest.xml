@@ -58,9 +58,10 @@
 
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
-    <!-- The only network traffic the launcher makes: calls to the user's own HA instance, the Mac
-         bridge's connections to the user's own paired Mac, and the TV screen's connections to the
-         user's own paired TVs. -->
+    <!-- All the network traffic the launcher makes: calls to the user's own HA instance, the Mac
+         bridge's connections to the user's own paired Mac and the TV screen's connections to the
+         user's own paired TVs, and, only while the user has turned the reader on, the reader's own
+         process fetching the feeds and showing the websites the user added there. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Since Android 17 INTERNET no longer covers the local network. Requested just in time, and
@@ -153,6 +154,11 @@
         <intent>
             <action android:name="com.google.android.wearable.intent.action.REMOTE_INTENT" />
         </intent>
+        <!-- The reader opens an article in a Custom Tab of the default browser and has to see which
+             browsers offer one. -->
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
     </queries>
 
     <!-- Cleartext, certificate transparency and what holds the boundary instead of a domain list are
@@ -171,6 +177,12 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Cue">
+
+        <!-- WebView sends Google no usage metrics: no telemetry, as everywhere else. Only the reader's
+             website tabs have a WebView. -->
+        <meta-data
+            android:name="android.webkit.WebView.MetricsOptOut"
+            android:value="true" />
 
         <!-- adjustResize is required by the Intent Drawer field: only with it do IME insets reach
              composition, and the drawer bar is offset above the keyboard from them. -->
@@ -211,6 +223,32 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/json" />
+            </intent-filter>
+        </activity>
+
+        <!-- The reader, an app of its own in the drawer and in recents. Disabled here and switched on
+             only by its switch in the settings (ReaderLink). Its own process, so that the memory
+             WebView takes goes with the process once the reader is left, and its own affinity, so
+             that it is a task of its own. The default launch mode is load-bearing: singleTask would
+             close an article's Custom Tab over the reader when its icon is tapped. uiMode and locale
+             are left out on purpose: those changes have to recreate it, and a website tab's WebView
+             takes the new prefers-color-scheme only when it is made anew. adjustResize brings the
+             keyboard's insets to the website tab, which ends above the keyboard. -->
+        <activity
+            android:name=".feature.reader.ReaderActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_reader"
+            android:label="@string/reader_app_name"
+            android:process=":reader"
+            android:roundIcon="@mipmap/ic_reader"
+            android:taskAffinity="${applicationId}.reader"
+            android:theme="@style/Theme.Cue"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
@@ -270,6 +308,15 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/ai_chat_paths" />
         </provider>
+
+        <!-- The launcher's only way into the reader's data, which only the reader's process opens.
+             Enabled even while the reader is off, because switching it off goes through here. Not
+             exported: only this app's own uid reaches it. -->
+        <provider
+            android:name=".system.reader.ReaderConfigProvider"
+            android:authorities="${applicationId}.reader"
+            android:exported="false"
+            android:process=":reader" />
 
         <!-- The unlocked vault, read-only, decrypted from its private copy as it is read. Disabled
              here and switched on only from the unlock to the lock (OpenSafe), so a locked or never

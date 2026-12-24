@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Trailing</title><link>https://trailing.example/</link>
+<item><title>First</title><link>https://trailing.example/1</link><guid>t-1</guid></item>
+<item><title>Second</title><link>https://trailing.example/2</link><guid>t-2</guid></item>
+</channel></rss>
+<br />
+<b>Warning</b>:  Cannot modify header information - headers already sent by (output started at /var/www/wp-config.php:1) in <b>/var/www/feed.php</b> on line <b>12</b><br />

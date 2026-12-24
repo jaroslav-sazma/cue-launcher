@@ -46,6 +46,8 @@ data class RejectedScenario(
     val defects: List<ScenarioDefect>,
 )
 
+// Trap: reader is left out on purpose. A file of a reader part alone would otherwise count as a
+// configuration and restore every other part to its default, emptying the home screen.
 private val CONFIG_FIELDS = listOf("staticZone", "appearance", "drawer", "gestures", "widgets")
 
 // Far above any real set, yet small enough that a file of tiny scenarios cannot stall the preview
@@ -93,9 +95,11 @@ private fun readCollection(root: JsonObject, scenarios: JsonArray): ScenarioRead
     } else {
         null
     }
+    val readerCheck = config?.reader?.let(::checkReaderConfig)
     val configDefect = when {
         isConfig && config == null -> ScenarioDefect.Malformed.ConfigUnreadable
         else -> config?.let { gestureLengthDefects(it.gestures).firstOrNull() }
+            ?: (readerCheck as? ReaderCheck.Invalid)?.defect
     }
     if (configDefect != null) return ScenarioRead.Failed(configDefect)
 
@@ -103,7 +107,9 @@ private fun readCollection(root: JsonObject, scenarios: JsonArray): ScenarioRead
         setName = if (isConfig) null else root.stringFieldOrNull(FIELD_NAME),
         accepted = accepted,
         rejected = rejected,
-        config = config?.let { it.copy(gestures = it.gestures.tidied()) },
+        config = config?.let {
+            it.copy(gestures = it.gestures.tidied(), reader = (readerCheck as? ReaderCheck.Valid)?.reader)
+        },
         skipped = (scenarios.size - MAX_IMPORTED_SCENARIOS).coerceAtLeast(0),
         scenes = scenes,
     )

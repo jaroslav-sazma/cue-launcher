@@ -150,6 +150,7 @@ internal fun SettingsSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     leading: @Composable (() -> Unit)? = null,
     badge: @Composable (() -> Unit)? = null,
 ) {
@@ -157,6 +158,7 @@ internal fun SettingsSwitchRow(
         label = label,
         modifier = modifier,
         detail = detail,
+        enabled = enabled,
         onClick = { onCheckedChange(!checked) },
         leading = leading,
         badge = badge,
@@ -165,6 +167,7 @@ internal fun SettingsSwitchRow(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 modifier = Modifier.semantics { contentDescription = label },
+                enabled = enabled,
             )
         },
     )

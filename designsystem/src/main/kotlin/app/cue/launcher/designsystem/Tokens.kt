@@ -1,5 +1,7 @@
 package app.cue.launcher.designsystem
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -835,6 +837,93 @@ object Tokens {
         val linkRowHeight = 52.dp
 
         val navBarReserve = 80.dp
+    }
+
+    object Reader {
+
+        val tabGlyph = 24.dp
+        val tabGap = 4.dp
+        val tabBarPadding = 12.dp
+        // An active tab's or a selected source's name is cut short past this, so one long name cannot
+        // push the rest of the row out of reach.
+        val nameMaxWidth = 128.dp
+
+        val emptyPadding = 32.dp
+        val emptyGlyph = 48.dp
+        val emptySpacing = 12.dp
+        // The decorative shape of the first screen, before any source, and the glyph inside it.
+        val emptyShape = 168.dp
+        val emptyShapeGlyph = 64.dp
+
+        // The article card's picture slot: the feed's image is chosen to fill it.
+        val cardImage = 88.dp
+        // A site's icon is stored at this size, the largest it is drawn at.
+        val siteIcon = 48.dp
+
+        val glyph = 24.dp
+
+        // Content wider than this would make lines too long to read; the rest of a wide window stays
+        // empty on both sides.
+        val contentMaxWidth = 640.dp
+
+        // A window lower than this (a phone on its side) gets the tighter bars, so the list keeps most
+        // of the height.
+        val compactWindowHeight = 480.dp
+        val tabBarCompactHeight = 52.dp
+
+        val listPadding = 12.dp
+        val listTop = 4.dp
+        val listBottom = 16.dp
+        val cardGap = 8.dp
+        val cardRadius = 24.dp
+        val cardPadding = 16.dp
+        val cardTextGap = 4.dp
+        val cardImageRadius = 16.dp
+        val cardMetaTop = 10.dp
+        val cardMetaGap = 6.dp
+        val cardSourceIcon = 18.dp
+        // About the mean height of the rows, measured on six feeds, so a fling over placeholders hardly
+        // moves the list as the rows come in: with a picture 152 or 176 dp (two or three lines of
+        // title), without one 88 to 176 dp (a title alone, or with a summary).
+        val placeholderHeight = 164.dp
+        val placeholderTextHeight = 132.dp
+        // The big card's text under its picture, measured the same way: 161 to 193 dp (a title of two
+        // or three lines with a summary). The picture's height comes from the ratio below.
+        val placeholderBigTextHeight = 172.dp
+        // As far in from the edge the card leaves as the card's own text.
+        val swipePadding = 16.dp
+        val pillInset = 8.dp
+        val pillElevation = 3.dp
+
+        val sourceIcon = 40.dp
+        val fabReserve = 96.dp
+
+        val sheetPadding = 24.dp
+        val sheetGap = 12.dp
+        val previewGap = 6.dp
+        val loadingIndicator = 48.dp
+
+        const val READ_ALPHA = 0.5f
+
+        // The big card's picture, width to height. A ratio rather than a height: the card runs from a
+        // phone's width to contentMaxWidth, and a fixed height would crop each picture differently.
+        const val BIG_IMAGE_RATIO = 2f
+
+        // How far a card is dragged before a release toggles it, of its width.
+        const val SWIPE_THRESHOLD = 0.3f
+        // The glyph under a dragged card grows by this once a release would toggle it.
+        const val SWIPE_ARMED_SCALE = 1.25f
+
+        const val SITE_ICON_CORNER_PERCENT = 22
+        const val MONOGRAM_SCALE = 0.55f
+
+        // The one pair that takes another role in each theme: a light card stands out white on a tinted
+        // ground, while a dark ground stays nearly black under its cards.
+        fun screen(scheme: ColorScheme, isDark: Boolean): Color =
+            if (isDark) scheme.surface else scheme.surfaceContainer
+
+        fun card(scheme: ColorScheme, isDark: Boolean): Color =
+            if (isDark) scheme.surfaceContainer else scheme.surfaceContainerLowest
     }
 
     object Badge {

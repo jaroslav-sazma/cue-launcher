@@ -49,6 +49,8 @@ sealed interface ActionRoute {
 
     data object ToggleVault : ActionRoute
 
+    data object OpenReader : ActionRoute
+
     data class SystemScreen(val screen: SystemScreenTarget) : ActionRoute
 
     data class HaService(val call: HaServiceCall) : ActionRoute
@@ -106,6 +108,7 @@ fun systemActionRoute(action: SystemActionType): ActionRoute = when (action) {
     SystemActionType.PANEL_WIFI -> ActionRoute.SystemScreen(SystemScreenTarget.WIFI_PANEL)
     SystemActionType.PANEL_NFC -> ActionRoute.SystemScreen(SystemScreenTarget.NFC_PANEL)
     SystemActionType.OPEN_SETTINGS -> ActionRoute.SystemScreen(SystemScreenTarget.SETTINGS)
+    SystemActionType.OPEN_READER -> ActionRoute.OpenReader
     SystemActionType.REMEMBER_PLACE -> ActionRoute.RememberPlace
     SystemActionType.SHOW_PLACE -> ActionRoute.ShowPlace
     SystemActionType.MAC_LOCK -> ActionRoute.LockMac

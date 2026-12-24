@@ -244,6 +244,9 @@ enum class SystemActionType(val jsonName: String) {
     @SerialName("open_settings")
     OPEN_SETTINGS("open_settings"),
 
+    @SerialName("open_reader")
+    OPEN_READER("open_reader"),
+
     @SerialName("remember_place")
     REMEMBER_PLACE("remember_place"),
 

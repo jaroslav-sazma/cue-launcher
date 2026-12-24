@@ -91,5 +91,6 @@ fun AppearanceScreen(
             ha = ha,
         )
         AiChatSettingsSection(settings = settings, stored = stored)
+        ReaderSettingsSection()
     }
 }

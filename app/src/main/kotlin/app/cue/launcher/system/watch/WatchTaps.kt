@@ -209,7 +209,8 @@ private fun remembersPlace(action: TapAction): Boolean =
 @Suppress("CyclomaticComplexMethod")
 fun tapResultOf(outcome: ActionOutcome): WatchTapResult = when (outcome) {
     ActionOutcome.DONE -> WatchTapResult.OK
-    ActionOutcome.TARGET_MISSING, ActionOutcome.GOOGLE_TV_MISSING -> WatchTapResult.TARGET_MISSING
+    ActionOutcome.TARGET_MISSING, ActionOutcome.GOOGLE_TV_MISSING, ActionOutcome.READER_OFF ->
+        WatchTapResult.TARGET_MISSING
     ActionOutcome.PERMISSION_REQUIRED,
     ActionOutcome.LOCATION_PERMISSION_REQUIRED,
     ActionOutcome.HA_LOCAL_NETWORK,

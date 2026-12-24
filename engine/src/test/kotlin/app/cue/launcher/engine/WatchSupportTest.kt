@@ -232,6 +232,7 @@ class WatchSupportTest {
             SystemActionType.PANEL_WIFI,
             SystemActionType.PANEL_NFC,
             SystemActionType.OPEN_SETTINGS,
+            SystemActionType.OPEN_READER,
         )
         SystemActionType.entries.forEach { type ->
             val expected = when (type) {

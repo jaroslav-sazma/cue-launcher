@@ -19,7 +19,9 @@ launcher never rearranges, a dock, a scrollable widget page with a dock of its o
 drawer with search.
 
 - **Private by design.** No account, no ads, no telemetry. Everything happens on the phone; the only
-  network traffic goes to your own Home Assistant and your own Mac, if you set them up.
+  network traffic goes to your own Home Assistant and your own Mac, if you set them up, and to the
+  feeds and websites you add to its feed reader, Cue: Feed & Follow, whose website tabs also have
+  Google's Safe Browsing check the addresses they open.
 - **Asks only when it needs to.** A permission is requested when you set up the thing that needs it,
   and saying no turns off just that one thing.
 - **One file for everything.** Your setup, scenarios included, exports to a single file — a backup,
@@ -66,6 +68,7 @@ anyone can join
 - [Home Assistant](#home-assistant)
 - [Mac bridge](#mac-bridge)
 - [Vault](#vault)
+- [Cue: Feed & Follow](#cue-feed--follow)
 - [Example scenarios](#example-scenarios)
 - [Creating scenarios in an AI chat](#creating-scenarios-in-an-ai-chat)
 
@@ -309,9 +312,10 @@ Long-press an empty spot on the home screen → **Launcher settings**. There are
 | **Reduced transparency** | solid surfaces instead of frosted glass, with no blur. |
 | **Notification count badges** | off by default. The number of an app's notifications on its icon — on the home screen, in both docks, in an open folder and in the drawer; a closed folder shows a dot instead, and tiles never get either. Badges follow Android's own rules: nothing shows while *Notification dot on app icon* is off in the system, for an app whose dots are off, or while Do Not Disturb hides them. Asks for notification access. |
 | **Drawer** | contact search, the *Ask AI* and *Search the web* rows, hidden apps, clearing the launch history. |
-| **Gestures** | what the right-to-left swipe on the home screen does: any action from the [action sheet](#actions), or nothing. Swiping up always opens the drawer. |
+| **Gestures** | what the right-to-left swipe on the home screen does: any action from the [action sheet](#actions) — *Open Cue: Feed & Follow*, say — or nothing. Swiping up always opens the drawer. |
 | **Lock the layout** | icons, folders and widgets can no longer be moved, added or removed. |
 | **Create scenarios in an AI chat** | experimental, off by default — see [Creating scenarios in an AI chat](#creating-scenarios-in-an-ai-chat). |
+| **Cue: Feed & Follow** | off by default, under *Feed reader*. Adds Cue: Feed & Follow, the feed reader that comes with Cue: React & Act, as an app of its own for your feeds and websites — see [Cue: Feed & Follow](#cue-feed--follow). Turning it off closes it and clears its cache; its sources and tabs stay. |
 
 There is no font setting on purpose: Cue: React & Act draws its text in Google Sans Flex — a Pixel's
 own cut, with the bolder text rounded the way the system rounds it, the bundled copy of the same
@@ -624,6 +628,7 @@ could open another site than the one the link seems to name.
 | **Place** | *Remember the place*, *Show the remembered place* | *Remember the place* looks for where the phone is after the tap — for up to 30 seconds, on screen, never in the background — and saves it for the scenarios that wait for *A place is remembered*; if none waits, nothing is saved and it says so. It needs the precise location, asked at the first tap. *Show the remembered place* opens it in the maps app |
 | **Mac** | *Lock the Mac* | locks the screen of the Mac you paired through the [Mac bridge](#mac-bridge), and is offered only while one is paired. A button that only locks the Mac follows it: a laptop while the Mac is nearby and unlocked, a greyed-out lock once it is locked, and a greyed-out crossed laptop while the Mac is away or has not reported its screen yet — greyed out, a tap does nothing. A button that does more than that is never greyed out and runs all its actions. A tap that cannot reach the Mac says why |
 | **Vault** | *Unlock / lock the vault*, *Unlock the vault*, *Lock the vault* | unlock and lock the [vault](#vault). *Unlock / lock the vault* is a toggle: on an unlocked vault a tap locks it, otherwise it does what *Unlock the vault* does. *Unlock the vault* asks for your fingerprint, face or screen lock and then, unless you turned that off, opens the vault in the file manager; on a vault that is already unlocked, a tap just opens it there. A button that does nothing but one of the three shows the vault's state — a folder with a closed lock while it is locked, with an open one in the accent colour while it is unlocked — and is never greyed out. A tap the home screen cannot finish — no vault set up, the master password needed, the file to be chosen again, a file that cannot be opened — opens the vault's settings, which say what is missing |
+| **Cue: Feed & Follow** | *Open Cue: Feed & Follow* | opens [Cue: Feed & Follow](#cue-feed--follow), the reader, as you left it, an article you had open included. It is offered only while the reader is switched on; a tile that carries it while the reader is off only says so |
 | **Panels** | *Volume panel*, *Internet panel*, *Wi-Fi panel*, *NFC panel*, *System settings* | the system's own panels and settings |
 
 **What "Do Not Disturb (Cue:)" is.** Since Android 15 no app can switch the system's Do Not Disturb
@@ -1432,6 +1437,237 @@ copy is deleted when the vault locks. When the file's size is known up front, An
 aside before the copy starts, and to make it may clear other apps' caches — files they download or
 build again when they need them. Without that much room, the vault says *There is not enough free
 storage space on the phone to open the vault*.
+
+---
+
+## Cue: Feed & Follow
+
+Cue: Feed & Follow — the reader, for short — is the feed reader that comes with Cue: React & Act, an
+app of its own inside the launcher. Its first tab, **Articles**, gathers the articles of every RSS
+or Atom feed you add into one list — each with its title, summary, picture and source — and a tap
+opens the article in your browser. Beside it, **website tabs** each hold one website you add, shown
+whole and without an address bar: a results page that has no feed, say. The reader fetches only
+while you have it open, and nothing of it runs in the background. It guesses nothing either: it
+reads the feeds you give it or the ones a website lists itself, and suggests none.
+
+### Switching the reader on
+
+The reader is off until you turn on **Cue: Feed & Follow** in *Launcher settings → Appearance &
+features*, under *Feed reader*. It then shows up as an app with an icon of its own — in the drawer
+and its search, where it can be hidden like any app, and in any other launcher — and goes wherever
+an app goes: the home screen, either dock, a folder. The system action
+[*Open Cue: Feed & Follow*](#system-actions), on the right-to-left swipe or a tile's button, opens
+it too. It comes back the way you left it, an open article included, and so does its card in the
+recent apps.
+
+A fresh start opens on Articles. The tab bar along the bottom holds **Articles**, then the website
+tabs, and **+** to add one. The open tab shows its name beside its icon, the others only their
+icons. Tap a tab to switch to it; a tap on Articles while it is open scrolls back to the top.
+Sideways swipes belong to the cards and the websites, not to the tab bar.
+
+### Sources
+
+A source is one feed. Add the first one from the empty Articles list, *No sources yet*, and later
+ones from **⋮ → Sources** with **Add a source**. Type the address, or tap **Paste**, and then
+**Continue**:
+
+- **A feed's address** — RSS 2.0, Atom or RSS 1.0 — shows the feed's name and its three newest
+  titles under *Latest articles*, and **Add** adds it.
+- **A website's address** works when the site lists its feeds in its pages, as most news sites do. A
+  single feed is shown right away; several come as a list to pick from — *This site lists 4 feeds.
+  Pick one.*
+- **A website that lists none** says *This site lists no feed.*, and offers **Add as a tab**, which
+  shows the website itself in a [tab](#website-tabs), or **Try another address**.
+
+Nothing else is tried: the reader never guesses at addresses such as `/feed` or `/rss`. An address
+typed without `https://` gets it, and `http://` becomes `https://`; a feed that answers only over
+plain `http` cannot be added, and neither can an address with a user name or password in it or one
+on your home network — a router, a NAS or `localhost`. A new source brings its 20 newest articles;
+whatever else its feed lists at that moment counts as already seen and never shows. The reader holds
+up to 500 sources.
+
+**Sources** lists them in the order you added them, each with its icon, name and address and how its
+last loading went: *Not loaded yet*, *Loaded 5 min ago*, or a problem in red — *The server could not
+be reached.*, *The server answered 404.* and the like. *Loaded in part* is a feed that broke off or
+is broken inside: the articles before the fault are there. A source that says *The feed is gone: the
+server answered 410. A pull tries it again.* is skipped when the reader opens, and only pulling the
+list down tries it again. A server that asks for a pause — *The server asked to wait until 14:05.* —
+is left alone until then, a day at most. Tap a source for **Rename**, which gives it a name of your
+own that the feed no longer overwrites (an empty name brings back the feed's), or **Remove**, which
+asks first and takes the source's articles along, except those another source lists too.
+
+Every source and tab shows its website's icon, fetched the first time it is on the screen and
+renewed every week; until then, and for a website without one, it shows the first letter of the
+website's address.
+
+### Reading
+
+At the top of Articles the bar says how many articles of the source you picked are unread — *118
+unread*, or *Nothing unread* — and its large title shrinks into a slim bar as you scroll. Under it
+runs a row of **source chips**: **All** first, then your sources in the order of Sources, each with
+its icon and its number of unread articles (*999+* past that). The chip you tap also shows the
+source's name, and the list narrows to that source; **All** brings every source back, and its number
+counts each article once, even one that two of your sources list. A source with nothing unread shows
+only its icon. Past twelve sources the row ends with **More**, which opens *Choose a source*, every
+source with its number; one picked there shows up right after **All**. The row scrolls sideways when
+it does not fit, and a screen reader hears each chip as one choice among several, with the source's
+name and number, also while the chip shows only its icon. With the phone on its side the bar stays
+slim, with the chips in it, so more of the list fits.
+
+The list comes in **days**, by the day each article came out; an article whose feed gives no date
+belongs to the day the reader first saw it. Each day starts with a header — *Today*, *Yesterday* or
+the weekday, with the date — which stays at the top while you scroll through that day, and which a
+screen reader treats as a heading. While the day still holds something unread, the header's ✓✓ icon
+**marks the day read**: every unread article of that day and of the source you picked, also those
+further down, and *Day marked as read* with **Undo** brings back the whole batch.
+
+While the phone is upright, a day can have one **big card**: the first of its articles, in the
+list's order, whose picture is at least 560 pixels wide — of the source you picked, if you picked
+one — with the picture across the whole card above the title; it keeps its place in the list. The
+day's other articles, and every article with the phone on its side, are rows: the title in up to
+three lines, the summary in up to two, then the source's icon and name and the time the article came
+out, as your phone shows the time, with the picture, if any, at the side. Most feeds do not say how
+large their pictures are, so the reader measures each picture the first time it shows it: an article
+can become a big card at a later loading, but a card never changes size while you look at it.
+
+A summary that every article of a feed repeats — just *Comments*, say — is left out, and so is one
+that only repeats the title.
+
+- **Tap** a card to open the article in a Custom Tab of your default browser — the browser's page,
+  inside the reader, in the reader's colours — and back or ✕ returns to the same place in the list.
+  The article now counts as read. A browser without Custom Tabs opens it as a page of its own; a
+  card whose article has no web address has no tap at all.
+- **Swipe** a card either way to mark it read or unread without opening it, and **Undo** in the
+  message that follows takes it back. Under the card is only an icon; when it grows and the phone
+  gives a short buzz, letting go switches the card.
+- **Long-press** a card for **Share**, **Copy link**, **Open in browser** and **Mark as read** or
+  **Mark as unread**. The card stays lifted and the menu opens below or above it, never over it.
+  With a screen reader, each card offers the same as actions of its own.
+- **Mark all as read**, at the end of the list and in **⋮**, marks every unread article the list
+  holds — of every source, or of the one you picked — not only those on the screen, and **Undo**
+  brings back exactly that batch.
+
+A read article stays where it was, only quieter — a dimmer card, its title no longer bold, its
+picture and icon faded and a ✓ by its time — so the list never reshuffles under your finger, and a
+big card stays big. The next loading moves it to **Read today**: the clock icon at the top (*Read
+today* to a screen reader) opens *Read*, which holds what you read today, by days too but without
+big cards or ✓✓, and empties at midnight, as its *Gone at midnight* says. There you can open an
+article again, or swipe it back to unread; the arrow or back returns to the unread list. Once an
+article has left Read, it never comes back as new while its feed still lists it. An article that two
+of your sources list under the same address shows once, under the source you added first, while an
+item a feed repeats every day under the same address and title — a daily briefing, say — shows anew
+each day.
+
+**⋮** holds the sort — *Show newest first* or *Show oldest first*; oldest first is the default, so
+today comes last — then **Mark all as read** and **Sources**, and **Clear website data** once you
+have a website tab. The reader remembers the source you picked, the view and the sort.
+
+**Loading** happens when you open the reader after at least a minute away and when you pull the list
+down — never in the background and never on a timer. Coming back from anything the reader opened
+over itself — an article, *Open in browser*, *Share*, a link a website tab handed to another app, or
+picking a file — loads nothing within half an hour. Feeds asked in the last five minutes are not
+asked again when you open the reader; a pull asks every feed except those asked within the last half
+minute. Each loading first moves the read articles to Read and then adds the new ones as the feeds
+answer. When new articles land out of sight, the list stays where it is, and a pill at the bottom
+such as *↓ 12 new* takes you to the first of them; it moves up while a message shows. A feed that
+fails leaves the others alone: one short message says how many did, *2 sources failed to load*, and
+Sources says why. Without a connection nothing is loaded or moved, and the reader says *No
+connection. The list stays as it is.* When everything is read, the list says *Everything is read*
+and *Pull down to load new articles.*
+
+Each source keeps at most 200 unread articles: when a loading brings more, the oldest beyond that go
+without passing through Read, and they do not come back.
+
+### Website tabs
+
+**+** in the tab bar asks for a website's address — type it or tap **Paste**, then **Add** — with
+the same rule as a source's: `https://` is added, and `http://` becomes `https://`. The tab opens at
+once, named by the website's domain, with the website's icon. An address that another tab already
+has opens that tab instead. The reader holds up to 50 tabs; when they do not fit, the bar scrolls.
+
+A website tab shows the website and nothing else: no address bar and no buttons, only a thin line of
+progress while a page loads, and the page ends above the tab bar. Links open inside the tab, also to
+other websites, and so does one meant for a new window; a link into another app — a phone number, a
+map — opens that app, and only when you tap it. Back goes back through the website's pages, and on
+the first one leaves the reader. Turning the phone keeps the page as it is; leaving the reader and
+coming back loads the page you were on again, with its history, as far as the phone can keep it (see
+[Known limits](#known-limits)). Switching to another tab and back loads the website from the tab's
+address again, and so does a tap on the open tab. The keyboard makes the page shorter rather than
+cover the field you type in, and full-screen video works.
+
+Long-press a tab for a header with its name and address, then **Reload**, **Open in browser**,
+**Edit tab**, **Move left**, **Move right** and **Remove**. The bar shows a tab's own name when you
+gave it one, or else the website's domain without `www.` — `example.com` for `www.example.com` — and
+a screen reader hears that name first and then the page's title. **Edit tab** has two fields:
+**Name**, where an empty field shows the domain again, and **Address**. A new name alone changes
+nothing on the page; a new address loads the new website and keeps the name.
+
+When a page does not load, the reader shows a screen of its own with **Try again**: *No connection*,
+*The page did not load*, or *The page stopped working* when the website's page crashed. A link to a
+plain `http` address is first tried over `https`. When that comes back to `http`, or a page would
+send a request over plain `http` — a form that sends what you typed to an insecure address, say — it
+is stopped before anything leaves the phone, and *This page is not secure* offers **Back**. A
+website never gets the camera, the microphone or your location, and cannot ask you to upload a file.
+The reader downloads nothing either: a download says *The reader does not download files. The
+browser can.*, with **Open in browser**.
+
+**Website data.** Logins, cookie consents and whatever else a website keeps stay on the phone, so
+you stay signed in, and are the reader's own, apart from those of your browser. **⋮ → Clear website
+data** on Articles deletes all of it for every tab, after asking; the tabs themselves stay.
+**Remove** deletes the data of its tab's website too — of the whole website, so for
+`www.example.com` everything of `example.com` — unless another tab is on the same website, and the
+question before it says which it will be. **Edit tab** does the same to the old website when the new
+address is on another one. A phone whose WebView cannot delete a single website's data keeps it
+until *Clear website data*, and the question says so.
+
+### Importing and exporting OPML
+
+OPML is the file other feed readers export their list of feeds as. **⋮** on Sources has **Import
+OPML** and **Export OPML**, and the empty Articles list offers the import too.
+
+- **Import** adds sources and never removes any. It takes every feed in the file, however deep in
+  folders, and first shows how many it adds, how many you have already and how many cannot be used —
+  only `https` addresses are read, with `http` turned into `https` as when you add one — and then
+  **Import**. A source keeps the file's name for it until its feed sends one of its own. The new
+  sources load at once, each with its 20 newest articles.
+- **Export** writes all your sources into one OPML 2.0 file, `feed-and-follow-sources.opml`, under
+  the names the reader shows, for any other feed reader to import.
+
+Website tabs are not part of OPML; they travel in the launcher's [backup](#the-backups-tab).
+
+### Switching the reader off
+
+Turning **Cue: Feed & Follow** off in the settings closes the reader, an open article with it, and
+deletes its cache: the articles' pictures and the websites' stored copies of their pages. Its
+sources, tabs and articles, what you read and the websites' logins all stay, and are back when you
+turn it on again; so are its icons, which leave the home screen and the docks meanwhile and return
+to their places. While the reader is off, a tile or a swipe with *Open Cue: Feed & Follow* only says
+*Cue: Feed & Follow is off. Turn it on in Launcher settings.*
+
+### Known limits
+
+- **Nothing loads in the background.** A feed lists only its latest few dozen articles, so when you
+  leave the reader closed for days, the older articles of a busy website may be gone from its feed
+  before the reader sees them. The 20 articles a new source brings and the 200 unread a source keeps
+  are limits of the same kind.
+- **Google sign-in does not work in a website tab.** Google refuses it inside an app's embedded
+  browser, so a website that signs you in with Google can only be used signed out there.
+- **OPML has no folders here.** The reader has none, so an import flattens them and an export writes
+  none.
+- **Website tabs and `http`.** A website tab is added without asking the website anything, so an
+  `http`-only website gets its tab too, which then shows *The page did not load* or *This page is
+  not secure*. A tab may point at a website on your home network, but it loads only when you have
+  already allowed the **Local network** permission for Home Assistant, the Mac bridge or a TV — the
+  reader never asks for it — and the reader fetches no icon or name from it.
+- **A website tab loads again after a while away.** Once a website tab has been open, the reader
+  closes completely a few seconds after you leave it, and so it does after the screen has been off a
+  while. Coming back then loads the tab again: the page you were on, with its history, where the
+  phone's WebView can keep it and the history is not too long, otherwise the tab's own address.
+- **Some pictures stay empty.** The reader does not download a picture larger than 4 MB, so a feed
+  that hands out full-size photos can show an article without its picture, and without a big card.
+- **Big cards depend on the pictures.** A feed whose pictures are narrower than 560 pixels — small
+  thumbnails, say — never gets a big card, and one that does not state their size gets big cards
+  only from the loading after the reader first showed them.
 
 ---
 
@@ -2348,14 +2584,14 @@ watch, a tap on the widget asks you to unlock the watch before the app opens.
   `google.navigation:` link and *Show the remembered place* start walking directions on the wrist.
   Anything the watch cannot open goes to the phone's screen, as below.
 - **What needs the phone's screen** — the quick settings panels, the system settings, the TV remote,
-  an app's shortcut or screen, an app in the work profile — opens on the phone: the watch shows
-  *Check your phone*, the phone's screen turns on and the action runs there. On a locked phone the
-  unlock prompt comes up first and the action runs once you unlock; if you do not unlock while the
-  prompt shows, and within a minute of the tap at the latest, nothing runs. The phone does not say
-  so: Android shows the launcher's messages only while the launcher is on the screen, and here the
-  lock screen stays in front — so if nothing happened, tap the icon again. The watch hands the phone
-  a link for it that works once and only for a minute, so a link left over from an earlier tap does
-  nothing.
+  *Open Cue: Feed & Follow*, an app's shortcut or screen, an app in the work profile — opens on the
+  phone: the watch shows *Check your phone*, the phone's screen turns on and the action runs there.
+  On a locked phone the unlock prompt comes up first and the action runs once you unlock; if you do
+  not unlock while the prompt shows, and within a minute of the tap at the latest, nothing runs. The
+  phone does not say so: Android shows the launcher's messages only while the launcher is on the
+  screen, and here the lock screen stays in front — so if nothing happened, tap the icon again. The
+  watch hands the phone a link for it that works once and only for a minute, so a link left over
+  from an earlier tap does nothing.
 - **An action that asks you to confirm** — a Home Assistant action with confirmation — asks on the
   watch: *Open gate?* under the scenario's name. Pinch twice with your thumb and index finger to
   confirm, or turn your wrist away and back to cancel; on a watch that does not detect these
@@ -2535,15 +2771,31 @@ app on the watch, when the watch connects to the phone again, or when **Watch** 
 ### The Backups tab
 
 *Launcher settings → Backups* exports **the whole configuration** — scenarios, the home screen, both
-docks, the widget page and every setting, for moving to a new phone — or **only the scenarios**, in
-a form another phone can read. **Restore** takes either kind of file and shows what it holds before
-anything changes. A single scenario is exported from its menu in the scenario list, and *⋮ → Import*
-on the *Scenarios* tab adds scenarios from a file.
+docks, the widget page, every setting and the reader's sources and tabs, for moving to a new phone —
+or **only the scenarios**, in a form another phone can read. **Restore** takes either kind of file
+and shows what it holds before anything changes. A single scenario is exported from its menu in the
+scenario list, and *⋮ → Import* on the *Scenarios* tab adds scenarios from a file.
 
 Restoring a whole configuration **replaces** the home screen, the docks, the widget page, the
 appearance, the gestures, the hidden apps and the media widget's player; scenarios are only ever
 **added** alongside the ones you have, never overwritten. The preview names everything that will
 change, and of the hidden apps and the icons kept native it gives the number.
+
+The part of [Cue: Feed & Follow](#cue-feed--follow), the reader, holds whether the reader is
+switched on, its sources — each feed's address and name, the name you gave it with *Rename* and its
+website — and its website tabs, each with its address and the name you gave it with *Edit tab*, in
+the order of the tab bar. It holds no articles, nothing of what you read, no icons, logins or
+website data, nor the sort, the view and the picked source. Restoring it **replaces** the reader's
+sources and tabs with the file's and switches the reader on or off as the file says; a file that
+does not say keeps the switch, and the preview reads *Switch unchanged, with …*. A source the reader
+already has keeps its articles and what you read of them; a new one joins the list after those and
+brings its 20 newest articles the first time you open the reader, since a restore downloads nothing.
+A tab takes the name the file gives it, or loses yours when the file gives none; the preview shows
+each name after the tab's address. A tab the file does not have is removed, with its website's data
+and logins unless another tab is on the same website, and the preview says so first. A file without
+the reader's part — a scenarios-only export or a shared set — leaves the reader as it is. Should the
+reader not answer, everything else is restored and the message says the reader stayed as it was; an
+export then saves the backup without the reader and says so.
 
 ### Placeholders and portability
 
@@ -2559,7 +2811,8 @@ or *Vault unlocked* condition travels with its scenario. Everything else is expo
 is worth a look before you share a file: scenario names, the apps a notification condition listens
 to and the text it looks for, Home Assistant entity ids and service data, links (a `tel:` link
 carries the number), app shortcut ids (a messaging app's shortcut often names a contact), and — in a
-whole configuration — the home screen layout, folder names and the list of hidden apps.
+whole configuration — the home screen layout, folder names, the list of hidden apps and the
+addresses of the reader's feeds and website tabs, where some feeds carry a personal key of yours.
 
 A file can come from anywhere, so the launcher takes it only when an app hands it over with access
 granted, never as a `file:` path or from a web page. A file that overdoes it — a value longer than
@@ -2592,9 +2845,10 @@ that needs it — and never before the launcher has said what it reads and what 
 button that asks, or in a short dialog with **Allow** (or a button to the settings screen it needs)
 and **Not now**. *Not now* leaves that feature off and does not ask again until you reach for it
 again. Nothing leaves the phone except the calls to your own Home Assistant, what the Mac bridge
-sends to your own paired Mac, what the TV screen sends to your own paired TVs
-([PRIVACY.md](PRIVACY.md) lists what each carries) and what you hand to another app yourself — a
-shared scenario, an exported file, the description for an AI chat.
+sends to your own paired Mac, what the TV screen sends to your own paired TVs, what the reader
+fetches from the feeds and websites you add to it, the Safe Browsing checks WebView makes with
+Google while a website tab is in use ([PRIVACY.md](PRIVACY.md) lists what each carries) and what you
+hand to another app yourself — a shared scenario, an exported file, the description for an AI chat.
 
 Some access has no dialog at all — notification access, Do Not Disturb access, location services —
 only a screen in the system settings. Wherever Cue: React & Act finds such access missing, it offers
@@ -2617,19 +2871,20 @@ launcher picks it up the next time you return to the home screen.
 | **Notification access** | you add a *Notification from an app*, *Notification ended* or *Something is playing* condition or a tile that ends when a notification arrives, put the media widget in a tile, tap a media widget without access, switch on notification count badges, or pair a Mac (the Mac bridge screen offers it) | those conditions never fire, a tile waiting for a notification stays until its limit or until you close it, icons carry no badges, and the media widget says it has no access, with its buttons greyed out. A sample notification for pulling a value can still be typed by hand. The Mac shows none of the phone's notifications. Home Assistant events are not affected |
 | **Do Not Disturb access** | you pick *Turn Do Not Disturb on* or *off* in the builder, or tap a tile whose sound action was refused for it | that action explains what is missing and offers the settings screen; the other actions on the same tile still run |
 | **Default home app** (a role, not a permission) | never — you choose it at the first start or in the system settings | Android lets only the current home app read app shortcuts, so those sections of the action sheet stay empty with a note, and long-pressing an icon offers no shortcuts. Everything else works |
-| **Local network** | your Home Assistant address is a local one and you did not pick the instance in *Find my Home Assistant*, you pair a Mac, or you open [TVs](#tvs) | since Android 17 a local address cannot be reached without it: everything goes to the away address, and the launcher says why. Picking the instance in the system picker needs no permission. A Nabu Casa or other public address is unaffected. The Mac bridge cannot pair; a paired phone reaches the Mac over Bluetooth only, and the bridge screen says why when that does not work either. A TV can be neither paired nor reached; edits to a paired one wait on the phone |
+| **Local network** | your Home Assistant address is a local one and you did not pick the instance in *Find my Home Assistant*, you pair a Mac, or you open [TVs](#tvs) | since Android 17 a local address cannot be reached without it: everything goes to the away address, and the launcher says why. Picking the instance in the system picker needs no permission. A Nabu Casa or other public address is unaffected. The Mac bridge cannot pair; a paired phone reaches the Mac over Bluetooth only, and the bridge screen says why when that does not work either. A TV can be neither paired nor reached; edits to a paired one wait on the phone. The reader never asks for it: a website tab on a local address loads only once it was allowed for one of these |
 | **Camera** | you tap *Scan the code* while adding a [TV](#tvs) | the TV's code is typed in instead, which pairs the same way |
-| **Internet** | never — granted at install, no dialog | used only to talk to Home Assistant, to your paired Mac and to your paired TVs. Without an address and a sign-in, Home Assistant actions and states do not work; events still do, since they do not use it |
+| **Internet** | never — granted at install, no dialog | used only to talk to Home Assistant, to your paired Mac and to your paired TVs, and by the reader for the feeds and websites you add. Without an address and a sign-in, Home Assistant actions and states do not work; events still do, since they do not use it |
 
 No permission is needed for the launcher itself, the static area, the app search, app widgets, the
 next alarm on the clock, or for the time, alarm, charging, headphones and ringer conditions, nor for
-creating scenarios in an AI chat or for the [vault](#vault), which reads only the one file you pick
-in Android's file picker. Three more are granted at install without a dialog: **biometric prompt**
-(to ask the system for a confirmation and get back only yes or no, and to let the vault's key out of
-Android's Keystore), **network state** (to know which network the phone is on) and **expand status
-bar** (for the swipe that opens the notifications). The Mac bridge adds three of the same kind,
-which let Android watch for the paired Mac and let the launcher work with it in the background while
-it is near; none of them does anything until a Mac is paired.
+creating scenarios in an AI chat, for the [vault](#vault), which reads only the one file you pick in
+Android's file picker, or for the reader, [Cue: Feed & Follow](#cue-feed--follow). Three more are
+granted at install without a dialog: **biometric prompt** (to ask the system for a confirmation and
+get back only yes or no, and to let the vault's key out of Android's Keystore), **network state**
+(to know which network the phone is on) and **expand status bar** (for the swipe that opens the
+notifications). The Mac bridge adds three of the same kind, which let Android watch for the paired
+Mac and let the launcher work with it in the background while it is near; none of them does anything
+until a Mac is paired.
 
 Creating scenarios in an AI chat needs only two entries in the manifest: one that lets the launcher
 see which apps can be the default assistant, next to the Gemini app the drawer's *Ask AI* row
@@ -2675,6 +2930,11 @@ the home screen or an app reaches into the vault. While it is unlocked, Android 
 when the file manager or a file picker shows the vault or opens a file from it, and only then.
 Locked, or never set up, the vault is switched off, and Android does not even list it.
 
+The reader, [Cue: Feed & Follow](#cue-feed--follow), adds no background work either. It loads only
+while it is on the screen and keeps nothing open once you leave it; after a website tab, it closes
+completely a few seconds later. Away from its screen it wakes only for a moment, when a backup is
+made or restored and when you switch it off.
+
 [TVs](#tvs) add nothing in the background either: the phone talks to a TV only while you have the
 TVs screen open, and closes the connection as soon as you leave it; edits wait on the phone until
 you open it again.
@@ -2716,7 +2976,8 @@ with the phone, which keeps one connected for its notification dots.
 
 - [PRIVACY.md](PRIVACY.md) is the privacy policy: what the app reads, what it stores on the phone,
   and the only places it sends anything to — your own Home Assistant, your own paired Mac, your own
-  paired TVs and your own paired watch.
+  paired TVs, your own paired watch and the feeds and websites you add to the reader, Cue: Feed &
+  Follow.
 - [SECURITY.md](SECURITY.md) explains how to report a vulnerability privately and sums up what the
   launcher protects against and what it does not. Please do not report a vulnerability in a public
   issue.
@@ -2753,9 +3014,10 @@ the installation when Android asks. Then make Cue: React & Act the default home 
 to, or later in *Settings → Apps → Default apps → Home app*.
 
 **Updates.** A newer APK installs over the old one and keeps all its data. Cue: React & Act does not
-check for updates itself — it connects to nothing but your own Home Assistant and Mac — so install
-the next release by hand or let an app such as [Obtainium](https://obtainium.imranr.dev/) watch the
-GitHub releases for you.
+check for updates itself — it connects to nothing but your own Home Assistant and Mac, what you add
+to the reader and, while a website tab is in use, Google's Safe Browsing — so install the next
+release by hand or let an app such as [Obtainium](https://obtainium.imranr.dev/) watch the GitHub
+releases for you.
 
 **The Mac apps.** Cue: Relay & Reply, the Mac's half of the [Mac bridge](#mac-bridge), is published
 in its own repository: get it from its
@@ -2806,8 +3068,11 @@ down so it does not have to be worked out again.
 - The vault: an encrypted file of your own on Google Drive, opened read-only on the phone with the
   fingerprint or the screen lock and shown in the file manager, locked again by itself, with the Mac
   app in its own repository, [cue-vault](https://github.com/jaroslav-sazma/cue-vault).
-- The TV launcher, described under [On a TV](#on-a-tv), with its [scenes](#scenes) and their
-  editor on the phone under [TVs](#tvs).
+- Cue: Feed & Follow, the reader: the articles of your RSS and Atom feeds in one list, opened in
+  your browser, and websites in tabs of their own, loaded only while you look, with OPML import and
+  export.
+- The TV launcher, described under [On a TV](#on-a-tv), with its [scenes](#scenes) and their editor
+  on the phone under [TVs](#tvs).
 - The watch app: the Cue: widget and the list of scenarios on a Wear OS watch, taps run on the
   phone, Home Assistant states kept current in the app, the place remembered from the wrist and the
   Cue: Watch face — see [On a watch](#on-a-watch).

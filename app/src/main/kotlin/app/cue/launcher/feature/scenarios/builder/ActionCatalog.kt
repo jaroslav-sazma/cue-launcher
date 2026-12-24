@@ -23,7 +23,7 @@ val ACTION_CATALOG: List<ActionChoice> = listOf(
     ActionChoice.URI,
 )
 
-enum class SystemActionSection { SOUND, DEVICE, PLACE, MAC, VAULT, PANELS }
+enum class SystemActionSection { SOUND, DEVICE, PLACE, MAC, VAULT, READER, PANELS }
 
 data class SystemActionGroup(val section: SystemActionSection, val actions: List<SystemActionType>)
 
@@ -41,6 +41,7 @@ val SYSTEM_ACTION_CATALOG: List<SystemActionType> = listOf(
     SystemActionType.VAULT_TOGGLE,
     SystemActionType.VAULT_UNLOCK,
     SystemActionType.VAULT_LOCK,
+    SystemActionType.OPEN_READER,
     SystemActionType.PANEL_VOLUME,
     SystemActionType.PANEL_INTERNET,
     SystemActionType.PANEL_WIFI,
@@ -74,6 +75,8 @@ fun systemActionSection(action: SystemActionType): SystemActionSection = when (a
     SystemActionType.VAULT_UNLOCK,
     SystemActionType.VAULT_LOCK,
     -> SystemActionSection.VAULT
+
+    SystemActionType.OPEN_READER -> SystemActionSection.READER
 
     SystemActionType.PANEL_VOLUME,
     SystemActionType.PANEL_INTERNET,

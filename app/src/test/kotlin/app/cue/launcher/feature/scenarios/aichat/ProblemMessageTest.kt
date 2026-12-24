@@ -4,6 +4,7 @@ import app.cue.launcher.R
 import app.cue.launcher.data.aichat.CandidateProblem
 import app.cue.launcher.data.aichat.GroundingProblem
 import app.cue.launcher.data.scenario.ScenarioDefect
+import app.cue.launcher.data.scenario.SystemActionType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -59,6 +60,10 @@ class ProblemMessageTest {
                 ProblemMessage(R.string.ai_chat_problem_service, "light.blink"),
             GroundingProblem.HaServiceTakesNoEntity("scene.reload", "scene.evening") to
                 ProblemMessage(R.string.ai_chat_problem_service_no_entity, "scene.reload", "scene.evening"),
+            GroundingProblem.UnavailableSystemAction(SystemActionType.TV_REMOTE) to
+                ProblemMessage(R.string.ai_chat_problem_system_action, "tv_remote"),
+            GroundingProblem.UnavailableSystemAction(SystemActionType.OPEN_READER) to
+                ProblemMessage(R.string.ai_chat_problem_reader_off, "open_reader"),
         )
 
         expected.forEach { (problem, message) ->

@@ -10,6 +10,7 @@
 #   scripts/background-audit.sh [seconds] [--with-listener] [--vault-unlocked] [--watch] [--serial=SERIAL]
 #   scripts/background-audit.sh --tv [seconds] [--with-listener] [--switches-on] [--serial=SERIAL]
 #   scripts/background-audit.sh --watch-app [seconds] --serial=SERIAL
+#   scripts/background-audit.sh --reader [seconds] [--serial=SERIAL]
 #
 # --serial picks the device when more than one is connected, a phone and a TV emulator side by side;
 # ANDROID_SERIAL does the same, and with neither set the run stops rather than guess.
@@ -58,6 +59,20 @@
 # phone may put a content meanwhile, which wakes the listener and may start a new process: that is
 # reported, not failed.
 #
+# --reader audits the reader's own process, app.cue.launcher.debug:reader, which must be
+# switched on in Appearance & features first. The reader is opened as its icon opens it, given a few
+# seconds to load, and left with Home; after the wait its process is either gone — once a website tab
+# ran in it, it ends itself eight seconds after its screen stopped — or the same cached process that
+# does nothing: no WebView loaded in it (no Chromium in its maps), no binding to another app's service
+# such as a renderer or the browser's Custom Tabs, nor to one of the app's own, no registered receiver,
+# no service of the app running in it, no established TCP connection, no thread running in three
+# samples a second apart and next to no CPU time. A process that was not there before the wait and is
+# after it started while nothing of the reader was on screen, which fails the run. Then the launcher
+# reads a backup export as Backups does, through BackupExportProbeReceiver, a debug-only receiver that
+# writes nothing; the reader's bridge starts its process for that if it is not running, and after the
+# same wait the process is held to the same rule. The launcher's own process is not audited in this
+# mode.
+#
 # On the phone the TV screen connects to paired TVs only while it is shown: after the run no socket of
 # the package may reach the port of a TV it knows, and the code scanner's thread must be gone.
 set -euo pipefail
@@ -69,6 +84,7 @@ TV=false
 SWITCHES_ON=false
 WATCH=false
 WATCH_APP=false
+READER=false
 # 100 Hz clock ticks; a launcher at rest costs well under a tick per second.
 TICKS_PER_MINUTE=30
 
@@ -80,10 +96,11 @@ for arg in "$@"; do
         --switches-on) SWITCHES_ON=true ;;
         --watch) WATCH=true ;;
         --watch-app) WATCH_APP=true ;;
+        --reader) READER=true ;;
         --serial=*) export ANDROID_SERIAL=${arg#--serial=} ;;
         --*)
             echo "Unknown option $arg (the serial is given as --serial=SERIAL)" >&2
-            echo "Usage: $0 [--tv|--watch-app] [seconds] [--with-listener] [--vault-unlocked] [--watch] [--switches-on] [--serial=SERIAL]" >&2
+            echo "Usage: $0 [--tv|--watch-app|--reader] [seconds] [--with-listener] [--vault-unlocked] [--watch] [--switches-on] [--serial=SERIAL]" >&2
             exit 2
             ;;
         *) SECONDS_AWAY=$arg ;;
@@ -100,6 +117,10 @@ if $WATCH && $TV; then
 fi
 if $WATCH_APP && { $TV || $WATCH || $WITH_LISTENER || $VAULT_UNLOCKED || $SWITCHES_ON; }; then
     echo "--watch-app audits the watch app alone and takes only seconds and --serial" >&2
+    exit 2
+fi
+if $READER && { $TV || $WATCH || $WATCH_APP || $WITH_LISTENER || $VAULT_UNLOCKED || $SWITCHES_ON; }; then
+    echo "--reader audits the reader's process alone and takes only seconds and --serial" >&2
     exit 2
 fi
 if $WATCH_APP && [ -z "${ANDROID_SERIAL:-}" ]; then
@@ -195,6 +216,146 @@ if $WATCH_APP; then
     wakelocks=$(adb shell dumpsys power | awk '/^Wake Locks:/ { on = 1; next } on && /^$/ { on = 0 } on' \
         | grep -cE "uid=${uid:-none}[^0-9]|$PACKAGE" || true)
     if [ "$wakelocks" = 0 ]; then report "wake locks" "ok    none"; else problem "wake locks" "$wakelocks"; fi
+    exit $fail
+fi
+
+if $READER; then
+    READER_ACTIVITY=app.cue.launcher.feature.reader.ReaderActivity
+    READER_PROCESS=$PACKAGE:reader
+    EXPORT_PROBE=$PACKAGE/app.cue.launcher.debug.backup.BackupExportProbeReceiver
+    # The switch enables the activity, which the manifest declares disabled.
+    switched_on=$(adb shell dumpsys package "$PACKAGE" | awk -v component="$READER_ACTIVITY" '
+        /enabledComponents:/ { on = 1; indent = match($0, /[^ ]/); next }
+        on && match($0, /[^ ]/) <= indent { on = 0 }
+        on && $1 == component { n++ }
+        END { print n + 0 }')
+    if [ "$switched_on" = 0 ]; then
+        echo "The reader is switched off; switch it on in Appearance & features first" >&2
+        exit 2
+    fi
+    reader_pid() { adb shell pidof "$READER_PROCESS" | tr -d '\r' || true; }
+    # Empty once the process is gone: one that ends while it is read is no reason to stop the run.
+    reader_ticks() { adb shell cat "/proc/$1/stat" 2>/dev/null | awk '{ print $14 + $15 }' || true; }
+    # After the wait: gone, or cached and idle. $1 names the step, $2 the pid before the wait and $3
+    # its CPU ticks then.
+    reader_idle() {
+        local step=$1 before=$2 start=$3 now state maps webview fds inodes established running
+        local connections outgoing own receivers services ticks spent
+        now=$(reader_pid)
+        if [ -z "$now" ]; then
+            report "$step: process" "ok    $([ -n "$before" ] && echo "gone (it ended itself)" || echo "none")"
+            return
+        fi
+        # A process that came up while nothing of the reader was on screen is a failure in itself; the
+        # rest is still checked, to tell what it does.
+        if [ -z "$before" ]; then
+            problem "$step: process" "started while away (pid $now)"
+            start=""
+        elif [ "$now" != "$before" ]; then
+            problem "$step: process" "started again ($before -> $now)"
+            start=""
+        fi
+        state=$(adb shell dumpsys activity p "$PACKAGE" | awk -v pid=" $now:" '
+            /Proc #[0-9]+:/ { on = index($0, pid) > 0; next }
+            on && /state: cur=/ { sub("cur=", "", $2); print $2; exit }')
+        if echo "$state" | grep -qxE 'CEM|CACT|CACR|CRE|LAST'; then
+            report "$step: process state" "ok    $state"
+        else
+            problem "$step: process state" "${state:-unknown} (expected a cached state)"
+        fi
+        # Every process maps the platform's WebView loader; only one that ran Chromium maps the
+        # WebView package itself. run-as is what reads another uid's maps, so its failure is no answer.
+        if ! maps=$(adb shell run-as "$PACKAGE" cat "/proc/$now/maps" 2>&1); then
+            problem "$step: WebView" "run-as could not read its maps: $(echo "$maps" | head -1)"
+        else
+            webview=$(echo "$maps" | grep -ciE 'com\.(google\.)?android\.webview|libmonochrome|trichrome' || true)
+            if [ "$webview" = 0 ]; then report "$step: WebView" "ok    not loaded"; else problem "$step: WebView" "loaded ($webview mappings)"; fi
+        fi
+        # Its bindings, as ConnectionRecord{hash u0 flags package/class:@hash}: to another app's service
+        # (a WebView renderer, the browser's Custom Tabs) or to one of the app's own.
+        connections=$(adb shell dumpsys activity p "$PACKAGE" | awk -v pid=" $now:" '
+            /\*APP\*/ { on = index($0, pid) > 0; conn = 0; next }
+            on && /^    Connections:/ { conn = 1; next }
+            on && conn && /^    [A-Za-z]/ { conn = 0 }
+            on && conn && /ConnectionRecord/')
+        outgoing=$(echo "$connections" | grep 'ConnectionRecord' | grep -cvF " $PACKAGE/" || true)
+        own=$(echo "$connections" | grep 'ConnectionRecord' | grep -cF " $PACKAGE/" || true)
+        if [ "$outgoing" = 0 ]; then report "$step: bindings to other apps" "ok    none"; else problem "$step: bindings to other apps" "$outgoing"; fi
+        if [ "$own" = 0 ]; then report "$step: bindings to own services" "ok    none"; else problem "$step: bindings to own services" "$own"; fi
+        receivers=$(adb shell dumpsys activity broadcasts | awk '/Registered Receivers:/,/Receiver Resolver Table:/' \
+            | awk -v pid=" $now " '/ReceiverList\{/ { on = index($0, pid) > 0; next } on && /Action:/ { print $2 }' | sort -u)
+        if [ -z "$receivers" ]; then report "$step: registered receivers" "ok    none"; else problem "$step: registered receivers" "$(echo "$receivers" | paste -sd ' ' -)"; fi
+        # The app's services that run in this process, by the ProcessRecord{hash pid:name/uid} each names.
+        services=$(adb shell dumpsys activity services "$PACKAGE" | awk -v pid=" $now:" '
+            /ServiceRecord\{/ { record = $0; sub(/.*ServiceRecord\{[^ ]* [^ ]* /, "", record); sub(/\}.*/, "", record); next }
+            /app=ProcessRecord\{/ && index($0, pid) > 0 && record != "" { print record; record = "" }' | sort -u)
+        if [ -z "$services" ]; then report "$step: services" "ok    none running"; else problem "$step: services" "$(echo "$services" | paste -sd ' ' -)"; fi
+        # Its sockets by inode, matched against the established ones (state 01, inode in column 10).
+        if ! fds=$(adb shell run-as "$PACKAGE" ls -l "/proc/$now/fd" 2>&1); then
+            problem "$step: TCP connections" "run-as could not list its descriptors: $(echo "$fds" | head -1)"
+        else
+            inodes=$(echo "$fds" | sed -n 's/.*socket:\[\([0-9]*\)\].*/\1/p' | sort -u | paste -sd' ' -)
+            established=$(adb shell cat /proc/net/tcp /proc/net/tcp6 | awk -v inodes=" $inodes " '$4 == "01" && index(inodes, " " $10 " ")' | wc -l | tr -d ' ')
+            if [ "$established" = 0 ]; then report "$step: TCP connections" "ok    none"; else problem "$step: TCP connections" "$established established"; fi
+        fi
+        # A thread running in each of three samples is at work; one sample alone may catch a wakeup.
+        # Each sample lists every thread as its tid, its state and its name, so only the same thread
+        # three times counts, not three of one name.
+        running=$(for sample in 1 2 3; do
+            adb shell "for t in /proc/$now/task/*; do echo \${t##*/} \$(sed 's/.*) //' \$t/stat | cut -d' ' -f1) \$(cat \$t/comm); done" 2>/dev/null || true
+            sleep 1
+        done | awk '$2 == "R" { n[$1]++; $2 = ""; name[$1] = $0 } END { for (t in n) if (n[t] == 3) print name[t] }' | paste -sd',' -)
+        if [ -z "$running" ]; then report "$step: threads at work" "ok    none"; else problem "$step: threads at work" "$running"; fi
+        if [ -n "$start" ]; then
+            ticks=$(reader_ticks "$now")
+            if [ -z "$ticks" ]; then
+                report "$step: cpu over ${SECONDS_AWAY}s" "ok    the process ended meanwhile"
+                return
+            fi
+            spent=$(( ticks - start ))
+            if [ "$spent" -le "$max_ticks" ]; then
+                report "$step: cpu over ${SECONDS_AWAY}s" "ok    $spent ticks"
+            else
+                problem "$step: cpu over ${SECONDS_AWAY}s" "$spent ticks (limit $max_ticks)"
+            fi
+        fi
+    }
+    # The pid and CPU ticks of the reader's process now, or two empty words without one.
+    reader_sample() {
+        local now
+        now=$(reader_pid)
+        if [ -n "$now" ]; then echo "$now $(reader_ticks "$now")"; else echo ""; fi
+    }
+    max_ticks=$(( TICKS_PER_MINUTE * SECONDS_AWAY / 60 ))
+    trap 'adb shell input keyevent KEYCODE_HOME' EXIT
+
+    adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
+        -n "$PACKAGE/$READER_ACTIVITY" -f 0x10200000 >/dev/null
+    sleep 8
+    adb shell input keyevent KEYCODE_HOME
+    sleep 1
+    # A Home pressed while the reader's window is still coming up can be lost; once more then.
+    if adb shell dumpsys activity activities | grep 'topResumedActivity=' | grep -q "$READER_ACTIVITY"; then
+        adb shell input keyevent KEYCODE_HOME
+    fi
+    # Past the self-exit's eight seconds and the render thread's teardown of the stopped window.
+    sleep 10
+    read -r pid start <<< "$(reader_sample)" || true
+    sleep "$SECONDS_AWAY"
+    reader_idle "after the reader" "${pid:-}" "${start:-}"
+
+    adb logcat -c
+    adb shell am broadcast -n "$EXPORT_PROBE" >/dev/null
+    sleep 4
+    exported=$(adb logcat -d -s CueBackupProbe | grep -o 'export read: .*' | tail -1 || true)
+    if [ -z "$exported" ]; then
+        problem "export" "no answer from BackupExportProbeReceiver"
+    else
+        report "export" "${exported#export read: }"
+    fi
+    read -r pid start <<< "$(reader_sample)" || true
+    sleep "$SECONDS_AWAY"
+    reader_idle "after the export" "${pid:-}" "${start:-}"
     exit $fail
 fi
 

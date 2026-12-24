@@ -203,6 +203,7 @@ fun watchRun(action: TapAction): WatchRun = when (action) {
         SystemActionType.PANEL_WIFI,
         SystemActionType.PANEL_NFC,
         SystemActionType.OPEN_SETTINGS,
+        SystemActionType.OPEN_READER,
         -> WatchRun.PHONE_SCREEN
 
         SystemActionType.VAULT_UNLOCK -> WatchRun.NEVER

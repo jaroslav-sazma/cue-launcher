@@ -147,13 +147,18 @@ internal suspend fun exportConfig(
     fallbackName: String,
 ): BackupWrite {
     val portable = portableScenarios(scenarios)
-    val text = ScenarioFormat.encodeConfig(portable, backup.read())
+    val export = backup.read()
+    val text = ScenarioFormat.encodeConfig(portable, export.config)
     if (!DocumentStore.writeText(context, uri, text)) {
         return BackupWrite(context.getString(R.string.scenarios_export_failed), failed = true)
     }
     val bytes = text.toByteArray(Charsets.UTF_8).size
+    val done = when {
+        export.readerLeftOut -> R.string.backup_export_config_reader_left_out
+        else -> R.string.backup_export_config_done
+    }
     return BackupWrite(
-        message = context.getString(R.string.backup_export_config_done),
+        message = context.getString(done),
         summary = BackupSummary(
             name = DocumentStore.displayName(context, uri) ?: fallbackName,
             scenarios = portable.size,

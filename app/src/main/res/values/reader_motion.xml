@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <integer name="reader_tab_enter_millis">400</integer>
+    <integer name="reader_tab_exit_millis">200</integer>
+</resources>

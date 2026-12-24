@@ -8,7 +8,10 @@ import org.junit.jupiter.api.Test
 
 class DrawerMemoryTest {
 
-    private val stamp = CatalogStamp(AppListStamp(changes = 1, sequence = 40, profiles = emptyList()), hidden = 2)
+    private val stamp = CatalogStamp(
+        AppListStamp(changes = 1, ownSwitches = 0, sequence = 40, profiles = emptyList()),
+        hidden = 2,
+    )
 
     private val memory = DrawerMemory().apply {
         catalog = DrawerCatalog(AppSearchIndex.EMPTY, Vault.EMPTY, stamp)

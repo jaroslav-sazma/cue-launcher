@@ -4,6 +4,7 @@ import app.cue.launcher.data.aichat.AiChatOffer
 import app.cue.launcher.data.aichat.AiChatShare
 import app.cue.launcher.data.aichat.InventorySnapshot
 import app.cue.launcher.data.aichat.InventorySource
+import app.cue.launcher.data.scenario.SystemActionType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -37,7 +38,7 @@ internal fun aiChatContext(
     INTRO,
     roleSection(locale),
     HOW_IT_WORKS,
-    "## Scenario JSON reference\n${scenarioReference().trimEnd()}",
+    "## Scenario JSON reference\n${referenceFor(inventory).trimEnd()}",
     LINKS,
     TEXT_VALUES,
     PLACEHOLDERS,
@@ -46,6 +47,16 @@ internal fun aiChatContext(
     inventorySection(inventory, share, offer, slots).trimEnd(),
     finalAnswer(route),
 ).joinToString(separator = "\n\n", postfix = "\n")
+
+private fun referenceFor(inventory: InventorySnapshot): String =
+    scenarioReference(withheldSystemActions(inventory.unavailableSystemActions))
+
+// A system action of a feature the user has switched off is left out of the brief altogether, as
+// though the format had none: naming it only to forbid it would advertise a feature that is off.
+internal fun withheldSystemActions(unavailable: Set<SystemActionType>): Set<SystemActionType> =
+    unavailable intersect SWITCHED_FEATURE_ACTIONS
+
+private val SWITCHED_FEATURE_ACTIONS = setOf(SystemActionType.OPEN_READER)
 
 private fun examplesSection(): String = buildString {
     appendLine("## Examples")

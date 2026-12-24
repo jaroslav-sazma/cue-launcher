@@ -45,6 +45,7 @@ class ActionCatalogTest {
                 SystemActionSection.PLACE,
                 SystemActionSection.MAC,
                 SystemActionSection.VAULT,
+                SystemActionSection.READER,
                 SystemActionSection.PANELS,
             ),
             sections.map { it.section },
@@ -100,6 +101,17 @@ class ActionCatalogTest {
         assertFalse(unpaired.any { it.section == SystemActionSection.MAC })
         assertEquals(SYSTEM_ACTION_CATALOG - SystemActionType.MAC_LOCK, unpaired.flatMap { it.actions })
         assertEquals(listOf(SystemActionType.MAC_LOCK), paired.single { it.section == SystemActionSection.MAC }.actions)
+    }
+
+    @Test
+    fun `Open the reader is offered only while the reader is on, in a section of its own`() {
+        val off = systemActionSections(unavailable = setOf(SystemActionType.OPEN_READER))
+        val on = systemActionSections()
+
+        assertFalse(off.any { it.section == SystemActionSection.READER })
+        assertEquals(SYSTEM_ACTION_CATALOG - SystemActionType.OPEN_READER, off.flatMap { it.actions })
+        val section = on.single { it.section == SystemActionSection.READER }
+        assertEquals(listOf(SystemActionType.OPEN_READER), section.actions)
     }
 
     @Test

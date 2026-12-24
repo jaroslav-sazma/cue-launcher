@@ -61,6 +61,8 @@ enum class ActionOutcome {
     // The vault needs the user on its settings screen: to set it up, for the password, for the file
     // chosen again or for an error. The screen itself says which, so the outcome carries no message.
     VAULT_SETTINGS,
+
+    READER_OFF,
 }
 
 // SENT is all the phone can know: the Mac's answering lock-state is what greys the tile out.
@@ -94,6 +96,14 @@ fun vaultTapOf(state: SafeState, toggle: Boolean): VaultTap = when (state) {
     SafeState.NotConfigured, SafeState.Locked, is SafeState.NeedsPassword, SafeState.ChooseFileAgain,
     is SafeState.Failed,
     -> VaultTap.UNLOCK
+}
+
+enum class ReaderOpened { OPENED, OFF, FAILED }
+
+fun readerOutcome(opened: ReaderOpened): ActionOutcome = when (opened) {
+    ReaderOpened.OPENED -> ActionOutcome.DONE
+    ReaderOpened.OFF -> ActionOutcome.READER_OFF
+    ReaderOpened.FAILED -> ActionOutcome.FAILED
 }
 
 // Only the Google TV app opens its remote, so a missing target can name the app that is missing.

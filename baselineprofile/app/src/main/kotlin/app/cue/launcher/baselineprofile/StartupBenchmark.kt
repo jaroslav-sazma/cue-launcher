@@ -22,9 +22,10 @@ class StartupBenchmark {
     private val device: UiDevice
         get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
+    // The reader stays off, so the home screen's cold start is the one measured before the reader seed.
     @Before
     fun seedHome() {
-        device.seedHome()
+        device.seedHome(withReader = false)
     }
 
     @Test

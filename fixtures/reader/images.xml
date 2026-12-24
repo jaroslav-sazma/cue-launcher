@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel><title>Images</title><link>https://images.example/</link>
+<item><title>Sized candidates</title><guid>i-1</guid><link>https://images.example/1</link>
+  <media:content url="https://images.example/1-1600.jpg" medium="image" width="1600" height="900"/>
+  <media:content url="https://images.example/1-400.jpg" medium="image" width="400" height="225"/>
+  <media:content url="https://images.example/1-video.mp4" medium="video" width="1280" height="720"/>
+  <media:thumbnail url="https://images.example/1-150.jpg" width="150" height="84"/>
+  <enclosure url="https://images.example/1-full.jpg" type="image/jpeg" length="5000000"/>
+</item>
+<item><title>All too small</title><guid>i-2</guid><link>https://images.example/2</link>
+  <media:thumbnail url="https://images.example/2-90.jpg" width="90" height="60"/>
+  <media:thumbnail url="https://images.example/2-120.jpg" width="120" height="80"/>
+</item>
+<item><title>Unsized order</title><guid>i-3</guid><link>https://images.example/3</link>
+  <enclosure url="https://images.example/3-enclosure.jpg" type="image/jpeg" length="1"/>
+  <media:content url="https://images.example/3-content.jpg" type="image/jpeg"/>
+</item>
+<item><title>Insecure and a pixel</title><guid>i-4</guid><link>https://images.example/4</link>
+  <media:thumbnail url="http://images.example/4-insecure.jpg"/>
+  <media:thumbnail url="https://images.example/4-pixel.gif" width="1" height="1"/>
+  <description><![CDATA[<img src="https://track.example/p.gif" width="1" height="1"><img src='/4-inline.jpg' alt="x">]]></description>
+</item>
+<item><title>Undeclared prefix image</title><guid>i-5</guid><link>https://images.example/5</link>
+  <enclosure url="https://images.example/5.pdf" type="application/pdf" length="1"/>
+</item>
+</channel></rss>

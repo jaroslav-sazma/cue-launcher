@@ -63,7 +63,7 @@ class ActionRoutingTest {
 
     @Test
     fun `a uri without a scheme passes`() {
-        assertEquals(ActionRoute.ViewUri("www.seznam.cz"), actionRouteOf(TapAction.DeepLink("www.seznam.cz")))
+        assertEquals(ActionRoute.ViewUri("www.example.cz"), actionRouteOf(TapAction.DeepLink("www.example.cz")))
     }
 
     @ParameterizedTest
@@ -107,7 +107,7 @@ class ActionRoutingTest {
 
     @Test
     fun `a plain web address opens as a uri`() {
-        val uri = "https://www.seznam.cz/?q=a@b"
+        val uri = "https://www.example.cz/?q=a@b"
 
         assertEquals(ActionRoute.ViewUri(uri), actionRouteOf(TapAction.DeepLink(uri)))
     }

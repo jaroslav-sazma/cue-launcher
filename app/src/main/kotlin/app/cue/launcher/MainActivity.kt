@@ -45,6 +45,7 @@ import app.cue.launcher.feature.scenarios.LocalAppLabels
 import app.cue.launcher.feature.scenarios.aichat.LocalAiChatInventory
 import app.cue.launcher.feature.scenarios.builder.LocalActiveNotifications
 import app.cue.launcher.feature.scenarios.builder.activeNotificationsOf
+import app.cue.launcher.feature.settings.LocalReaderLink
 import app.cue.launcher.feature.settings.bridge.BridgeServices
 import app.cue.launcher.feature.settings.bridge.LocalBridgeServices
 import app.cue.launcher.feature.settings.tv.LocalTvManagement
@@ -69,6 +70,7 @@ import app.cue.launcher.system.ha.HA_SIGN_IN_RETURN
 import app.cue.launcher.system.launchSystemScreen
 import app.cue.launcher.system.media.MediaPlayers
 import app.cue.launcher.system.media.playerChoices
+import app.cue.launcher.system.reader.ReaderLink
 import app.cue.launcher.system.safe.SafeFilesOpened
 import app.cue.launcher.system.safe.SafeVault
 import app.cue.launcher.system.widget.WidgetBinder
@@ -101,6 +103,8 @@ class MainActivity : ComponentActivity() {
     private val bridgeServices: () -> BridgeServices = { graph.bridgeServices }
 
     private val safeVault: () -> SafeVault = { graph.safeVault }
+
+    private val readerLink: () -> ReaderLink = { graph.readerLink }
 
     private val tvManagement: () -> TvManagement = { graph.tvManagement }
 
@@ -150,6 +154,7 @@ class MainActivity : ComponentActivity() {
                     LocalActiveNotifications provides remember { activeNotificationsOf(graph.notificationListener) },
                     LocalAiChatInventory provides graph.aiChatInventory,
                     LocalBridgeServices provides bridgeServices,
+                    LocalReaderLink provides readerLink,
                     LocalTvManagement provides tvManagement,
                     LocalWatchSeen provides graph.watchSeen,
                     LocalWatchRemoval provides graph.watchRemoval,

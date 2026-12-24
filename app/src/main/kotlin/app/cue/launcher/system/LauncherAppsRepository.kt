@@ -17,12 +17,14 @@ import android.os.Looper
 import android.os.UserHandle
 import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
+import app.cue.launcher.MainActivity
 import app.cue.launcher.data.launchlog.LaunchLogRepository
 import app.cue.launcher.data.layout.ComponentRef
 import app.cue.launcher.data.scenario.AppProfile
 import app.cue.launcher.data.scenario.IconMode
 import app.cue.launcher.data.scenario.TapAction
 import app.cue.launcher.designsystem.IconTint
+import app.cue.launcher.system.reader.ReaderLink
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -42,7 +44,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicInteger
 
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LongParameterList")
 @SingleIn(AppScope::class)
 @Inject
 class LauncherAppsRepository(
@@ -51,6 +53,7 @@ class LauncherAppsRepository(
     private val englishLabels: EnglishLabels,
     private val launchLog: LaunchLogRepository,
     private val processScope: CoroutineScope,
+    private val reader: ReaderLink,
     val profiles: UserProfiles,
 ) {
 
@@ -76,7 +79,7 @@ class LauncherAppsRepository(
         appListChanges()
             .transform {
                 val users = launcherApps.profiles
-                val stamp = AppListStamp(appChanges.get(), currentSequence(), users)
+                val stamp = AppListStamp(appChanges.get(), reader.switchCount, currentSequence(), users)
                 val activities = queryActivities(users)
                 val apps = activities.map { (info, serial) -> SearchableApp(info.toInstalledApp(serial)) }
                 emit(StampedApps(apps, stamp))
@@ -91,6 +94,7 @@ class LauncherAppsRepository(
     // Asked on the main thread as the drawer opens: two binder calls at most, nothing registered.
     fun isCurrent(stamp: AppListStamp<UserHandle>): Boolean = stamp.isCurrent(
         changes = appChanges.get(),
+        ownSwitches = reader.switchCount,
         changedSince = { changedSince(it)?.packageNames },
         profiles = { launcherApps.profiles },
         ownPackage = application.packageName,
@@ -170,7 +174,7 @@ class LauncherAppsRepository(
         withContext(Dispatchers.Default) {
             val user = profiles.userFor(profile) ?: return@withContext null
             launcherApps.getActivityList(packageName, user)
-                .firstOrNull()
+                .mainOf(packageName)
                 ?.componentName
                 ?.toComponentRef(profiles.serialOf(user))
         }
@@ -184,7 +188,16 @@ class LauncherAppsRepository(
         }
 
     private fun labelIn(packageName: String, user: UserHandle): String? =
-        launcherApps.getActivityList(packageName, user).firstOrNull()?.label?.toString()
+        launcherApps.getActivityList(packageName, user).mainOf(packageName)?.label?.toString()
+
+    // The launcher's own package has two entries once the reader is on; the package stands for the
+    // launcher, whatever order the manifest lists them in.
+    private fun List<LauncherActivityInfo>.mainOf(packageName: String): LauncherActivityInfo? =
+        if (packageName == application.packageName) {
+            firstOrNull { ownMainActivity(it.componentName.className) }
+        } else {
+            firstOrNull()
+        }
 
     suspend fun openAction(app: InstalledApp): TapAction.App = withContext(Dispatchers.Default) {
         TapAction.App(
@@ -195,8 +208,11 @@ class LauncherAppsRepository(
 
     suspend fun actionApps(): List<InstalledApp> = withContext(Dispatchers.Default) {
         val serials = profiles.actionUsers().mapTo(HashSet(), profiles::serialOf)
+        // An action opens a package, which for the launcher's own is the launcher: the reader has a
+        // system action of its own and is never offered here under the launcher's package.
         queryApps()
             .filter { it.component.userSerial in serials }
+            .filter { standsForPackage(it.component, application.packageName) }
             .distinctBy { it.component.packageName to it.component.userSerial }
     }
 
@@ -418,6 +434,11 @@ sealed interface PackageEvent {
 data class ShortcutApp(val app: InstalledApp, val icon: ImageBitmap?)
 
 class StampedApps(val apps: List<SearchableApp>, val stamp: AppListStamp<UserHandle>)
+
+internal fun ownMainActivity(className: String): Boolean = className == MainActivity::class.java.name
+
+internal fun standsForPackage(component: ComponentRef, ownPackage: String): Boolean =
+    component.packageName != ownPackage || ownMainActivity(component.className)
 
 private fun LauncherActivityInfo.toInstalledApp(userSerial: Long): InstalledApp = InstalledApp(
     component = componentName.toComponentRef(userSerial),

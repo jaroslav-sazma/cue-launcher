@@ -220,7 +220,7 @@ shows the glyph alone.
 { "kind": "deeplink",   "uri": "intent://devices/controller#Intent;scheme=googlehome;package=com.google.android.apps.chromecast.app;end" }
 { "kind": "capability", "package": "…", "capability": "…" }
 { "kind": "activity",   "package": "…", "component": "…" }
-{ "kind": "system",     "action": "ringer_silent|ringer_vibrate|ringer_normal|dnd_on|dnd_off|flashlight|tv_remote|remember_place|show_place|mac_lock|vault_toggle|vault_unlock|vault_lock|panel_volume|panel_internet|panel_wifi|panel_nfc|open_settings" }
+{ "kind": "system",     "action": "ringer_silent|ringer_vibrate|ringer_normal|dnd_on|dnd_off|flashlight|tv_remote|remember_place|show_place|mac_lock|vault_toggle|vault_unlock|vault_lock|panel_volume|panel_internet|panel_wifi|panel_nfc|open_settings|open_reader" }
 { "kind": "ha",         "service": "light.turn_off", "entity": "light.living_room", "data": {}, "confirm": false }
 { "kind": "ha",         "service": "lock.open", "entity": "lock.front_door", "confirm": true, "stateEntity": "binary_sensor.front_door_contact" }
 ```
@@ -244,6 +244,11 @@ files; `vault_lock` locks it; `vault_toggle` locks an unlocked vault and otherwi
 without one, a tap opens the vault's settings. An item whose only action is one of them shows on a
 tile whether the vault is locked or unlocked, its icon in the accent colour while it is unlocked,
 and can always be tapped. All of them run in the order they are written.
+
+The `system` action `open_reader` opens Cue: Feed & Follow (the reader) as it was left, the app of
+its own that the *Cue: Feed & Follow* switch in the launcher's settings adds. It needs the reader
+switched on. Like `mac_lock` it imports and stays valid while the reader is off, and a tap then only
+says so.
 
 `profile` is optional on `app`, `shortcut` and `capability`, the only kinds Android lets a launcher
 start in another profile. Its one value is `"work"`: the action starts the app in the work profile,
@@ -464,6 +469,33 @@ In `widgetPanel.widgets`, `rowSpan` is the height an app widget was given on the
 more rows, 2 when the field is absent. The page is always 4 columns wide, so there is no
 `columnSpan`.
 
+A whole configuration may also carry `reader`: whether the reader app is on, its sources and its
+website tabs. It does not make a file a configuration on its own — in a file with none of the fields
+above, `reader` is ignored. Unlike the parts above, a missing `reader`, or `"reader": null`, leaves
+the reader as it is; a present one replaces its sources and tabs. `enabled` switches the reader on
+(`true`) or off (`false`); without it the switch stays as it is. The launcher's own export always
+writes it. `feeds` and `tabs` are empty when the field is missing; `"feeds": null`, a feed without
+its `url` or an `enabled` that is not a boolean makes the whole configuration unreadable. A feed has
+its `url` and, when known, its `title`, the website's `siteUrl`, from which the reader takes the
+source's icon, and the user's own `name` from *Rename*; a tab has its `url` and the user's own
+`name` from *Edit tab*, which the tab bar shows instead of the website's domain. A missing `name`
+means the source or tab is not renamed, and the tabs are listed in the order of the tab bar.
+Articles, what was read, the sort order, the view and the picked source, icons, logins and website
+data are never in the file. The scenarios-only export never writes `reader`, and the whole
+configuration's export leaves it out when the reader is off and never ran, or when the reader could
+not be read — it did not answer, failed, or gave a part the import would refuse.
+
+```json
+"reader": {
+  "enabled": true,
+  "feeds": [
+    { "url": "https://example.org/feed.xml", "title": "Example", "siteUrl": "https://example.org/" },
+    { "url": "https://example.net/rss", "title": "Example News – All", "name": "Example News", "siteUrl": "https://example.net/" }
+  ],
+  "tabs": [ { "url": "https://example.com/" }, { "url": "https://www.scores.example/", "name": "Scores" } ]
+}
+```
+
 ## Placeholders
 
 Anything tied to one phone — an `appWidgetId`, a Bluetooth MAC, an SSID — is exported as
@@ -516,3 +548,22 @@ file carries, and what it never does, is listed in the README under
     the tile — `size`, `content`, `pinnedPosition`, `surfaces` and the items; a scenario with
     neither is refused as unreadable, since it misses its `content`. A scene does not use `size` or
     `surfaces`, but a value either does not know still turns it down, as in a tile.
+15. A configuration's `reader` holds at most 500 `feeds` and 50 `tabs`. Every `url` and `siteUrl` is
+    an `https` address with a valid host and port and no user name or password, and with no
+    whitespace of any kind, ISO control character, `\` or lone surrogate; `http://` and an address
+    without a scheme are refused, not rewritten. Each is read in the form the reader stores: the
+    scheme and host in lower case, the host in ASCII (an internationalised name as punycode,
+    `xn--…`), an IPv6 address compressed and an IPv4-mapped one written as IPv4, the default port
+    `:443` dropped and leading zeros of any other port trimmed, an empty path written as `/`, `.`
+    and `..` path segments resolved, and the characters a URL may not carry percent-encoded in the
+    path and the query only — an existing `%xx` is kept as it is, and the fragment is left as
+    written. That form is at most 2048 characters long, and no `url` comes twice among the feeds,
+    nor among the tabs, once in it — so `https://a.example` and `https://a.example/`, or
+    `https://A.example:443/feed` and `https://a.example/feed`, are the same address. The two lists
+    are checked apart, so a feed and a tab may share an address, and `siteUrl` is never checked for
+    duplicates. A feed's `title` and `name` and a tab's `name` are at most 200 characters. A breach
+    refuses the whole configuration and names the field with its index, counted from 0, as in
+    `reader.feeds[3].url` or `reader.tabs[1].name`; too many feeds or tabs name the list alone, as
+    `reader.feeds`. Only the first breach is reported, in a fixed order: the counts of the feeds,
+    then of the tabs, then each feed in turn — its `title` and `name`, its `url`, its `siteUrl` —
+    and then each tab in turn — its `name`, its `url`.

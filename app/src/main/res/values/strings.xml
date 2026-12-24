@@ -329,6 +329,7 @@
     <string name="ai_chat_problem_service">Home Assistant has no service %1$s.</string>
     <string name="ai_chat_problem_service_no_entity">Home Assistant service %1$s takes no entity, yet the scenario gives it %2$s.</string>
     <string name="ai_chat_problem_system_action">System action %1$s is not available on this phone.</string>
+    <string name="ai_chat_problem_reader_off">System action %1$s needs Cue: Feed &amp; Follow, which is off. Turn it on in Launcher settings.</string>
     <string name="ai_chat_problem_not_json">The pasted text holds no JSON object.</string>
     <string name="ai_chat_problem_newer_version">The pasted scenario comes from a newer version of the format (%1$d, we support %2$d).</string>
     <string name="ai_chat_paste_truncated">The text was too long, so only its first %1$,d characters were kept. Paste only the chat\'s answer with the scenario.</string>
@@ -1043,7 +1044,7 @@
     <string name="licenses_ofl_title">SIL Open Font License 1.1</string>
     <string name="licenses_ofl_covers">Google Sans Flex</string>
     <string name="licenses_apache_title">Apache License 2.0</string>
-    <string name="licenses_apache_covers">Icon font, AndroidX with CameraX, Compose, Kotlin, Ktor, OkHttp, Metro, ZXing</string>
+    <string name="licenses_apache_covers">Icon font, AndroidX with CameraX, Compose, Kotlin, Ktor, OkHttp, Coil, Metro, ZXing</string>
     <string name="licenses_bsd_title">BSD 3-Clause License</string>
     <string name="licenses_bsd_covers">libyuv, inside CameraX</string>
     <string name="licenses_mit_title">MIT License</string>
@@ -1071,6 +1072,7 @@
     <string name="backup_import_detail">Both kinds of file. You will see what it holds before anything changes</string>
     <string name="backup_export_config_file">cue-backup.json</string>
     <string name="backup_export_config_done">The backup was saved.</string>
+    <string name="backup_export_config_reader_left_out">The backup was saved without the sources and tabs of Cue: Feed &amp; Follow: they couldn\'t be included.</string>
     <string name="backup_last">Last backup: %1$s · %2$s · %3$d kB</string>
     <plurals name="backup_last_scenarios">
         <item quantity="one">%1$d scenario</item>
@@ -1145,6 +1147,28 @@
     <string name="import_config_note">The home screen, docks, widget panel, appearance and gestures are replaced by the backup. Scenarios are only added alongside.</string>
     <string name="import_confirm_config">Restore the backup</string>
     <string name="import_config_done">The home screen was restored from the backup.</string>
+    <string name="import_config_reader_failed">Cue: Feed &amp; Follow was not restored and stays as it was.</string>
+    <string name="import_config_reader_not_switched">The sources and tabs of Cue: Feed &amp; Follow were restored, but switching it on or off failed. Check it in Launcher settings.</string>
+    <string name="import_reader_on">On, with %1$s and %2$s</string>
+    <string name="import_reader_off">Off, with %1$s and %2$s</string>
+    <string name="import_reader_unchanged">Switch unchanged, with %1$s and %2$s</string>
+    <string name="import_reader_site">Website: %1$s</string>
+    <plurals name="import_reader_sources">
+        <item quantity="one">%1$d source</item>
+        <item quantity="other">%1$d sources</item>
+    </plurals>
+    <plurals name="import_reader_tabs">
+        <item quantity="one">%1$d website tab</item>
+        <item quantity="other">%1$d website tabs</item>
+    </plurals>
+    <string name="import_reader_tabs_title">Website tabs</string>
+    <string name="import_reader_tab_named">%1$s (named “%2$s”)</string>
+    <plurals name="import_reader_show_sources">
+        <item quantity="one">Show the source\'s address</item>
+        <item quantity="other">Show the addresses of all %1$d sources</item>
+    </plurals>
+    <string name="import_reader_hide_sources">Hide the source addresses</string>
+    <string name="import_reader_note">The sources and website tabs of Cue: Feed &amp; Follow are replaced by the backup. Sources it already has keep their articles; a website tab the backup leaves out takes its website\'s data, logins included, along. Nothing is downloaded until you open it.</string>
     <plurals name="import_config_items">
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
@@ -1225,6 +1249,9 @@
     <string name="defect_extract_marker_length">The until field of the value “%1$s” is longer than %2$d characters.</string>
     <string name="defect_ha_entity">“%1$s” is not a Home Assistant entity id, which looks like media_player.living_room.</string>
     <string name="defect_too_long">The field %1$s is longer than %2$d characters.</string>
+    <string name="defect_too_many">The field %1$s holds more than %2$d entries.</string>
+    <string name="defect_invalid_address">The field %1$s is not an address Cue: Feed &amp; Follow can use: https only, with no user name or password.</string>
+    <string name="defect_duplicate_address">The field %1$s repeats an address listed before it.</string>
     <string name="defect_no_surface">The scenario shows neither on the phone nor on the watch — “surfaces” has to name at least one.</string>
     <string name="defect_watch_unsupported">It cannot show on the watch: %1$s.</string>
     <string name="ha_title">Home Assistant</string>
@@ -1743,4 +1770,225 @@
     <string name="permission_camera_rationale">Scanning a TV\'s pairing code needs the camera. The frames are read on this phone and never kept; the code can be typed in instead.</string>
     <string name="permission_camera_denied">Without the camera, type the TV\'s code in by hand.</string>
     <string name="permission_camera_label">Camera permission</string>
+
+    <string name="reader_app_name">Cue: Feed &amp; Follow</string>
+    <string name="reader_tab_articles">Articles</string>
+    <string name="reader_scroll_to_top">Scroll to top</string>
+    <string name="reader_tab_add">Add a tab</string>
+    <string name="reader_no_sources_title">No sources yet</string>
+    <string name="reader_no_sources_body">Add the address of a feed, or of a website that lists its feeds. The articles gather here.</string>
+    <string name="reader_sources_empty_body">Add the address of a feed, or of a website that lists its feeds. Each source then shows its address and how its last load went.</string>
+    <string name="settings_reader_section">Feed reader</string>
+    <string name="settings_reader">Cue: Feed &amp; Follow</string>
+    <string name="settings_reader_hint">Adds the feed reader as an app of its own: the articles of your feeds and websites in tabs, in one place.</string>
+    <string name="action_system_reader">Cue: Feed &amp; Follow</string>
+    <string name="action_system_open_reader">Open Cue: Feed &amp; Follow</string>
+    <string name="action_system_open_reader_detail">opens Cue: Feed &amp; Follow as it was left</string>
+    <string name="action_reader_off">Cue: Feed &amp; Follow is off. Turn it on in Launcher settings.</string>
+    <string name="edit_content_reader_off">✗ Cue: Feed &amp; Follow is off — a tap only says so. Turn it on in Launcher settings, under Appearance &amp; features.</string>
+    <string name="settings_reader_off_hint">Turning it off closes it and clears its cache; its sources and tabs stay.</string>
+
+    <string name="reader_nothing_unread">Nothing unread</string>
+    <string name="reader_count_capped">%d+</string>
+    <string name="reader_read_today">Read today</string>
+    <string name="reader_read_title">Read</string>
+    <string name="reader_read_subtitle">Gone at midnight</string>
+    <string name="reader_all_sources">All sources</string>
+    <string name="reader_all_sources_short">All</string>
+    <string name="reader_more_sources">More</string>
+    <string name="reader_choose_source">Choose a source</string>
+    <string name="reader_source_with_count">%1$s, %2$s</string>
+    <!-- What a screen reader says for a website tab: its label in the bar, then the page's title. -->
+    <string name="reader_spoken_pair">%1$s, %2$s</string>
+    <string name="reader_sort_show_oldest">Show oldest first</string>
+    <string name="reader_sort_show_newest">Show newest first</string>
+    <string name="reader_more">More options</string>
+    <string name="reader_sources">Sources</string>
+    <plurals name="reader_source_count">
+        <item quantity="one">%1$d source</item>
+        <item quantity="other">%1$d sources</item>
+    </plurals>
+    <string name="reader_mark_all_read">Mark all as read</string>
+    <string name="reader_mark_read">Mark as read</string>
+    <string name="reader_mark_unread">Mark as unread</string>
+    <string name="reader_marked_read">Marked as read</string>
+    <string name="reader_marked_unread">Marked as unread</string>
+    <plurals name="reader_marked_all">
+        <item quantity="one">%1$d article marked as read</item>
+        <item quantity="other">%1$d articles marked as read</item>
+    </plurals>
+    <string name="reader_undo">Undo</string>
+    <string name="reader_share">Share</string>
+    <string name="reader_copy_link">Copy link</string>
+    <string name="reader_open_in_browser">Open in browser</string>
+    <string name="reader_card_menu">Show actions</string>
+    <string name="reader_state_read">Read</string>
+    <string name="reader_today">Today</string>
+    <string name="reader_yesterday">Yesterday</string>
+    <string name="reader_mark_day">Mark %1$s as read</string>
+    <string name="reader_day_marked">Day marked as read</string>
+    <string name="reader_no_browser">No browser on this phone can open the article.</string>
+    <string name="reader_write_failed">The change could not be saved: the storage is full or failed.</string>
+    <string name="reader_refresh">Load new articles</string>
+    <plurals name="reader_new_articles">
+        <item quantity="one">%1$d new</item>
+        <item quantity="other">%1$d new</item>
+    </plurals>
+    <plurals name="reader_new_articles_above">
+        <item quantity="one">%1$d new article above</item>
+        <item quantity="other">%1$d new articles above</item>
+    </plurals>
+    <plurals name="reader_new_articles_below">
+        <item quantity="one">%1$d new article below</item>
+        <item quantity="other">%1$d new articles below</item>
+    </plurals>
+    <string name="reader_age_now">just now</string>
+    <plurals name="reader_age_minutes">
+        <item quantity="one">%1$d min ago</item>
+        <item quantity="other">%1$d min ago</item>
+    </plurals>
+    <plurals name="reader_age_hours">
+        <item quantity="one">%1$d h ago</item>
+        <item quantity="other">%1$d h ago</item>
+    </plurals>
+    <string name="reader_age_yesterday">yesterday</string>
+    <plurals name="reader_age_days">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <string name="reader_all_read_title">Everything is read</string>
+    <string name="reader_all_read_body">Pull down to load new articles.</string>
+    <string name="reader_none_read_title">Nothing read today</string>
+    <string name="reader_none_read_body">What you read today stays here until midnight.</string>
+    <string name="reader_offline">No connection. The list stays as it is.</string>
+    <plurals name="reader_sources_failed">
+        <item quantity="one">%1$d source failed to load</item>
+        <item quantity="other">%1$d sources failed to load</item>
+    </plurals>
+    <string name="reader_back">Back</string>
+    <string name="reader_add_source">Add a source</string>
+    <string name="reader_import_opml">Import OPML</string>
+    <string name="reader_export_opml">Export OPML</string>
+    <string name="reader_rename">Rename</string>
+    <string name="reader_rename_label">Name</string>
+    <string name="reader_rename_hint">Leave it empty to use the feed\'s own name.</string>
+    <string name="reader_remove">Remove</string>
+    <string name="reader_remove_title">Remove %1$s?</string>
+    <string name="reader_remove_body">Its articles go with it, except those another source lists too.</string>
+    <string name="reader_save">Save</string>
+    <string name="reader_cancel">Cancel</string>
+    <string name="reader_source_new">Not loaded yet</string>
+    <string name="reader_source_loaded">Loaded %1$s</string>
+    <string name="reader_source_partial">Loaded in part</string>
+    <string name="reader_source_gone">The feed is gone: the server answered 410. A pull tries it again.</string>
+    <string name="reader_source_waiting">The server asked to wait until %1$s.</string>
+    <string name="reader_error_unreachable">The server could not be reached.</string>
+    <string name="reader_error_timeout">The server took too long to answer.</string>
+    <string name="reader_error_private">The address is on a local network, which the reader does not read.</string>
+    <string name="reader_error_insecure">Only secure (https) addresses are read.</string>
+    <string name="reader_error_redirects">The address redirects too many times.</string>
+    <string name="reader_error_tls">The secure connection failed.</string>
+    <string name="reader_error_too_large">The feed is too large.</string>
+    <string name="reader_error_network">The connection failed.</string>
+    <string name="reader_error_http">The server refused the request.</string>
+    <string name="reader_error_http_code">The server answered %1$d.</string>
+    <string name="reader_error_not_a_feed">This address holds no feed.</string>
+    <string name="reader_error_storage">What came could not be saved: the storage is full or failed.</string>
+    <string name="reader_address_empty">Enter an address.</string>
+    <string name="reader_address_too_long">The address is too long.</string>
+    <string name="reader_address_scheme">Only web addresses can be added.</string>
+    <string name="reader_address_characters">The address holds spaces or characters that do not belong in it.</string>
+    <string name="reader_address_credentials">An address with a user name or password cannot be added.</string>
+    <string name="reader_address_host">This is not a web address.</string>
+    <string name="reader_address_port">The port in the address is not valid.</string>
+    <string name="reader_address_label">Feed or website address</string>
+    <string name="reader_address_hint">A feed\'s address, or a website that lists its feeds.</string>
+    <string name="reader_paste">Paste</string>
+    <string name="reader_continue">Continue</string>
+    <string name="reader_add">Add</string>
+    <string name="reader_source_added">Added %1$s</string>
+    <string name="reader_source_known">This source is in your list already.</string>
+    <plurals name="reader_sources_full">
+        <item quantity="one">The reader holds at most %1$d source.</item>
+        <item quantity="other">The reader holds at most %1$d sources.</item>
+    </plurals>
+    <string name="reader_latest">Latest articles</string>
+    <string name="reader_latest_none">The feed lists no articles yet.</string>
+    <string name="reader_no_feed">This site lists no feed.</string>
+    <string name="reader_other_address">Try another address</string>
+    <plurals name="reader_page_feeds">
+        <item quantity="one">This site lists %1$d feed.</item>
+        <item quantity="other">This site lists %1$d feeds. Pick one.</item>
+    </plurals>
+    <string name="reader_import">Import</string>
+    <string name="reader_opml_title">Cue: Feed &amp; Follow sources</string>
+    <string name="reader_opml_file_name">feed-and-follow-sources.opml</string>
+    <plurals name="reader_opml_adds">
+        <item quantity="one">Adds %1$d source.</item>
+        <item quantity="other">Adds %1$d sources.</item>
+    </plurals>
+    <plurals name="reader_opml_present">
+        <item quantity="one">%1$d is in your list already.</item>
+        <item quantity="other">%1$d are in your list already.</item>
+    </plurals>
+    <plurals name="reader_opml_unusable">
+        <item quantity="one">%1$d cannot be used: only https addresses are read.</item>
+        <item quantity="other">%1$d cannot be used: only https addresses are read.</item>
+    </plurals>
+    <plurals name="reader_opml_over_cap">
+        <item quantity="one">%1$d does not fit: the reader holds at most %2$d sources.</item>
+        <item quantity="other">%1$d do not fit: the reader holds at most %2$d sources.</item>
+    </plurals>
+    <plurals name="reader_opml_imported">
+        <item quantity="one">Imported %1$d source</item>
+        <item quantity="other">Imported %1$d sources</item>
+    </plurals>
+    <plurals name="reader_opml_exported">
+        <item quantity="one">Exported %1$d source</item>
+        <item quantity="other">Exported %1$d sources</item>
+    </plurals>
+    <string name="reader_opml_no_sources">This file holds no sources.</string>
+    <string name="reader_opml_not_opml">This file is not an OPML list.</string>
+    <string name="reader_opml_too_large">The file is larger than 2 MB.</string>
+    <string name="reader_opml_unreadable">The file could not be read.</string>
+    <string name="reader_opml_unwritable">The file could not be written.</string>
+    <string name="reader_opml_no_picker">No app on this phone picks files.</string>
+    <string name="reader_add_as_tab">Add as a tab</string>
+    <string name="reader_tab_reload">Reload</string>
+    <string name="reader_tab_edit">Edit tab</string>
+    <string name="reader_tab_move_left">Move left</string>
+    <string name="reader_tab_move_right">Move right</string>
+    <string name="reader_tab_address_label">Website address</string>
+    <string name="reader_tab_address_hint">The tab shows the website itself and takes its icon from it.</string>
+    <string name="reader_tab_name_label">Name</string>
+    <string name="reader_tab_name_hint">Leave it empty to show the domain: %1$s</string>
+    <string name="reader_tab_edit_address_label">Address</string>
+    <string name="reader_tab_edit_clears">If the new address is another website, this website\'s data is cleared.</string>
+    <string name="reader_tab_known">This website is in your tabs already.</string>
+    <plurals name="reader_tabs_full">
+        <item quantity="one">The reader holds at most %1$d tab.</item>
+        <item quantity="other">The reader holds at most %1$d tabs.</item>
+    </plurals>
+    <string name="reader_tab_remove_clears">Removing the tab also clears this website\'s data.</string>
+    <string name="reader_tab_remove_shared">This website\'s data stays: another tab is on the same website.</string>
+    <string name="reader_tab_remove_kept">This website\'s data stays until you clear website data.</string>
+    <string name="reader_clear_site_data">Clear website data</string>
+    <string name="reader_clear_site_data_title">Clear website data?</string>
+    <string name="reader_clear_site_data_body">Logins, consents and everything the websites in your tabs stored on this phone are deleted. The tabs stay.</string>
+    <string name="reader_clear">Clear</string>
+    <string name="reader_site_data_cleared">Website data cleared</string>
+    <string name="reader_try_again">Try again</string>
+    <string name="reader_web_offline_title">No connection</string>
+    <string name="reader_web_offline_body">The page loads once the phone is online.</string>
+    <string name="reader_web_failed_title">The page did not load</string>
+    <string name="reader_web_failed_body">The website did not answer, or its secure connection failed.</string>
+    <string name="reader_web_crashed_title">The page stopped working</string>
+    <string name="reader_web_crashed_body">The website\'s page closed unexpectedly. The reader kept running.</string>
+    <string name="reader_web_insecure_title">This page is not secure</string>
+    <string name="reader_web_insecure_body">The reader opens only secure (https) pages.</string>
+    <string name="reader_download_in_browser">The reader does not download files. The browser can.</string>
+    <plurals name="reader_unread_count">
+        <item quantity="one">%1$d unread</item>
+        <item quantity="other">%1$d unread</item>
+    </plurals>
 </resources>

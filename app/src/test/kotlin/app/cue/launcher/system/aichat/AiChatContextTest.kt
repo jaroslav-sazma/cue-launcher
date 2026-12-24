@@ -65,6 +65,18 @@ class AiChatContextTest {
     }
 
     @Test
+    fun `while the reader is off the brief has no open_reader at all`() {
+        val readerOff = phone.copy(unavailableSystemActions = setOf(SystemActionType.OPEN_READER))
+
+        val off = aiChatContext(readerOff, english, TEST_ROUTE)
+        val on = aiChatContext(phone, english, TEST_ROUTE)
+
+        assertFalse("open_reader" in off, "the brief names the reader while it is off")
+        assertFalse("### System actions" in off.substringAfter("## This phone"))
+        assertTrue("- `open_reader`: " in on)
+    }
+
+    @Test
     fun `every example passes the import gate and holds against its own inventory lines`() {
         SCENARIO_EXAMPLES.forEach { example ->
             val check = checkCandidate(example.json)

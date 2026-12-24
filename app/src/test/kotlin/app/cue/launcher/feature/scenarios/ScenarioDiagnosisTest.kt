@@ -128,6 +128,16 @@ class ScenarioDiagnosisTest {
     }
 
     @Test
+    fun `Open the reader with the reader off is a fault of the content, told apart from the TV remote`() {
+        val reader = TemplateItem(actions = listOf(TapAction.SystemAction(SystemActionType.OPEN_READER)))
+        val content = TileContent.Template(layout = TemplateLayout.ICON_TEXT, items = listOf(reader))
+        val bothOff = setOf(SystemActionType.TV_REMOTE, SystemActionType.OPEN_READER)
+
+        assertEquals(ContentHealth.READER_OFF, contentHealth(content, unavailable = bothOff))
+        assertEquals(ContentHealth.READY, contentHealth(content, unavailable = setOf(SystemActionType.TV_REMOTE)))
+    }
+
+    @Test
     fun `a read state from HA is fine`() {
         val content = TileContent.Template(layout = TemplateLayout.TEXT_ONLY, text = "{ha:sensor.teplota}")
         val read = HaStateRead(HaProbe.Ok(entities = 1, millis = 40), mapOf("sensor.teplota" to "21.5"), now)

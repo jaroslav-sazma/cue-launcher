@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="windows-1250"?>
+<rss version="2.0">
+  <channel>
+    <title>Zprávy z Kocourkova</title>
+    <link>https://zpravy.example.cz/</link>
+    <item>
+      <title>Příliš žluťoučký kůň úpěl ďábelské ódy</title>
+      <link>https://zpravy.example.cz/clanek/1</link>
+      <guid isPermaLink="false">zpravy-1</guid>
+      <description>Šťastný Ťuk a čtvrtečník Řehoř</description>
+      <pubDate>Po, 21 pro 2026 10:00:00 +0100</pubDate>
+    </item>
+  </channel>
+</rss>

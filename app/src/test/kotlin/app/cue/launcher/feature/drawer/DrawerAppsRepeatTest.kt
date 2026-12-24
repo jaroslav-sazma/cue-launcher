@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test
 
 class DrawerAppsRepeatTest {
 
-    private val stamp = AppListStamp<UserHandle>(changes = 1, sequence = 40, profiles = emptyList())
+    private val stamp = AppListStamp<UserHandle>(changes = 1, ownSwitches = 0, sequence = 40, profiles = emptyList())
 
     private fun app(label: String, englishLabel: String? = null) = SearchableApp(
         app = InstalledApp(ComponentRef("test.$label", "test.$label.Main", userSerial = 0), label),

@@ -75,6 +75,7 @@ class PackageLedgerTest {
         var asked = -1
         val current = STAMP.isCurrent(
             changes = 3,
+            ownSwitches = 1,
             changedSince = { sequence ->
                 asked = sequence
                 null
@@ -89,24 +90,38 @@ class PackageLedgerTest {
 
     @Test
     fun `the launcher switching its own components keeps a stamp current`() {
-        assertTrue(STAMP.isCurrent(3, { listOf(OWN_PACKAGE, OWN_PACKAGE) }, { listOf(OWN, WORK) }, OWN_PACKAGE))
+        assertTrue(STAMP.isCurrent(3, 1, { listOf(OWN_PACKAGE, OWN_PACKAGE) }, { listOf(OWN, WORK) }, OWN_PACKAGE))
+    }
+
+    @Test
+    fun `the reader switched on or off since makes a stamp stale, though only the own package moved`() {
+        val current = STAMP.isCurrent(
+            changes = 3,
+            ownSwitches = 2,
+            changedSince = { listOf(OWN_PACKAGE) },
+            profiles = { listOf(OWN, WORK) },
+            ownPackage = OWN_PACKAGE,
+        )
+
+        assertFalse(current)
     }
 
     @Test
     fun `any other package changed since makes a stamp stale`() {
-        assertFalse(STAMP.isCurrent(3, { listOf(OWN_PACKAGE, "com.mail") }, { listOf(OWN, WORK) }, OWN_PACKAGE))
+        assertFalse(STAMP.isCurrent(3, 1, { listOf(OWN_PACKAGE, "com.mail") }, { listOf(OWN, WORK) }, OWN_PACKAGE))
     }
 
     @Test
     fun `a profile gone or added since makes a stamp stale`() {
-        assertFalse(STAMP.isCurrent(3, { null }, { listOf(OWN) }, OWN_PACKAGE))
-        assertFalse(STAMP.isCurrent(3, { null }, { listOf(OWN, WORK, 11L) }, OWN_PACKAGE))
+        assertFalse(STAMP.isCurrent(3, 1, { null }, { listOf(OWN) }, OWN_PACKAGE))
+        assertFalse(STAMP.isCurrent(3, 1, { null }, { listOf(OWN, WORK, 11L) }, OWN_PACKAGE))
     }
 
     @Test
     fun `a change the session saw makes a stamp stale without asking the system`() {
         val current = STAMP.isCurrent(
             changes = 4,
+            ownSwitches = 1,
             changedSince = { error("not asked") },
             profiles = { error("not asked") },
             ownPackage = OWN_PACKAGE,
@@ -123,6 +138,6 @@ class PackageLedgerTest {
         const val OWN = 0L
         const val WORK = 10L
         const val OWN_PACKAGE = "app.cue.launcher"
-        val STAMP = AppListStamp(changes = 3, sequence = 40, profiles = listOf(OWN, WORK))
+        val STAMP = AppListStamp(changes = 3, ownSwitches = 1, sequence = 40, profiles = listOf(OWN, WORK))
     }
 }

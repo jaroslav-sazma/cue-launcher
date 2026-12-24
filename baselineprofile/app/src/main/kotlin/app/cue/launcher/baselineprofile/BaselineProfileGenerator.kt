@@ -49,4 +49,13 @@ class BaselineProfileGenerator {
         device.drawerSearchLaunch()
         device.leaveAndReturn()
     }
+
+    @Test
+    fun reader() = rule.collect(
+        packageName = CUE_PACKAGE,
+        includeInStartupProfile = false,
+    ) {
+        pressHome()
+        device.readerRoundTrip()
+    }
 }

@@ -1,5 +1,6 @@
 package app.cue.launcher.system.aichat
 
+import app.cue.launcher.MainActivity
 import app.cue.launcher.data.aichat.InventoryApp
 import app.cue.launcher.data.aichat.InventoryAppAction
 import app.cue.launcher.data.aichat.InventoryDevice
@@ -61,7 +62,7 @@ class DeviceInventoryTest {
             ComponentRef("com.b", "com.b.Main", 0) to LaunchStats(lastLaunchedAt = 100, searchHits = 0),
         )
 
-        val apps = recentFirst(searchable, stats)
+        val apps = recentFirst(searchable, stats, OWN_PACKAGE)
 
         assertEquals(listOf("com.c", "com.b", "com.a", "com.d"), apps.map(InventoryApp::packageName))
     }
@@ -75,16 +76,29 @@ class DeviceInventoryTest {
             ComponentRef("com.mail", "com.mail.Main", 10) to LaunchStats(lastLaunchedAt = 500, searchHits = 0),
         )
 
-        val apps = recentFirst(searchable, stats)
+        val apps = recentFirst(searchable, stats, OWN_PACKAGE)
 
         assertEquals(listOf("com.mail", "com.a"), apps.map(InventoryApp::packageName))
     }
 
     @Test
     fun `the English label travels with the app`() {
-        val apps = recentFirst(listOf(app("com.maps", "Mapy", english = "Maps")), emptyMap())
+        val apps = recentFirst(listOf(app("com.maps", "Mapy", english = "Maps")), emptyMap(), OWN_PACKAGE)
 
         assertEquals(listOf(InventoryApp("Mapy", "com.maps", "Maps")), apps)
+    }
+
+    @Test
+    fun `the launcher's own package is the launcher, whatever order its entries come in`() {
+        val reader = SearchableApp(InstalledApp(ComponentRef(OWN_PACKAGE, READER_ACTIVITY, 0), "Reader"))
+        val launcher = SearchableApp(InstalledApp(ComponentRef(OWN_PACKAGE, MainActivity::class.java.name, 0), "Cue"))
+        val stats = mapOf(
+            ComponentRef(OWN_PACKAGE, READER_ACTIVITY, 0) to LaunchStats(lastLaunchedAt = 300, searchHits = 0),
+        )
+
+        val apps = recentFirst(listOf(reader, app("com.a", "A"), launcher), stats, OWN_PACKAGE)
+
+        assertEquals(listOf(InventoryApp("Cue", OWN_PACKAGE), InventoryApp("A", "com.a")), apps)
     }
 
     @Test
@@ -143,5 +157,10 @@ class DeviceInventoryTest {
             listOf(InventoryDevice("Car", "AA:BB:CC:DD:EE:FF"), InventoryDevice(null, "11:22:33:44:55:66")),
             devices,
         )
+    }
+
+    private companion object {
+        const val OWN_PACKAGE = "app.cue.launcher"
+        const val READER_ACTIVITY = "app.cue.launcher.feature.reader.ReaderActivity"
     }
 }
