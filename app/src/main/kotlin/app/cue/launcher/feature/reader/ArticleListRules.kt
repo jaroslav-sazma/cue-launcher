@@ -1,6 +1,10 @@
 package app.cue.launcher.feature.reader
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.State
+import app.cue.launcher.data.reader.db.PrefsEntity
+import app.cue.launcher.data.reader.db.SortOrder
+import app.cue.launcher.data.reader.db.StatusFilter
 import app.cue.launcher.data.reader.load.LoadState
 import kotlin.math.abs
 
@@ -94,9 +98,11 @@ object ListAnchor {
             .firstOrNull { it >= 0 } ?: 0
 }
 
+// WAIT anchors the list and takes it to its top once the card a finger or a menu holds is let go.
 enum class ListFollow {
     RESTORE,
     TOP,
+    WAIT,
     ANCHOR,
     NONE,
     ;
@@ -104,12 +110,20 @@ enum class ListFollow {
     companion object {
         // Trap: a requested scroll stops a fling and resets the cards' item animations, so a list that
         // comes while a finger or a fling moves the list leaves it to the lazy list's own keys wherever
-        // they hold (whileScrolling); a restore, and a switch of lists, which starts at the top, place it.
-        fun of(restoring: Boolean, switched: Boolean, scrolling: Boolean): ListFollow = when {
-            restoring -> RESTORE
-            switched -> TOP
-            scrolling -> NONE
-            else -> ANCHOR
+        // they hold (whileScrolling); a switch of lists, which starts at the top, and a restore place
+        // it. A load's new articles wait for the scroll's end instead, and win over a restore; a card
+        // being swiped or holding its menu (held) would leave the screen under the finger, so they wait
+        // for it too.
+        fun of(restoring: Boolean, switched: Boolean, scrolling: Boolean, top: LoadTop, held: Boolean): ListFollow {
+            val toTop = if (held) WAIT else TOP
+            return when {
+                switched -> TOP
+                scrolling -> if (restoring) RESTORE else NONE
+                top == LoadTop.BRINGS -> toTop
+                restoring -> RESTORE
+                top == LoadTop.STAYS -> toTop
+                else -> ANCHOR
+            }
         }
 
         // Trap: the lazy list moves its first item by the item's key, which it looks for only near the
@@ -134,8 +148,83 @@ enum class ListFollow {
             return ListPlace(moved, place.offset).takeIf { kept != moved - place.item }
         }
 
+        // Where the anchor's article goes, or the place as it is while pinned holds, else null.
+        fun anchored(before: ArticleLayout, after: ArticleLayout, place: ListPlace, pinned: () -> Boolean): ListPlace? =
+            ListAnchor.itemAfter(before, after, place)?.let { ListPlace(it, place.offset) } ?: place.takeIf { pinned() }
+
         // Below the lazy list's smallest reach, which is 100 items.
         const val KEY_WINDOW = 90
+    }
+}
+
+// The list keeps its place until a load brings articles into it: once per load, the first list that
+// holds any of the load's new ones starts at its very top, in either order, and from then until the
+// next load a list still at the very top stays there, as its last batch may come after it has ended;
+// nothing else puts articles above the top. A load that only takes read articles away keeps the place.
+// topped is the last load that took the list to its top, 0 for none.
+enum class LoadTop {
+    BRINGS,
+    STAYS,
+    NONE,
+    ;
+
+    companion object {
+        fun of(load: LoadState, topped: Int, layout: ArticleLayout, atTop: Boolean): LoadTop = when {
+            load.generation > topped && load.added.any { it in layout } -> BRINGS
+            topped > 0 && load.generation == topped && atTop -> STAYS
+            else -> NONE
+        }
+    }
+}
+
+// The load that last took the list to its top is the process's, so a rebuilt activity does not again.
+internal class LoadTops(private val load: State<LoadState>, private val notices: ReaderNotices) {
+
+    fun follow(next: ArticleLayout, atTop: Boolean, decide: (LoadTop) -> ListFollow): ListFollow {
+        val load = load.value
+        val top = LoadTop.of(load, notices.toppedLoad, next, atTop)
+        val follow = decide(top)
+        if (follow == ListFollow.TOP && top == LoadTop.BRINGS) notices.toppedLoad = load.generation
+        return follow
+    }
+
+    // True once per load, for a list that holds its new articles and was not taken to its top yet.
+    fun brought(layout: ArticleLayout): Boolean {
+        val load = load.value
+        val brings = LoadTop.of(load, notices.toppedLoad, layout, atTop = false) == LoadTop.BRINGS
+        if (brings) notices.toppedLoad = load.generation
+        return brings
+    }
+}
+
+// The very top is item 0 at offset 0. A requested scroll not yet measured goes by its index, so while
+// one is pending the list is where it leads.
+object ListTop {
+
+    val PLACE = ListPlace(0, 0)
+
+    // first is the lazy list's first item with its offset.
+    fun at(pending: ListPlace?, first: ListPlace): Boolean = (pending ?: first) == PLACE
+
+    // Null when the list gets to its very top by itself: a requested top not yet measured, or a list at
+    // its top whose first item the lazy list keeps first by its key, so the cards coming in under it keep
+    // their animations. Any other requested scroll not yet measured would lead elsewhere, so the top is
+    // asked for over it. first is the lazy list's, in the layout from.
+    fun scrollTo(from: ArticleLayout, next: ArticleLayout, pending: ListPlace?, first: ListPlace): ListPlace? {
+        val kept = if (pending != null) {
+            pending == PLACE
+        } else {
+            first.offset == 0 && ListAnchor.keptItem(from, next, first.item) == 0
+        }
+        return PLACE.takeUnless { kept }
+    }
+}
+
+// What makes one list another: a switch of it starts at the top, and a saved place belongs to it.
+data class ListKey(val sortOrder: SortOrder, val statusFilter: StatusFilter, val sourceFeedId: Long?) {
+
+    companion object {
+        fun of(prefs: PrefsEntity): ListKey = ListKey(prefs.sortOrder, prefs.statusFilter, prefs.sourceFeedId)
     }
 }
 

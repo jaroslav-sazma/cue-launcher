@@ -398,6 +398,7 @@ class ReaderPreviews {
                 refreshing = false,
                 onRefresh = {},
                 actions = NO_ACTIONS,
+                held = HeldCards(),
                 onMarkAll = {},
                 onMarkDay = {},
                 empty = EmptyActions({}, {}),

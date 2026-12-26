@@ -2104,14 +2104,15 @@ batching, and the chips' rules (twelve sources, then *More*, the source picked f
   then. A new width (a rotation) keeps the lazy list's first item and its pixel offset while the
   cards change height, so the saved article is put back under the stuck header instead
   (`ListAnchor.resizedPlace`).
-- **A restore finds its article.** A restore after a process death, and Back from *Read today*,
-  whose switch keeps the unread list's place in `SavedAnchor`, take the first screen when the saved
-  article is in it, otherwise wait for the whole list, and find the article by id, or the first
-  after its time when a new process swept it away (`ListAnchor.restoredArticle`); until then only
-  the header shows. The article's neighbours are placeholders until its window comes, and one above
-  it that grows into its card would push it down, so each list pins the article again up to the one
-  that brings its card (`SavedAnchor.pinsRestored`), and no longer once the user has scrolled it out
-  of sight.
+- **A restore finds its article.** A restore after a process death takes the first screen when the
+  saved article is in it, otherwise waits for the whole list, and finds the article by id, or the
+  first after its time when a new process swept it away (`ListAnchor.restoredArticle`); until then
+  only the header shows. The place belongs to the list it was saved in, its sort, view and source
+  (`ListKey`), which `SavedAnchor` saves with it: any switch of lists forgets it, Back from *Read
+  today* too, and another list restores nothing. The article's neighbours are placeholders until its
+  window comes, and one above it that grows into its card would push it down, so each list pins the
+  article again up to the one that brings its card (`SavedAnchor.pinsRestored`), and no longer once
+  the user has scrolled it out of sight.
 - **A list that comes during a scroll** is left to the lazy list's own keys (`ListFollow`), since a
   requested scroll would stop the fling and reset the cards' item animations — but only where those
   keys hold: the lazy list follows its first item by key only within about a hundred items of the
@@ -2120,9 +2121,23 @@ batching, and the chips' rules (twelve sources, then *More*, the source picked f
   (`ListFollow.whileScrolling`): the fling stops, the content does not jump. Should the lazy list
   still lose its key, none of the cards in sight before is in sight after the measure, and the
   scroll's end moves the list by the anchor's shift (`RequestedPlace.settled`). A restore and a
-  switch of lists always place it. The *N new* pill decides whether to count once it has a list:
-  after a process death the load begins before the list is there, so the first list decides
-  (`NewArticles.onList`).
+  switch of lists always place it; a load's new articles wait for the scroll's end. The *N new* pill
+  decides whether to count once it has a list: after a process death the load begins before the list
+  is there, so the first list decides (`NewArticles.onList`).
+- **A load's new articles start the list at its top.** Once per load (`LoadState.generation`), the
+  first list that holds any of its `added` articles goes to item 0 at offset 0, in either order
+  (`LoadTop.BRINGS`), and from then until the next load a list still at the very top stays there
+  (`LoadTop.STAYS`), since the load's last batch may come after it has ended and nothing else puts
+  articles above the top — the anchor alone would keep the old first article and hide the newer ones
+  above the screen. A list at the top whose first item stays first is left to the lazy list's key,
+  so the cards coming in keep their animations, and a requested scroll not yet measured counts as
+  the top only when it leads there (`ListTop`). During a drag or a fling the jump waits for the
+  scroll's end, and so it does while a card is swiped, springs back or holds its open menu
+  (`HeldCards`, `ListFollow.WAIT`), since the jump would take the card from under the finger;
+  articles the load's state names only after their list came are caught at that rest too
+  (`RequestedPlace.rested`). The load that last did it is kept per process
+  (`ReaderNotices.toppedLoad`), so a rebuilt activity does not jump again, while a new process first
+  restores its place and goes up with its start's load.
 - **Placeholders take their height from their kind** (`placeholderTextHeight`,
   `placeholderBigTextHeight` and the picture's `BIG_IMAGE_RATIO`), since a big card is taller than a
   row; otherwise the list jumps when the rows come.
@@ -2167,9 +2182,11 @@ batching, and the chips' rules (twelve sources, then *More*, the source picked f
 
 Compose traps of the reader's screens:
 
-- `SwipeToDismissBox` calls `onDismiss` from an effect keyed by the callback itself, so a new lambda
-  for a card the swipe just toggled toggled it again; the callback is one per item
-  (`rememberUpdatedState`).
+- A card's swipe is its own `draggable` (`CardSwipe`), not `SwipeToDismissBox`. Its spring back runs
+  through the drag's mutex, so a new drag catches the card where the spring has it, and it ends by
+  setting the offset to exactly 0: the spring's steps add up to a float residue, and a card a hair
+  off its rest would keep a dragged card's outer corners and the colour under it
+  (`CardSwipe.dragged`, `side`).
 - `LazyListState.layoutInfo.visibleItemsInfo` does not emit while the list scrolls without other
   items coming into view, so the saved anchor reads the place through `snapshotFlow` on
   `RequestedPlace.current`, and an empty first frame after a restore must not overwrite it.

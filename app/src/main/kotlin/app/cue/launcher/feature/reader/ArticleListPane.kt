@@ -57,6 +57,7 @@ internal fun ArticleListPane(
     refreshing: Boolean,
     onRefresh: () -> Unit,
     actions: ArticleActions,
+    held: HeldCards,
     onMarkAll: () -> Unit,
     onMarkDay: (DayHeader) -> Unit,
     empty: EmptyActions,
@@ -104,7 +105,7 @@ internal fun ArticleListPane(
                     contentPadding = PaddingValues(start = side, end = side, bottom = Tokens.Reader.listBottom),
                     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                 ) {
-                    dayItems(ui, DayRow(greyRead, use24Hour, bigCards, segments, actions, onMarkDay))
+                    dayItems(ui, DayRow(greyRead, use24Hour, bigCards, segments, actions, held, onMarkDay))
                     when {
                         !ui.loaded -> Unit
                         ui.ids.isEmpty() -> item(key = EMPTY_KEY, contentType = EMPTY_KEY) {
@@ -130,12 +131,14 @@ internal fun ArticleListPane(
 internal fun sidePadding(width: Dp): Dp =
     maxOf(Tokens.Reader.listPadding, (width - Tokens.Reader.contentMaxWidth) / 2)
 
+@Suppress("LongParameterList")
 private class DayRow(
     val greyRead: Boolean,
     val use24Hour: Boolean,
     val bigCards: Boolean,
     val segments: SegmentShapes,
     val actions: ArticleActions,
+    val held: HeldCards,
     val onMarkDay: (DayHeader) -> Unit,
 ) {
     fun kindOf(layout: ArticleLayout, article: Int): CardKind =
@@ -177,6 +180,7 @@ private fun LazyListScope.dayItems(ui: ArticleListUi, row: DayRow) {
                     use24Hour = row.use24Hour,
                     actions = row.actions,
                     segments = row.segments,
+                    held = row.held,
                     modifier = moves,
                 )
             }

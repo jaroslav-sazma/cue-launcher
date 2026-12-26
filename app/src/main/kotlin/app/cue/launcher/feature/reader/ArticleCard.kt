@@ -1,7 +1,6 @@
 package app.cue.launcher.feature.reader
 
 import android.content.res.Resources
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,26 +20,19 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxState
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -59,7 +50,6 @@ import androidx.compose.ui.zIndex
 import app.cue.launcher.R
 import app.cue.launcher.designsystem.GlyphIcon
 import app.cue.launcher.designsystem.Tokens
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun ArticleItem(
@@ -70,41 +60,20 @@ internal fun ArticleItem(
     use24Hour: Boolean,
     actions: ArticleActions,
     segments: SegmentShapes,
+    held: HeldCards,
     modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
     // Composed from the first open on, so its closing still animates; most cards never open one.
     var menuUsed by remember { mutableStateOf(false) }
-    val state = rememberSwipeToDismissBoxState(positionalThreshold = { it * Tokens.Reader.SWIPE_THRESHOLD })
-    val scope = rememberCoroutineScope()
-    val haptics = LocalHapticFeedback.current
-    // Read in composition rather than followed by a coroutine per card: it changes only at the threshold.
-    val armed = state.targetValue != SwipeToDismissBoxValue.Settled
-    val threshold = remember { ThresholdCrossing() }
-    SideEffect {
-        if (armed && !threshold.armed) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-        threshold.armed = armed
-    }
-    val dragged by remember(state) { derivedStateOf { state.dismissDirection != SwipeToDismissBoxValue.Settled } }
-    // Trap: the box runs onDismiss from an effect keyed by the callback itself, so a new lambda for the
-    // card the toggle just changed would toggle it again. One callback for the item's life.
-    val current by rememberUpdatedState(card)
-    val onDismiss = remember(state, actions) {
-        { _: SwipeToDismissBoxValue ->
-            actions.toggleRead(current)
-            scope.launch { state.reset() }
-            Unit
-        }
-    }
+    val swipe = rememberCardSwipe(read = card.read, onToggle = { actions.toggleRead(card) })
+    HoldWhile(held, swipe.dragged || menu)
     // The raised card draws over the rows and the header after it, which would cut off its shadow.
-    Box(modifier = modifier.zIndex(if (menu) 1f else 0f)) {
+    Box(modifier = modifier.zIndex(if (menu) 1f else 0f).cardSwipe(swipe)) {
         // A dragged card leaves its group, so all its corners are the outer ones.
-        val shapes = if (dragged) segments.single else segments.of(segment)
-        SwipeToDismissBox(
-            state = state,
-            backgroundContent = { SwipeBackground(state, card.read, armed, shapes.shape) },
-            onDismiss = onDismiss,
-        ) {
+        val shapes = if (swipe.dragged) segments.single else segments.of(segment)
+        SwipeBackground(swipe, shapes.shape)
+        Box(modifier = Modifier.swipeOffset(swipe)) {
             ArticleCard(
                 card = card,
                 greyed = greyed,
@@ -123,37 +92,29 @@ internal fun ArticleItem(
     }
 }
 
+// The cards a finger or a menu holds: a swipe with its spring back, or an open menu. The list's jump to
+// its top waits for them as for a scroll, since it would take the card from under the finger.
+@Stable
+internal class HeldCards {
+    private var count by mutableIntStateOf(0)
+
+    val any: Boolean get() = count > 0
+
+    fun hold() {
+        count++
+    }
+
+    fun release() {
+        count--
+    }
+}
+
 @Composable
-private fun SwipeBackground(state: SwipeToDismissBoxState, read: Boolean, armed: Boolean, shape: Shape) {
-    val direction by remember(state) { derivedStateOf { state.dismissDirection } }
-    if (direction == SwipeToDismissBoxValue.Settled) return
-    val scheme = MaterialTheme.colorScheme
-    val scale by animateFloatAsState(
-        targetValue = if (armed) Tokens.Reader.SWIPE_ARMED_SCALE else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "swipe-glyph",
-    )
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .clip(shape)
-            .background(scheme.primaryContainer)
-            .padding(horizontal = Tokens.Reader.swipePadding),
-        contentAlignment = if (direction == SwipeToDismissBoxValue.StartToEnd) {
-            Alignment.CenterStart
-        } else {
-            Alignment.CenterEnd
-        },
-    ) {
-        GlyphIcon(
-            name = if (read) GLYPH_MARK_UNREAD else GLYPH_MARK_READ,
-            modifier = Modifier.graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            },
-            size = Tokens.Reader.glyph,
-            tint = scheme.onPrimaryContainer,
-        )
+private fun HoldWhile(cards: HeldCards, held: Boolean) {
+    if (!held) return
+    DisposableEffect(cards) {
+        cards.hold()
+        onDispose { cards.release() }
     }
 }
 
@@ -365,10 +326,6 @@ private fun Thumbnail(card: ArticleCardUi, url: String, greyed: Boolean) {
         val measure = if (card.measure) ({ images.sizes.shown(card.id, url) }) else null
         ArticleImage(url = url, images = images, modifier = modifier, onLoaded = measure)
     }
-}
-
-private class ThresholdCrossing {
-    var armed = false
 }
 
 private const val TITLE_LINES = 3

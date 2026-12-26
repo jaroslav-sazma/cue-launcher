@@ -21,6 +21,7 @@ import androidx.compose.material3.TopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import app.cue.launcher.data.reader.db.PrefsEntity
 import app.cue.launcher.data.reader.db.SortOrder
+import app.cue.launcher.data.reader.db.StatusFilter
 import app.cue.launcher.data.reader.load.LoadState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -62,10 +64,11 @@ internal fun ArticlesTab(
     flashHeight: () -> Int,
     modifier: Modifier = Modifier,
 ) {
-    val ui = rememberPlacedList(graph.articles, listState, saved)
+    val loads = graph.loader.state.collectAsStateWithLifecycle()
+    val held = remember { HeldCards() }
+    val ui = rememberPlacedList(graph.articles, listState, saved, loads, graph.notices, held)
     // Fully drawn once cards are shown: the first screen, or on a restore the list with the saved card.
     ReportDrawnWhen { ui.loaded }
-    val load by graph.loader.state.collectAsStateWithLifecycle()
     val sources by graph.sourceItems.items.collectAsStateWithLifecycle()
     val counts by graph.unreadCounts.counts.collectAsStateWithLifecycle()
     val prefs = ui.prefs
@@ -74,8 +77,8 @@ internal fun ArticlesTab(
     BackHandler(enabled = ui.hasSources && back != null) { back?.let(controller::setView) }
     val bar = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(header.bar)
     var pulling by remember { mutableStateOf(false) }
-    LaunchedEffect(load.generation) { pulling = false }
-    val refreshing = rememberRefreshing(load) || pulling
+    LaunchedEffect(loads.value.generation) { pulling = false }
+    val refreshing = rememberRefreshing(loads.value) || pulling
     val compact = isCompactHeight()
     Column(modifier = modifier) {
         if (ui.hasSources) {
@@ -100,11 +103,9 @@ internal fun ArticlesTab(
                 ui = ui,
                 listState = listState,
                 refreshing = refreshing,
-                onRefresh = {
-                    pulling = true
-                    if (!controller.refresh()) pulling = false
-                },
+                onRefresh = { pulling = controller.refresh() },
                 actions = controller,
+                held = held,
                 onMarkAll = filters.onMarkAll,
                 onMarkDay = { day -> controller.markDay(prefs.sourceFeedId, day) },
                 empty = empty,
@@ -112,7 +113,7 @@ internal fun ArticlesTab(
             )
             NewArticlesHost(
                 ui = ui,
-                load = load,
+                load = loads.value,
                 listState = listState,
                 flashHeight = flashHeight,
                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -150,40 +151,64 @@ internal fun rememberArticlesHeaderState(): ArticlesHeaderState {
 }
 
 // Before a new list is shown, the first visible card's index in it is asked for and the list scrolled
-// there in the same frame. A process that died, or a return from Read today, starts where the saved
-// card is, once a list that holds it is there; until then only the header shows.
+// there in the same frame. A process that died starts where the saved card is, once a list that holds
+// it is there; until then only the header shows. Another list, and a load's new articles, start the
+// list at its top (LoadTop).
 @Composable
 private fun rememberPlacedList(
     model: ArticleListModel,
     listState: LazyListState,
     saved: SavedAnchor,
+    loads: State<LoadState>,
+    notices: ReaderNotices,
+    held: HeldCards,
 ): ArticleListUi {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Trap: back from a website tab, an empty first frame would reset the hoisted list to its top and
     // show the bare bar, so it starts with what the model last held.
     var shown by remember { mutableStateOf(if (saved.pending) ArticleListUi.EMPTY else model.ui.value) }
-    val requested = remember(listState) { RequestedPlace() }
-    LaunchedEffect(model, listState) {
+    val requested = remember(listState, loads, notices, held) { RequestedPlace(LoadTops(loads, notices), held) }
+    LaunchedEffect(model, requested) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             model.ui.collect { next -> shown = placed(shown, next, listState, saved, requested) }
         }
     }
     // While a scroll waits for its measure, the window goes where it leads, so its cards come with it.
-    LaunchedEffect(model, listState) {
+    LaunchedEffect(model, requested) {
         snapshotFlow {
             val layout = shown.layout
             requested.pending(listState)?.let { layout.articleFrom(it.item) }?.let { it to it }
                 ?: ListWindow.of(layout, listState.visibleItems())
         }.filterNotNull().distinctUntilChanged().collect { (first, last) -> model.show(first, last) }
     }
-    LaunchedEffect(listState) { followPlace(listState, requested, saved) { shown } }
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.layoutInfo to listState.isScrollInProgress }.collect { (info, scrolling) ->
-            if (scrolling) requested.measured(info) else requested.settled(listState)
+    LaunchedEffect(requested) { followPlace(listState, requested, saved) { shown } }
+    // The list, the load and the held cards are read too: new articles that came during a scroll or
+    // while a card was held, or that the load's state named only after their list came, take the list
+    // to its top once it rests. One collector, so a drift's correction at the scroll's end cannot come
+    // after that.
+    LaunchedEffect(requested) {
+        snapshotFlow {
+            Rest(listState.layoutInfo, listState.isScrollInProgress, held.any, shown, loads.value)
+        }.collect { rest ->
+            if (rest.scrolling) {
+                requested.measured(rest.info)
+            } else {
+                requested.settled(listState)
+                if (!rest.held) requested.rested(listState, rest.list, saved)
+            }
         }
     }
     return shown
 }
+
+// No equals, so each change of what it reads is passed on.
+private class Rest(
+    val info: LazyListLayoutInfo,
+    val scrolling: Boolean,
+    val held: Boolean,
+    val list: ArticleListUi,
+    val load: LoadState,
+)
 
 private suspend fun followPlace(
     listState: LazyListState,
@@ -207,9 +232,12 @@ private suspend fun followPlace(
                 return@collect
             }
             saved.width = width
-            saved.place = layout.articleAt(place.item)?.let { article ->
-                SavedPlace(layout.ids[article], layout.publishedAt(article), place.offset)
-            }
+            saved.keep(
+                ListKey.of(list.prefs),
+                layout.articleAt(place.item)?.let { article ->
+                    SavedPlace(layout.ids[article], layout.publishedAt(article), place.offset)
+                },
+            )
         }
 }
 
@@ -220,7 +248,7 @@ private fun placed(
     saved: SavedAnchor,
     requested: RequestedPlace,
 ): ArticleListUi {
-    if (next.loaded && before.loaded && before.prefs != next.prefs) saved.listChanged(before.prefs, next.prefs)
+    if (next.loaded && before.loaded && before.key != next.key) saved.listChanged()
     return when {
         !next.loaded -> before
         !saved.restorableFrom(next) -> if (before.loaded) before else next.headerOnly()
@@ -228,14 +256,19 @@ private fun placed(
     }
 }
 
+private val ArticleListUi.key: ListKey get() = ListKey.of(prefs)
+
+private val LazyListState.first: ListPlace get() = ListPlace(firstVisibleItemIndex, firstVisibleItemScrollOffset)
+
 // Trap: a requested scroll reaches layoutInfo only with the next measure, and the next list can come
 // before it, so until then the place asked for is where the list is. So too a list left to the lazy
 // list is laid out only with the next measure, and until then layoutInfo shows the one before it.
-private class RequestedPlace {
+private class RequestedPlace(private val tops: LoadTops, private val held: HeldCards) {
     private var place: ListPlace? = null
     private var measured: LazyListLayoutInfo? = null
     private var base: ArticleLayout? = null
     private var baseInfo: LazyListLayoutInfo? = null
+    private var waiting = false
 
     // Should the lazy list still lose its key during a scroll, the content is off by the anchor's move
     // from then on, and the scroll's end puts it back.
@@ -258,14 +291,22 @@ private class RequestedPlace {
 
     fun follow(before: ArticleListUi, next: ArticleListUi, state: LazyListState, saved: SavedAnchor) {
         val from = base?.takeIf { state.layoutInfo === baseInfo } ?: before.layout
-        val switched = before.loaded && before.prefs != next.prefs
-        val target = when (ListFollow.of(saved.pending, switched, state.isScrollInProgress)) {
+        val switched = before.loaded && before.key != next.key
+        val atTop = ListTop.at(pending(state), state.first)
+        val follow = tops.follow(next.layout, atTop) { top ->
+            ListFollow.of(saved.pending, switched, state.isScrollInProgress, top, held.any)
+        }
+        if (follow == ListFollow.WAIT) waiting = true
+        val target = when (follow) {
             ListFollow.RESTORE -> saved.restore(next).also { forgetDrift() }
-            ListFollow.TOP -> ListPlace(0, 0).also { forgetDrift() }
+            ListFollow.TOP -> {
+                saved.pending = false
+                forgetDrift()
+                if (switched) ListTop.PLACE else ListTop.scrollTo(from, next.layout, pending(state), state.first)
+            }
             ListFollow.NONE -> current(state)?.let { place -> whileScrolling(from, next.layout, place, state) }
-            ListFollow.ANCHOR -> current(state)?.let { place ->
-                ListAnchor.itemAfter(from, next.layout, place)?.let { ListPlace(it, place.offset) }
-                    ?: place.takeIf { saved.pinsRestored(next, shownKeys(state)) }
+            ListFollow.WAIT, ListFollow.ANCHOR -> current(state)?.let { place ->
+                ListFollow.anchored(from, next.layout, place) { saved.pinsRestored(next, shownKeys(state)) }
             }
         }
         if (target != null) {
@@ -274,6 +315,18 @@ private class RequestedPlace {
             base = from
             baseInfo = state.layoutInfo
         }
+    }
+
+    // A load's new articles that could not take the list to its top when they came, during a scroll or
+    // while a card was held, do it here.
+    fun rested(state: LazyListState, list: ArticleListUi, saved: SavedAnchor) {
+        if (saved.pending || !list.loaded) return
+        val brought = tops.brought(list.layout)
+        if (!brought && !waiting) return
+        waiting = false
+        forgetDrift()
+        val from = base?.takeIf { state.layoutInfo === baseInfo } ?: list.layout
+        ListTop.scrollTo(from, list.layout, pending(state), state.first)?.let { scroll(state, it) }
     }
 
     fun measured(info: LazyListLayoutInfo) {
@@ -317,34 +370,32 @@ private fun LazyListState.visibleItems(): List<VisibleItem> = layoutInfo.visible
 
 // Saved above the page switch: a process that died on the Sources page still comes back to the card.
 // The width is the list's at the place, so a rotation on another page is caught on the way back too.
-internal class SavedAnchor(var place: SavedPlace? = null, var pending: Boolean = false) {
+// A place is the list's it was saved in: a switch of lists forgets it, and no other list restores it.
+internal class SavedAnchor(var place: SavedPlace? = null, var pending: Boolean = false, var list: ListKey? = null) {
     var width = 0
 
-    private var left: Pair<PrefsEntity, SavedPlace>? = null
+    fun keep(list: ListKey, place: SavedPlace?) {
+        this.list = list
+        this.place = place
+    }
 
-    // The unread list keeps its place while Read today is open, and Back to the same list restores it
-    // as a process that died would; any other switch starts the list at its top.
-    fun listChanged(from: PrefsEntity, to: PrefsEntity) {
+    fun listChanged() {
+        place = null
+        list = null
+        pending = false
         settling = null
-        val back = left?.takeIf { it.first == to }
-        val leaving = ArticlesView.of(from) == ArticlesView.UNREAD && ArticlesView.of(to).isArchive
-        left = place?.takeIf { leaving }?.let { from to it }
-        if (back != null) {
-            place = back.second
-            pending = true
-        }
     }
 
     // The first screen will do when the saved card is in it.
     fun restorableFrom(list: ArticleListUi): Boolean =
-        !pending || list.complete || place?.let { it.id in list.layout } == true
+        !pending || list.complete || list.key != this.list || place?.let { it.id in list.layout } == true
 
     var settling: Long? = null
 
     fun restore(next: ArticleListUi): ListPlace? {
         pending = false
         val newestFirst = next.prefs.sortOrder == SortOrder.NEWEST_FIRST
-        return place?.let { saved ->
+        return place?.takeIf { next.key == list }?.let { saved ->
             ListAnchor.restoredArticle(next.layout, saved, newestFirst)?.let { article ->
                 settling = next.layout.ids[article]
                 ListPlace(next.layout.itemOf(article), saved.offset)
@@ -365,14 +416,41 @@ internal class SavedAnchor(var place: SavedPlace? = null, var pending: Boolean =
 
     companion object {
         val SAVER = listSaver<SavedAnchor, Long>(
-            save = { anchor -> anchor.place?.let { listOf(it.id, it.publishedAt, it.offset.toLong()) }.orEmpty() },
+            save = { anchor ->
+                val place = anchor.place
+                val list = anchor.list
+                if (place == null || list == null) {
+                    emptyList()
+                } else {
+                    listOf(place.id, place.publishedAt, place.offset.toLong()) + savedList(list)
+                }
+            },
             restore = { values ->
-                val place = values.takeIf { it.size == SAVED_SIZE }?.let { SavedPlace(it[0], it[1], it[2].toInt()) }
-                SavedAnchor(place, pending = place != null)
+                val list = values.takeIf { it.size == SAVED_SIZE }?.let { restoredList(it.drop(PLACE_SIZE)) }
+                val place = list?.let { SavedPlace(values[0], values[1], values[2].toInt()) }
+                SavedAnchor(place, pending = place != null, list = list)
             },
         )
 
-        private const val SAVED_SIZE = 3
+        private fun savedList(list: ListKey): List<Long> = listOf(
+            list.sortOrder.ordinal.toLong(),
+            list.statusFilter.ordinal.toLong(),
+            list.sourceFeedId ?: ALL_SOURCES,
+        )
+
+        private fun restoredList(values: List<Long>): ListKey? {
+            val sort = SortOrder.entries.getOrNull(values[0].toInt())
+            val status = StatusFilter.entries.getOrNull(values[1].toInt())
+            if (sort == null || status == null) return null
+            val source = values[2].takeIf { it != ALL_SOURCES }
+            return ListKey(sort, status, source)
+        }
+
+        private const val PLACE_SIZE = 3
+
+        private const val SAVED_SIZE = 6
+
+        private const val ALL_SOURCES = Long.MIN_VALUE
     }
 }
 

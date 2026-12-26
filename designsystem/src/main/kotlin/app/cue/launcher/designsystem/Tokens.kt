@@ -892,6 +892,9 @@ object Tokens {
         val placeholderBigTextHeight = 172.dp
         // As far in from the edge the card leaves as the card's own text.
         val swipePadding = 16.dp
+        // Per second, as Material's swipe-to-dismiss has it: a release this fast decides by its
+        // direction alone, toggling away from the card's rest and not toward it.
+        val swipeFlingVelocity = 125.dp
         val pillInset = 8.dp
         val pillElevation = 3.dp
 

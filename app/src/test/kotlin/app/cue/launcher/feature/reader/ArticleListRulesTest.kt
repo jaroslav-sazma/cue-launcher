@@ -1,5 +1,7 @@
 package app.cue.launcher.feature.reader
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.SaverScope
 import app.cue.launcher.data.reader.db.ArticleKey
 import app.cue.launcher.data.reader.db.PrefsEntity
 import app.cue.launcher.data.reader.db.SortOrder
@@ -423,44 +425,69 @@ class ArticleListRulesTest {
     }
 
     @Test
-    fun `back from Read today restores the unread list's place, and any other switch starts at the top`() {
+    fun `any switch of lists forgets the place, back from Read today too`() {
         val unread = PrefsEntity()
         val read = PrefsEntity(statusFilter = StatusFilter.READ)
-        val left = SavedPlace(id = 42, publishedAt = 1_000, offset = -30)
-        val anchor = SavedAnchor(left)
+        val anchor = SavedAnchor()
+        anchor.keep(ListKey.of(unread), SavedPlace(id = 42, publishedAt = 1_000, offset = -30))
 
-        anchor.listChanged(unread, read)
-        assertFalse(anchor.pending)
-        anchor.place = SavedPlace(id = 7, publishedAt = 10, offset = 0)
-        anchor.listChanged(read, unread)
-        assertTrue(anchor.pending)
-        assertEquals(left, anchor.place)
-
-        anchor.pending = false
-        val source = unread.copy(sourceFeedId = 3)
-        anchor.listChanged(unread, source)
-        anchor.listChanged(source, unread)
+        anchor.listChanged()
+        assertNull(anchor.place)
+        // An empty Read today records no place, so nothing of the unread list is left to restore.
+        anchor.listChanged()
+        assertNull(anchor.place)
         assertFalse(anchor.pending)
 
-        anchor.listChanged(unread, read)
-        anchor.listChanged(read, read.copy(sourceFeedId = 3))
-        anchor.listChanged(read.copy(sourceFeedId = 3), source)
+        anchor.keep(ListKey.of(read), SavedPlace(id = 7, publishedAt = 10, offset = 0))
+        anchor.pending = true
+        anchor.listChanged()
         assertFalse(anchor.pending)
+        val back = ArticleListUi.EMPTY.copy(prefs = unread, layout = layoutOf(listOf(7L)), loaded = true)
+        assertNull(anchor.restore(back))
+    }
 
-        anchor.listChanged(unread, read)
-        anchor.listChanged(read, unread.copy(sortOrder = SortOrder.NEWEST_FIRST))
-        assertFalse(anchor.pending)
+    @Test
+    fun `a saved place is restored only into the list it was saved in`() {
+        val unread = PrefsEntity()
+        val list = ArticleListUi.EMPTY.copy(prefs = unread, layout = layoutOf((1L..12L).toList()), loaded = true)
+        val other = list.copy(prefs = unread.copy(sortOrder = SortOrder.NEWEST_FIRST))
+
+        val key = ListKey.of(unread)
+        assertEquals(ListPlace(5, -30), SavedAnchor(SavedPlace(5, 5, -30), pending = true, list = key).restore(list))
+        val stale = SavedAnchor(SavedPlace(30, 30, -30), pending = true, list = key)
+        assertTrue(stale.restorableFrom(other))
+        assertNull(stale.restore(other))
+        assertFalse(stale.pending)
+    }
+
+    @Test
+    fun `the saved place keeps its list across a process death`() {
+        val list = ListKey(SortOrder.NEWEST_FIRST, StatusFilter.READ, sourceFeedId = 3)
+        val place = SavedPlace(id = 42, publishedAt = 1_000, offset = -30)
+        val scope = SaverScope { true }
+
+        for (key in listOf(list, ListKey.of(PrefsEntity()))) {
+            val anchor = SavedAnchor().apply { keep(key, place) }
+            val saved = with(SavedAnchor.SAVER) { scope.save(anchor) }!!
+            val restored = SavedAnchor.SAVER.restore(saved)!!
+            assertEquals(place, restored.place)
+            assertEquals(key, restored.list)
+            assertTrue(restored.pending)
+        }
+        assertNull(with(SavedAnchor.SAVER) { scope.save(SavedAnchor(place)) })
+        assertNull(SavedAnchor.SAVER.restore(listOf(42L, 1_000L, -30L))!!.place)
     }
 
     @Test
     fun `a restore takes the first screen when the saved card is in it, else waits for the whole list`() {
         val firstScreen = ArticleListUi.EMPTY.copy(layout = layoutOf((1L..12L).toList()), loaded = true)
         val whole = firstScreen.copy(layout = layoutOf((1L..50L).toList()), complete = true)
+        val list = ListKey.of(firstScreen.prefs)
 
-        assertTrue(SavedAnchor(SavedPlace(5, 5, 0), pending = true).restorableFrom(firstScreen))
-        assertFalse(SavedAnchor(SavedPlace(30, 30, 0), pending = true).restorableFrom(firstScreen))
-        assertTrue(SavedAnchor(SavedPlace(30, 30, 0), pending = true).restorableFrom(whole))
-        assertTrue(SavedAnchor(SavedPlace(30, 30, 0), pending = false).restorableFrom(firstScreen))
+        assertTrue(SavedAnchor(SavedPlace(5, 5, 0), pending = true, list = list).restorableFrom(firstScreen))
+        assertFalse(SavedAnchor(SavedPlace(30, 30, 0), pending = true, list = list).restorableFrom(firstScreen))
+        assertTrue(SavedAnchor(SavedPlace(30, 30, 0), pending = true, list = list).restorableFrom(whole))
+        assertTrue(SavedAnchor(SavedPlace(30, 30, 0), pending = false, list = list).restorableFrom(firstScreen))
     }
 
     @Test
@@ -478,7 +505,7 @@ class ArticleListRulesTest {
         assertFalse(anchor.pinsRestored(list.copy(cards = mapOf(30L to card)), shown))
 
         anchor.settling = 30
-        anchor.listChanged(PrefsEntity(), PrefsEntity(sourceFeedId = 3))
+        anchor.listChanged()
         assertFalse(anchor.pinsRestored(list, shown))
     }
 
@@ -496,11 +523,144 @@ class ArticleListRulesTest {
 
     @Test
     fun `a list that comes during a fling leaves the scroll alone, but a restore and a switch place it`() {
-        assertEquals(ListFollow.ANCHOR, ListFollow.of(restoring = false, switched = false, scrolling = false))
-        assertEquals(ListFollow.NONE, ListFollow.of(restoring = false, switched = false, scrolling = true))
-        assertEquals(ListFollow.RESTORE, ListFollow.of(restoring = true, switched = false, scrolling = true))
-        assertEquals(ListFollow.RESTORE, ListFollow.of(restoring = true, switched = true, scrolling = false))
-        assertEquals(ListFollow.TOP, ListFollow.of(restoring = false, switched = true, scrolling = true))
+        fun of(restoring: Boolean, switched: Boolean, scrolling: Boolean) =
+            ListFollow.of(restoring, switched, scrolling, LoadTop.NONE, held = false)
+
+        assertEquals(ListFollow.ANCHOR, of(restoring = false, switched = false, scrolling = false))
+        assertEquals(ListFollow.NONE, of(restoring = false, switched = false, scrolling = true))
+        assertEquals(ListFollow.RESTORE, of(restoring = true, switched = false, scrolling = true))
+        assertEquals(ListFollow.TOP, of(restoring = true, switched = true, scrolling = false))
+        assertEquals(ListFollow.TOP, of(restoring = false, switched = true, scrolling = true))
+    }
+
+    @Test
+    fun `a load's new articles take the list to its top, after a scroll's end and over a restore`() {
+        fun of(restoring: Boolean = false, scrolling: Boolean = false, top: LoadTop) =
+            ListFollow.of(restoring, switched = false, scrolling = scrolling, top = top, held = false)
+
+        assertEquals(ListFollow.TOP, of(top = LoadTop.BRINGS))
+        assertEquals(ListFollow.TOP, of(restoring = true, top = LoadTop.BRINGS))
+        assertEquals(ListFollow.NONE, of(scrolling = true, top = LoadTop.BRINGS))
+        assertEquals(ListFollow.RESTORE, of(restoring = true, scrolling = true, top = LoadTop.BRINGS))
+        assertEquals(ListFollow.TOP, of(top = LoadTop.STAYS))
+        assertEquals(ListFollow.RESTORE, of(restoring = true, top = LoadTop.STAYS))
+        assertEquals(ListFollow.NONE, of(scrolling = true, top = LoadTop.STAYS))
+        assertEquals(ListFollow.ANCHOR, of(top = LoadTop.NONE))
+    }
+
+    @Test
+    fun `a card held by a swipe or its menu keeps the list in place until it is let go`() {
+        fun of(top: LoadTop, scrolling: Boolean = false, switched: Boolean = false) =
+            ListFollow.of(restoring = false, switched = switched, scrolling = scrolling, top = top, held = true)
+
+        assertEquals(ListFollow.WAIT, of(LoadTop.BRINGS))
+        assertEquals(ListFollow.WAIT, of(LoadTop.STAYS))
+        assertEquals(ListFollow.ANCHOR, of(LoadTop.NONE))
+        assertEquals(ListFollow.NONE, of(LoadTop.BRINGS, scrolling = true))
+        assertEquals(ListFollow.TOP, of(LoadTop.BRINGS, switched = true))
+    }
+
+    @Test
+    fun `the load that took the list to its top is told once per process, not while it waits`() {
+        val notices = ReaderNotices()
+        val load = mutableStateOf(LoadState(running = true, added = setOf(30L), before = 50, generation = 4))
+        val tops = LoadTops(load, notices)
+        val list = flat(before)
+        fun follow(atTop: Boolean = false, scrolling: Boolean = false, held: Boolean = false) =
+            tops.follow(list, atTop) { ListFollow.of(restoring = false, switched = false, scrolling, it, held) }
+
+        assertEquals(ListFollow.WAIT, follow(held = true))
+        assertEquals(ListFollow.NONE, follow(scrolling = true))
+        assertEquals(0, notices.toppedLoad)
+        assertEquals(ListFollow.TOP, follow())
+        assertEquals(4, notices.toppedLoad)
+        assertEquals(ListFollow.ANCHOR, follow())
+        assertEquals(ListFollow.TOP, follow(atTop = true))
+        assertFalse(tops.brought(list))
+
+        // At rest, a list that came during a scroll takes the next load's articles to the top once.
+        load.value = LoadState(running = false, added = setOf(31L), before = 50, generation = 5)
+        assertTrue(tops.brought(list))
+        assertEquals(5, notices.toppedLoad)
+        assertFalse(tops.brought(list))
+        // A rebuilt activity shares the process's notices.
+        assertFalse(LoadTops(load, notices).brought(list))
+        assertFalse(LoadTops(mutableStateOf(LoadState(added = setOf(1000L), generation = 6)), notices).brought(list))
+    }
+
+    @Test
+    fun `the very top is item 0 at offset 0, or a requested top not yet measured`() {
+        assertTrue(ListTop.at(pending = null, first = ListPlace(0, 0)))
+        assertFalse(ListTop.at(pending = null, first = ListPlace(0, 12)))
+        assertFalse(ListTop.at(pending = null, first = ListPlace(1, 0)))
+        assertTrue(ListTop.at(pending = ListTop.PLACE, first = ListPlace(7, 30)))
+        assertFalse(ListTop.at(pending = ListPlace(5, 0), first = ListPlace(0, 0)))
+    }
+
+    @Test
+    fun `a list at its top whose first item stays first is left to the lazy list, any other goes up`() {
+        val before = layoutOf(*days.toTypedArray())
+        val under = layoutOf(listOf(1000L, 1001L) + days[0], days[1], days[2])
+        val atEnd = layoutOf(days[0], days[1], days[2] + 1000L)
+        fun keysAt(day: Int, ids: List<Long>) = ids.map { ArticleKey(it, day * DAY + it) }
+        val later = ArticleLayout.of(keysAt(1, days[1]) + keysAt(2, days[2]), 3 * DAY, ZoneOffset.UTC, archive = false)
+        val newDay = ArticleLayout.of(
+            keysAt(0, listOf(1000L)) + keysAt(1, days[1]) + keysAt(2, days[2]),
+            3 * DAY,
+            ZoneOffset.UTC,
+            archive = false,
+        )
+
+        assertNull(ListTop.scrollTo(before, under, pending = null, first = ListPlace(0, 0)))
+        assertNull(ListTop.scrollTo(before, atEnd, pending = null, first = ListPlace(0, 0)))
+        assertNull(ListTop.scrollTo(atEnd, atEnd, pending = null, first = ListPlace(0, 0)))
+        // A day that comes above the first header pushes it down by its key.
+        assertEquals(ListTop.PLACE, ListTop.scrollTo(later, newDay, pending = null, first = ListPlace(0, 0)))
+        assertEquals(ListTop.PLACE, ListTop.scrollTo(before, under, pending = null, first = ListPlace(0, 12)))
+        assertEquals(ListTop.PLACE, ListTop.scrollTo(before, under, pending = null, first = ListPlace(4, 0)))
+        assertNull(ListTop.scrollTo(before, newDay, pending = ListTop.PLACE, first = ListPlace(9, 30)))
+        // Trap: another requested scroll not yet measured leads below the top, however the lazy list stands.
+        val elsewhere = ListPlace(5, -20)
+        assertEquals(ListTop.PLACE, ListTop.scrollTo(before, under, pending = elsewhere, first = ListPlace(0, 0)))
+    }
+
+    @Test
+    fun `the anchor's article is followed, else the place is kept only while the restored card is pinned`() {
+        val list = flat(before)
+        val place = ListPlace(item = 11, offset = -5)
+
+        assertEquals(ListPlace(12, -5), ListFollow.anchored(list, flat(listOf(1000L) + before), place) { false })
+        assertEquals(place, ListFollow.anchored(list, list, place) { true })
+        assertNull(ListFollow.anchored(list, list, place) { false })
+    }
+
+    @Test
+    fun `the first list of a load that holds its new articles brings the list to its top, once`() {
+        val list = flat(before)
+        val load = LoadState(running = true, added = setOf(30L, 1000L), before = 50, generation = 4)
+
+        assertEquals(LoadTop.BRINGS, LoadTop.of(load, topped = 3, layout = list, atTop = false))
+        assertEquals(LoadTop.BRINGS, LoadTop.of(load.copy(running = false), topped = 0, layout = list, atTop = true))
+        // Once it did, a later list of the same load does not again, wherever the user scrolled.
+        assertEquals(LoadTop.NONE, LoadTop.of(load, topped = 4, layout = list, atTop = false))
+        // New articles of another source, or a load that only took read ones away, keep the place.
+        assertEquals(LoadTop.NONE, LoadTop.of(load.copy(added = setOf(1000L)), topped = 3, layout = list, atTop = true))
+        assertEquals(LoadTop.NONE, LoadTop.of(load.copy(added = emptySet()), topped = 3, layout = list, atTop = true))
+    }
+
+    @Test
+    fun `while the load that took the list to its top goes on, a list still there stays there`() {
+        val list = flat(before)
+        val load = LoadState(running = true, added = setOf(30L), before = 50, generation = 4)
+
+        assertEquals(LoadTop.STAYS, LoadTop.of(load, topped = 4, layout = list, atTop = true))
+        // Its last batch may come after it ended.
+        assertEquals(LoadTop.STAYS, LoadTop.of(load.copy(running = false), topped = 4, layout = list, atTop = true))
+        assertEquals(LoadTop.NONE, LoadTop.of(load.copy(added = emptySet()), topped = 4, layout = list, atTop = false))
+        // Before any load did, the top is no different from any other place.
+        assertEquals(LoadTop.NONE, LoadTop.of(LoadState(), topped = 0, layout = list, atTop = true))
+        // A load that took the list nowhere leaves the top to the anchor, as an older one's would.
+        assertEquals(LoadTop.NONE, LoadTop.of(load.copy(added = emptySet(), generation = 5), 4, list, atTop = true))
     }
 
     @Test

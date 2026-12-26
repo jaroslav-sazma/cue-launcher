@@ -1552,11 +1552,11 @@ picture and icon faded and a ✓ by its time — so the list never reshuffles un
 big card stays big. The next loading moves it to **Read today**: the clock icon at the top (*Read
 today* to a screen reader) opens *Read*, which holds what you read today, by days too but without
 big cards or ✓✓, and empties at midnight, as its *Gone at midnight* says. There you can open an
-article again, or swipe it back to unread; the arrow or back returns to the unread list. Once an
-article has left Read, it never comes back as new while its feed still lists it. An article that two
-of your sources list under the same address shows once, under the source you added first, while an
-item a feed repeats every day under the same address and title — a daily briefing, say — shows anew
-each day.
+article again, or swipe it back to unread; the arrow or back returns to the unread list, at its top.
+Once an article has left Read, it never comes back as new while its feed still lists it. An article
+that two of your sources list under the same address shows once, under the source you added first,
+while an item a feed repeats every day under the same address and title — a daily briefing, say —
+shows anew each day.
 
 **⋮** holds the sort — *Show newest first* or *Show oldest first*; oldest first is the default, so
 today comes last — then **Mark all as read** and **Sources**, and **Clear website data** once you
@@ -1568,12 +1568,18 @@ over itself — an article, *Open in browser*, *Share*, a link a website tab han
 picking a file — loads nothing within half an hour. Feeds asked in the last five minutes are not
 asked again when you open the reader; a pull asks every feed except those asked within the last half
 minute. Each loading first moves the read articles to Read and then adds the new ones as the feeds
-answer. When new articles land out of sight, the list stays where it is, and a pill at the bottom
-such as *↓ 12 new* takes you to the first of them; it moves up while a message shows. A feed that
-fails leaves the others alone: one short message says how many did, *2 sources failed to load*, and
-Sources says why. Without a connection nothing is loaded or moved, and the reader says *No
-connection. The list stays as it is.* When everything is read, the list says *Everything is read*
-and *Pull down to load new articles.*
+answer. The list keeps your place, also when you leave the reader and come back, until a loading
+brings new articles into it or you pick another source, view or sort: then it starts at its very
+top. With newest first the new articles are right there, and while you stay at the top, those the
+loading still brings show up there too; with oldest first they come at the end. Whenever new
+articles you have not seen yet are out of sight — at the end, or below the screen when more came
+than fit on it — a pill at the bottom such as *↓ 12 new* counts them and takes you to the first of
+them; it moves up while a message shows. When they come while you are scrolling, swiping an article
+or holding its menu open, the list goes to the top once you let go. A feed that fails leaves the
+others alone: one short message says how many did, *2 sources failed to load*, and Sources says why.
+Without a connection nothing is loaded or moved, and the reader says *No connection. The list stays
+as it is.* When everything is read, the list says *Everything is read* and *Pull down to load new
+articles.*
 
 Each source keeps at most 200 unread articles: when a loading brings more, the oldest beyond that go
 without passing through Read, and they do not come back.

@@ -290,7 +290,8 @@ interface ReaderGraph {
     }
 }
 
-// What was told once per process: which load's outcome and which offline attempt the screen showed.
+// What was told once per process: which load's outcome and which offline attempt the screen showed, and
+// which load's new articles took the list to its top (LoadTop), so a rebuilt activity does not again.
 class ReaderNotices {
 
     @Volatile
@@ -298,6 +299,9 @@ class ReaderNotices {
 
     @Volatile
     var toldOffline = 0
+
+    @Volatile
+    var toppedLoad = 0
 }
 
 // One graph per process, for every instance of the screen and the backup's bridge alike.
