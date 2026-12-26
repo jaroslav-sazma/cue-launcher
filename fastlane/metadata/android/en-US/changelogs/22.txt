@@ -1,0 +1,1 @@
+Cue: Feed & Follow: the article list now keeps your place until new articles arrive or you change the source, the view or the sort, and then starts at the top: the newest article first with newest first, the oldest with oldest first. Swiping a card to mark it read or unread is about three times quicker: it switches as you let go and the card springs straight back.
