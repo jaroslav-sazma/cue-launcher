@@ -3,7 +3,6 @@ package app.cue.launcher.feature.reader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuPopup
@@ -56,6 +56,7 @@ import app.cue.launcher.designsystem.Tokens
 data class SourceRowUi(val feedId: Long, val label: SourceLabel, val url: String, val status: SourceStatus)
 
 @Immutable
+@Suppress("LongParameterList")
 internal class SourcesActions(
     val onBack: () -> Unit,
     val onAdd: () -> Unit,
@@ -63,6 +64,8 @@ internal class SourcesActions(
     val onExport: () -> Unit,
     val onRename: (SourceRowUi) -> Unit,
     val onRemove: (SourceRowUi) -> Unit,
+    // Whether the source was moved to the place; the database may refuse the write.
+    val onMove: suspend (Long, Int) -> Boolean,
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -151,10 +154,15 @@ private fun NoSources() {
 
 @Composable
 private fun SourceList(rows: List<SourceRowUi>, actions: SourcesActions) {
+    val list = rememberLazyListState()
+    val reorder = rememberSourceReorder(list, actions.onMove)
+    val shown = reorder.shown(rows)
+    val motion = MaterialTheme.motionScheme
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val side = sidePadding(maxWidth)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
+            state = list,
             contentPadding = PaddingValues(
                 start = side,
                 end = side,
@@ -163,8 +171,25 @@ private fun SourceList(rows: List<SourceRowUi>, actions: SourcesActions) {
             ),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         ) {
-            itemsIndexed(rows, key = { _, row -> row.feedId }) { index, row ->
-                SourceRow(row = row, index = index, count = rows.size, actions = actions)
+            itemsIndexed(shown, key = { _, row -> row.feedId }) { index, row ->
+                val held = reorder.held == row.feedId
+                SourceRow(
+                    row = row,
+                    index = index,
+                    count = shown.size,
+                    held = held,
+                    actions = actions,
+                    onMove = { to -> reorder.move(shown, row.feedId, to) },
+                    modifier = Modifier
+                        .reorderHandle(reorder, shown, row.feedId)
+                        .then(
+                            if (held) {
+                                Modifier.heldRow(reorder)
+                            } else {
+                                Modifier.animateItem(placementSpec = motion.defaultSpatialSpec())
+                            },
+                        ),
+                )
             }
         }
     }
@@ -173,14 +198,26 @@ private fun SourceList(rows: List<SourceRowUi>, actions: SourcesActions) {
 // The whole row opens its menu; the dots only show that it has one, so a screen reader meets one target.
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SourceRow(row: SourceRowUi, index: Int, count: Int, actions: SourcesActions) {
+private fun SourceRow(
+    row: SourceRowUi,
+    index: Int,
+    count: Int,
+    held: Boolean,
+    actions: SourcesActions,
+    onMove: (Int) -> Unit,
+    modifier: Modifier,
+) {
     var menu by remember { mutableStateOf(false) }
-    val scheme = MaterialTheme.colorScheme
     val menuLabel = stringResource(R.string.reader_card_menu)
-    Box {
+    val resting = ListItemDefaults.elevation()
+    Box(modifier = modifier) {
         SegmentedListItem(
             onClick = { menu = true },
-            shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+            shapes = if (held) {
+                ListItemDefaults.segmentedShapes(index = 0, count = 1)
+            } else {
+                ListItemDefaults.segmentedShapes(index = index, count = count)
+            },
             modifier = Modifier.semantics {
                 onClick(label = menuLabel) {
                     menu = true
@@ -189,6 +226,7 @@ private fun SourceRow(row: SourceRowUi, index: Int, count: Int, actions: Sources
             },
             verticalAlignment = Alignment.CenterVertically,
             colors = ListItemDefaults.segmentedColors(containerColor = readerCard),
+            elevation = if (held) ListItemDefaults.elevation(elevation = resting.draggedElevation) else resting,
             leadingContent = { SiteIcon(row.feedId, row.label.monogram, Tokens.Reader.sourceIcon) },
             trailingContent = {
                 GlyphIcon(
@@ -198,34 +236,52 @@ private fun SourceRow(row: SourceRowUi, index: Int, count: Int, actions: Sources
                     modifier = Modifier.clearAndSetSemantics {},
                 )
             },
-            supportingContent = {
-                Column(verticalArrangement = Arrangement.spacedBy(Tokens.Reader.cardTextGap)) {
-                    Text(text = SourceAddress.shown(row.url), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        text = sourceStatusText(row.status),
-                        color = if (row.status.isError) scheme.error else scheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            },
+            supportingContent = if (row.status.isProblem) ({ SourceStatusLine(row.status) }) else null,
         ) {
             Text(text = row.label.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(Modifier.align(Alignment.TopEnd)) {
             DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
-                ReaderMenuGroup(
-                    index = 0,
-                    count = 1,
-                    entries = listOf(
-                        MenuEntry(stringResource(R.string.reader_rename), GLYPH_RENAME) { actions.onRename(row) },
-                        MenuEntry(stringResource(R.string.reader_remove), GLYPH_DELETE) { actions.onRemove(row) },
-                    ),
-                    onDismiss = { menu = false },
-                    label = row.label.name,
-                )
+                SourceMenuGroups(row, index, count, actions, onMove, onDismiss = { menu = false })
             }
         }
+    }
+}
+
+@Composable
+private fun SourceStatusLine(status: SourceStatus) {
+    val scheme = MaterialTheme.colorScheme
+    Text(
+        text = sourceStatusText(status),
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (status.isError) scheme.error else scheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+internal fun SourceMenuGroups(
+    row: SourceRowUi,
+    index: Int,
+    count: Int,
+    actions: SourcesActions,
+    onMove: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val rename = listOf(MenuEntry(stringResource(R.string.reader_rename), GLYPH_RENAME) { actions.onRename(row) })
+    val moves = listOfNotNull(
+        MenuEntry(stringResource(R.string.reader_source_move_up), GLYPH_UP) { onMove(index - 1) }
+            .takeIf { index > 0 },
+        MenuEntry(stringResource(R.string.reader_source_move_down), GLYPH_DOWN) { onMove(index + 1) }
+            .takeIf { index < count - 1 },
+    )
+    val remove = listOf(MenuEntry(stringResource(R.string.reader_remove), GLYPH_DELETE) { actions.onRemove(row) })
+    ReaderMenuGroups(listOf(rename, moves, remove), onDismiss) {
+        SiteMenuHeading(
+            name = row.label.name,
+            address = SourceAddress.shown(row.url),
+            icon = { SiteIcon(row.feedId, row.label.monogram, Tokens.Reader.sourceIcon) },
+            status = { SourceStatusLine(row.status) },
+        )
     }
 }
 
@@ -259,6 +315,10 @@ private fun SourcesMenuButton(actions: SourcesActions) {
 internal const val GLYPH_ADD = "plus"
 
 private const val GLYPH_RENAME = "pencil-outline"
+
+private const val GLYPH_UP = "arrow-up"
+
+private const val GLYPH_DOWN = "arrow-down"
 
 private const val GLYPH_IMPORT = "tray-arrow-down"
 

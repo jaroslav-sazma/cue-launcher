@@ -175,12 +175,11 @@ class ReaderLoaderTest {
     @Test
     fun `an import cut short by a stop is owed to the next start`() = runBlocking {
         feed("https://a.example/", lastAttemptAt = null)
-        val first = CompletableDeferred<Unit>()
-        val loader = loader { if (first.isActive) awaitCancellation() else fresh("a") }
+        val calls = AtomicInteger()
+        val loader = loader { if (calls.incrementAndGet() == 1) awaitCancellation() else fresh("a") }
 
         loader.load(LoadKind.IMPORT)
         withTimeout(TIMEOUT) { while (asked.isEmpty()) delay(5) }
-        first.complete(Unit)
         loader.setStarted(false)
         finished(loader)
         loader.setStarted(true)
@@ -253,6 +252,31 @@ class ReaderLoaderTest {
         val state = withTimeout(TIMEOUT) { loader.state.first { it.generation == 3 && !it.running } }
         assertEquals(LoadKind.IMPORT, state.kind)
         assertEquals(3, calls.get())
+    }
+
+    @Test
+    fun `a pull made while the opening's load runs is answered by it, and the next load forgets it`() = runBlocking {
+        feed("https://a.example/", lastAttemptAt = null)
+        val gate = CompletableDeferred<Unit>()
+        val loader = loader {
+            gate.await()
+            fresh("a")
+        }
+
+        loader.pulledMeanwhile()
+        assertEquals(0, loader.state.value.generation)
+
+        loader.load(LoadKind.OPEN)
+        withTimeout(TIMEOUT) { while (asked.isEmpty()) delay(5) }
+        loader.pulledMeanwhile()
+        gate.complete(Unit)
+        val state = finished(loader)
+        assertEquals(LoadKind.OPEN, state.kind)
+        assertTrue(state.pulled)
+
+        withTimeout(TIMEOUT) { while (!loader.load(LoadKind.OPEN)) delay(5) }
+        val next = withTimeout(TIMEOUT) { loader.state.first { it.generation == 2 && !it.running } }
+        assertFalse(next.pulled)
     }
 
     @Test

@@ -261,12 +261,23 @@ class ArticleListTest {
         }
 
         assertEquals(LocalTime.of(21, 5), card.time)
-        assertEquals("21:05", articleTimeText(card.time, use24Hour = true, Locale.forLanguageTag("cs"), system))
+        assertEquals("21:05", articleTimeText(card.time!!, use24Hour = true, Locale.forLanguageTag("cs"), system))
         assertEquals("9:05 PM", articleTimeText(card.time, use24Hour = false, Locale.US, system))
         assertEquals("9:05", articleTimeText(LocalTime.of(9, 5), use24Hour = true, Locale.US, system))
         assertEquals(listOf("Hmm", "hmm", "Hmm"), asked)
         val tokyo = cardOf(row(1).copy(publishedAt = published), emptyMap(), ZoneId.of("Asia/Tokyo"))
         assertEquals(LocalTime.of(5, 5), tokyo.time)
+    }
+
+    @Test
+    fun `a date alone shows no time, and among the read an article shows when it was read`() {
+        fun at(hour: Int, minute: Int) =
+            LocalDateTime.of(2026, 12, 24, hour, minute).atZone(zone).toInstant().toEpochMilli()
+
+        val dated = row(1).copy(publishedAt = at(0, 0), readAt = at(18, 30))
+
+        assertEquals(null, cardOf(dated, emptyMap(), zone).time)
+        assertEquals(LocalTime.of(18, 30), cardOf(dated, emptyMap(), zone, archive = true).time)
     }
 
     @Test

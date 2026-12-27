@@ -44,8 +44,8 @@ class ReaderBackup(
 
     // One transaction: a source the file names again keeps its articles and its read state, the
     // others go as Remove takes them, and a new one comes without articles, so its first load brings
-    // its newest. The tabs become the file's list in its order; one that stays keeps its title and
-    // icon and takes the file's name, none when the file gives none, and the ones that go are
+    // its newest. The sources and the tabs go in the file's order; a tab that stays keeps its title
+    // and icon and takes the file's name, none when the file gives none, and the ones that go are
     // returned, for their websites' data.
     suspend fun replace(config: ReaderConfig): ReaderReplaced = transactions.run {
         val images = replaceFeeds(config.feeds)
@@ -60,12 +60,13 @@ class ReaderBackup(
         val kept = wanted.mapTo(HashSet()) { it.url }
         val images = stored.filter { it.url !in kept }.flatMap { feeds.removeFeed(it.id) }
         val byUrl = stored.associateBy { it.url }
-        wanted.forEach { source ->
+        wanted.forEachIndexed { position, source ->
             val known = byUrl[source.url]
             if (known == null) {
-                feeds.insertFeed(source.copy(addedAt = now))
+                feeds.insertFeed(source.copy(addedAt = now, position = position))
             } else {
                 val updated = known.copy(
+                    position = position,
                     name = source.name,
                     title = known.title ?: source.title,
                     siteUrl = known.siteUrl ?: source.siteUrl,

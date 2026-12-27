@@ -47,13 +47,13 @@ class ArticlesController(
         }
     }
 
+    // Only Read lets go of the card, so only there is Undo offered: in the list the same swipe takes it back.
     override fun toggleRead(card: ArticleCardUi) {
         touched()
+        val leaves = ArticlesView.of(graph.articles.ui.value.prefs).isArchive
         scope.launch {
             val toggle = flash.write { repository.toggleRead(card.id) } ?: return@launch
-            val read = toggle.before.readAt == null
-            val message = resources.getString(if (read) R.string.reader_marked_read else R.string.reader_marked_unread)
-            offerUndo(message) { repository.undo(toggle) }
+            if (leaves) offerUndo(resources.getString(R.string.reader_marked_unread)) { repository.undo(toggle) }
         }
     }
 
@@ -99,6 +99,8 @@ class ArticlesController(
     }
 
     fun refresh(): Boolean = graph.session.load(LoadKind.PULL)
+
+    fun pulledMeanwhile() = graph.loader.pulledMeanwhile()
 
     // At the tap: the write, and the article opening over the list, take long enough for a load's
     // articles to come in between.

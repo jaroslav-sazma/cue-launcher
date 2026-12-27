@@ -206,7 +206,7 @@ private fun ReadTodayButton(onClick: () -> Unit) {
         colors = IconButtonDefaults.iconButtonColors(containerColor = readerCard),
     ) {
         GlyphIcon(
-            name = GLYPH_HISTORY,
+            name = GLYPH_READ_LIST,
             size = Tokens.Reader.glyph,
             tint = LocalContentColor.current,
             contentDescription = stringResource(R.string.reader_read_today),
@@ -265,7 +265,7 @@ internal fun ArticlesMoreGroups(
             label = stringResource(if (oldest) R.string.reader_sort_show_newest else R.string.reader_sort_show_oldest),
             glyph = if (oldest) GLYPH_NEWEST_FIRST else GLYPH_OLDEST_FIRST,
             onClick = actions.onSort,
-        ).takeIf { view != null },
+        ).takeIf { view == ArticlesView.UNREAD },
     )
     val list = listOfNotNull(
         MenuEntry(stringResource(R.string.reader_mark_all_read), GLYPH_MARK_ALL, actions.onMarkAll)
@@ -285,7 +285,7 @@ internal const val GLYPH_MORE = "dots-vertical"
 
 internal const val GLYPH_MARK_ALL = "check-all"
 
-internal const val GLYPH_HISTORY = "history"
+internal const val GLYPH_READ_LIST = "text-box-check-outline"
 
 private const val GLYPH_OLDEST_FIRST = "sort-clock-ascending-outline"
 

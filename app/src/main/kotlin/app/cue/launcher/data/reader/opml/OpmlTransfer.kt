@@ -45,8 +45,8 @@ class OpmlTransfer(
         return added.size
     }
 
-    // Each source under the name the reader shows, a renamed one under its own.
-    // In the order of the Sources screen, the order they were added in.
+    // Each source under the name the reader shows, a renamed one under its own, in the order of the
+    // Sources screen.
     suspend fun export(output: OutputStream, title: String): Int {
         val sources = dao.feeds().map { OpmlSource(it.url, it.name ?: it.title, it.siteUrl) }
         writer.write(output, sources, title, clock.now())

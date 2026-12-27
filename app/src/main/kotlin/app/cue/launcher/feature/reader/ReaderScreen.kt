@@ -216,6 +216,8 @@ private fun ReaderHome(
             ReportDrawn()
             val ui by web.ui.collectAsStateWithLifecycle()
             DownloadOffer(download = ui.download, web = web, tabs = tabs, flash = flash)
+            // Before the pane, whose own handlers, for the page's history and a full screen, go first.
+            BackHandler(onBack = tabs::onArticles)
             WebTabPane(
                 web = web,
                 ui = ui,
@@ -272,6 +274,7 @@ private fun LoadNoticesHost(graph: ReaderGraph, flash: FlashState) {
                 val message = resources.getQuantityString(R.plurals.reader_sources_failed, notice.count, notice.count)
                 flash.show(Flash(message))
             }
+            LoadNotice.NothingNew -> flash.show(R.string.reader_nothing_new)
             null -> Unit
         }
     }

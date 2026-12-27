@@ -31,6 +31,8 @@ data class FeedEntity(
     val retryNotBefore: Long? = null,
     val gone: Boolean = false,
     val addedAt: Long,
+    // Sources of one position, as version 1 left them all, go in the order they were added.
+    @ColumnInfo(defaultValue = "0") val position: Int = 0,
 )
 
 // What a feed lists or listed. The key outlives the article: once its content is gone (articleId
@@ -176,10 +178,11 @@ data class EntryState(
 
 data class UrlKeyArticle(val id: Long, val urlKey: String)
 
-// What the whole list's days, segments, placeholders and big cards are drawn from.
+// What the whole list's days, segments, placeholders and big cards are drawn from. The time is the one
+// the list goes by: when an unread article was published, when a read one was read.
 data class ArticleKey(
     val id: Long,
-    val publishedAt: Long,
+    val time: Long,
     val read: Boolean = false,
     val hasImage: Boolean = false,
     val bigImage: Boolean = false,

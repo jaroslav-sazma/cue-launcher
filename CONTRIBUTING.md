@@ -2135,11 +2135,14 @@ one place that carries it out.
   are not read yet is not shown before they are, so no placeholder grows into its card above the
   article.
 - **The *N new* pill** counts the articles above `ReaderNotices.seenUpTo`, an id that only rises: to
-  the newest article whenever the list rests at its very top, on the pill's tap and on its ✕. It is
-  kept per process, so a rebuilt activity counts on, and the first whole list sets it, so a new
-  process does not count what it restored. The tap goes to item 0 through
-  `ArticlesHeaderState.toTop`, which expands the large bar too: a scroll the app makes passes no
-  nested scroll.
+  the newest article whenever the end the new ones come to is in sight — the list's very top, or its
+  last article when the oldest come first (`ListPlacement.seen`) — and on the pill's tap and its ✕.
+  It is kept per process, so a rebuilt activity counts on, and the first whole list sets it, so a
+  new process does not count what it restored. The tap goes to that same end through
+  `ArticlesHeaderState.toNew`, which moves the large bar too, open over the top and collapsed over
+  the end: a scroll the app makes passes no nested scroll.
+- **An article's time is hidden in midnight's minute**, local or UTC (`publishedTime`): that is how
+  a feed that gives only a date comes out, some with a few seconds added to keep the day's order.
 - **Placeholders take their height from their kind** (`placeholderTextHeight`,
   `placeholderBigTextHeight` and the picture's `BIG_IMAGE_RATIO`), since a big card is taller than a
   row; otherwise the list jumps when the rows come.

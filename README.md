@@ -1461,9 +1461,9 @@ it too. It comes back the way you left it, an open article included, and so does
 recent apps.
 
 A fresh start opens on Articles. The tab bar along the bottom holds **Articles**, then the website
-tabs, and **+** to add one. The open tab shows its name beside its icon, the others only their
-icons. Tap a tab to switch to it; a tap on Articles while it is open scrolls back to the top.
-Sideways swipes belong to the cards and the websites, not to the tab bar.
+tabs, and **+** to add one. The open tab shows its name beside its icon, a long one cut short with
+*…*, and the others only their icons. Tap a tab to switch to it; a tap on Articles while it is open
+scrolls back to the top. Sideways swipes belong to the cards and the websites, not to the tab bar.
 
 ### Sources
 
@@ -1484,15 +1484,19 @@ only over plain `http` cannot be added, and neither can an address with a user n
 it or one on your home network — a router, a NAS or `localhost`. A new source brings its 20 newest
 articles; the older ones its feed lists count as already seen. The reader holds up to 500 sources.
 
-**Sources** lists them in the order you added them, each with its icon, name and address and how its
-last loading went: *Not loaded yet*, *Loaded 5 min ago*, or a problem in red — *The server could not
-be reached.*, *The server answered 404.* and the like. *Loaded in part* is a feed that broke off or
-is broken inside: the articles before the fault are there. A source that says *The feed is gone: the
-server answered 410. A pull tries it again.* is skipped when the reader opens, and only pulling the
-list down tries it again. A server that asks for a pause — *The server asked to wait until 14:05.* —
-is left alone until then, a day at most. Tap a source for **Rename**, which gives it a name of your
-own that the feed no longer overwrites (an empty name brings back the feed's), or **Remove**, which
-asks first and takes the source's articles along, except those another source lists too.
+**Sources** lists them with their icons and names, a new one last. Hold a source and drag it to put
+it elsewhere; the source chips on Articles follow the same order. A problem with its last loading
+shows under the name, a failure in red — *The server could not be reached.*, *The server answered
+404.* and the like. *Loaded in part* is a feed that broke off or is broken inside: the articles
+before the fault are there. A source that says *The feed is gone: the server answered 410. A pull
+tries it again.* is skipped when the reader opens, and only pulling the list down tries it again. A
+server that asks for a pause — *The server asked to wait until 14:05.* — is left alone until then, a
+day at most.
+
+Tap a source for a menu headed by its address and how its last loading went, such as *Loaded 5 min
+ago*. **Rename** gives it a name of your own that the feed no longer overwrites (an empty name
+brings back the feed's), **Move up** and **Move down** move it by one place, and **Remove** asks
+first and takes the source's articles along, except those another source lists too.
 
 Every source and tab shows its website's icon, fetched the first time it is on the screen and
 renewed every week; until then, and for a website without one, it shows the first letter of the
@@ -1524,9 +1528,10 @@ list's order, whose picture is at least 560 pixels wide — of the source you pi
 one — with the picture across the whole card above the title; it keeps its place in the list. The
 day's other articles, and every article with the phone on its side, are rows: the title in up to
 three lines, the summary in up to two, then the source's icon and name and the time the article came
-out, as your phone shows the time, with the picture, if any, at the side. Most feeds do not say how
-large their pictures are, so the reader measures each picture the first time it shows it: an article
-can become a big card at a later loading, but a card never changes size while you look at it.
+out, as your phone shows the time, with the picture, if any, at the side. An article whose feed
+gives only a date shows no time. Most feeds do not say how large their pictures are, so the reader
+measures each picture the first time it shows it: an article can become a big card at a later
+loading, but a card never changes size while you look at it.
 
 A summary that every article of a feed repeats — just *Comments*, say — is left out, and so is one
 that only repeats the title.
@@ -1535,9 +1540,9 @@ that only repeats the title.
   inside the reader, in the reader's colours — and back or ✕ returns to the same place in the list.
   The article now counts as read. A browser without Custom Tabs opens it as a page of its own; a
   card whose article has no web address has no tap at all.
-- **Swipe** a card either way to mark it read or unread without opening it, and **Undo** in the
-  message that follows takes it back. Under the card is only an icon; when it grows and the phone
-  gives a short buzz, letting go switches the card.
+- **Swipe** a card either way to mark it read or unread without opening it; the same swipe again
+  takes it back. Under the card is only an icon; when it grows and the phone gives a short buzz,
+  letting go switches the card.
 - **Long-press** a card for **Share**, **Copy link**, **Open in browser** and **Mark as read** or
   **Mark as unread**. The card stays lifted and the menu opens below or above it, never over it.
   With a screen reader, each card offers the same as actions of its own.
@@ -1546,13 +1551,14 @@ that only repeats the title.
   brings back exactly that batch.
 
 A read article stays in its place, only quieter — a dimmer card, its title no longer bold, its
-picture and icon faded and a ✓ by its time. The next loading moves it to **Read today**: the clock
-icon at the top (*Read today* to a screen reader) opens *Read*, which holds what you read today, by
-days too but without big cards or ✓✓, and empties at midnight, as its *Gone at midnight* says. There
-you can open an article again, or swipe it back to unread; the arrow or back returns to the unread
-list, at its top. An article that two of your sources list under the same address shows once, as the
-source you added first has it, while an item a feed repeats every day under the same address and
-title — a daily briefing, say — shows anew each day.
+picture and icon faded and a ✓ by its time. The next loading moves it to **Read today**: the page
+icon with a ✓ at the top (*Read today* to a screen reader) opens *Read*, which holds what you read
+today, the last read first and each with the time you read it, and empties at midnight, as its *Gone
+at midnight* says. There you can open an article again, or swipe it back to unread, with **Undo** in
+the message that follows; the arrow or back returns to the unread list, at its top. An article that
+two of your sources list under the same address shows once, as the source you added first has it,
+while an item a feed repeats every day under the same address and title — a daily briefing, say —
+shows anew each day.
 
 **⋮** holds the sort — *Show newest first* or *Show oldest first*; oldest first is the default, so
 today comes last — then **Mark all as read** and **Sources**, and **Clear website data** once you
@@ -1563,8 +1569,9 @@ away — half an hour when you were in something the reader opened over itself: 
 browser*, *Share*, a link a website tab handed to another app, or picking a file. A pull asks the
 feeds last asked more than half a minute ago, opening the reader those last asked more than five
 minutes ago. When a feed fails, one short message says how many did, *2 sources failed to load*, and
-Sources says why. Without a connection the reader says *No connection. The list stays as it is.*
-When everything is read, the list says *Everything is read* and *Pull down to load new articles.*
+Sources says why. A pull that brings no article says *Nothing new*, and without a connection the
+reader says *No connection. The list stays as it is.* When everything is read, the list says
+*Everything is read* and *Pull down to load new articles.*
 
 Each loading first moves the read articles to Read and then shows all the new ones **at once**, when
 every feed has answered. When some take longer than five seconds, it shows what has come by then and
@@ -1573,8 +1580,9 @@ the rest together at the end.
 Every list **starts at the top and runs down**, in either sort, and keeps your place, also when you
 leave the reader and come back. It returns to the top when you pick another source, view or sort,
 and when opening the reader brings new articles before you have scrolled or opened anything. When
-new articles come while you are further down, a pill at the bottom, such as *↑ 12 new*, counts them:
-a tap takes you to the top of the list, and **✕** puts the pill away until more come.
+new articles come out of your sight, a pill at the bottom counts them, and a tap on it takes you to
+them: *↑ 12 new* to the top of the list when the newest come first, *↓ 12 new* to its last article
+when the oldest do. **✕** puts the pill away until more come.
 
 Each source keeps its 200 newest unread articles; when a loading brings more, the oldest go.
 
@@ -1589,11 +1597,11 @@ A website tab shows the website and nothing else: no address bar and no buttons,
 progress while a page loads, and the page ends above the tab bar. Links open inside the tab, also to
 other websites, and so does one meant for a new window; a link into another app — a phone number, a
 map — opens that app, and only when you tap it. Back goes back through the website's pages, and on
-the first one leaves the reader. Turning the phone keeps the page as it is; leaving the reader and
-coming back loads the page you were on again, with its history, as far as the phone can keep it (see
-[Known limits](#known-limits)). Switching to another tab and back loads the website from the tab's
-address again, and so does a tap on the open tab. The keyboard makes the page shorter rather than
-cover the field you type in, and full-screen video works.
+the first one returns to Articles, from where it leaves the reader. Turning the phone keeps the page
+as it is; leaving the reader and coming back loads the page you were on again, with its history, as
+far as the phone can keep it (see [Known limits](#known-limits)). Switching to another tab and back
+loads the website from the tab's address again, and so does a tap on the open tab. The keyboard
+makes the page shorter rather than cover the field you type in, and full-screen video works.
 
 Long-press a tab for a header with its name and address, then **Reload**, **Open in browser**,
 **Edit tab**, **Move left**, **Move right** and **Remove**. The bar shows a tab's own name when you

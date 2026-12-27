@@ -136,8 +136,8 @@ class JdbcLoadDao(private val db: ReaderSqlite) : ReaderLoadDao {
 
     override suspend fun insertFeed(feed: FeedEntity): Long = db.insert(
         "INSERT INTO feed (url, siteUrl, title, name, etag, lastModified, fingerprint, lastAttemptAt, lastSuccessAt, " +
-            "completedAt, status, error, httpStatus, retryNotBefore, gone, addedAt) " +
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "completedAt, status, error, httpStatus, retryNotBefore, gone, addedAt, position) " +
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         feedValues(feed),
     )
 
@@ -146,10 +146,16 @@ class JdbcLoadDao(private val db: ReaderSqlite) : ReaderLoadDao {
             "UPDATE feed SET url = :url, siteUrl = :siteUrl, title = :title, name = :name, etag = :etag, " +
                 "lastModified = :lastModified, fingerprint = :fingerprint, lastAttemptAt = :lastAttemptAt, " +
                 "lastSuccessAt = :lastSuccessAt, completedAt = :completedAt, status = :status, error = :error, " +
-                "httpStatus = :httpStatus, retryNotBefore = :retryNotBefore, gone = :gone, addedAt = :addedAt " +
-                "WHERE id = :id",
+                "httpStatus = :httpStatus, retryNotBefore = :retryNotBefore, gone = :gone, addedAt = :addedAt, " +
+                "position = :position WHERE id = :id",
             FEED_COLUMNS.zip(feedValues(feed)).toMap() + ("id" to feed.id),
         )
+    }
+
+    override suspend fun nextFeedPosition(): Int = db.query(ReaderSql.NEXT_FEED_POSITION) { it.getInt(1) }.single()
+
+    override suspend fun setFeedPosition(id: Long, position: Int) {
+        db.execute(ReaderSql.SET_FEED_POSITION, mapOf("id" to id, "position" to position))
     }
 
     override suspend fun entriesOf(feedId: Long): List<EntryState> =
@@ -278,7 +284,7 @@ class JdbcLoadDao(private val db: ReaderSqlite) : ReaderLoadDao {
     private fun feedValues(feed: FeedEntity): List<Any?> = listOf(
         feed.url, feed.siteUrl, feed.title, feed.name, feed.etag, feed.lastModified, feed.fingerprint,
         feed.lastAttemptAt, feed.lastSuccessAt, feed.completedAt, feed.status, feed.error, feed.httpStatus,
-        feed.retryNotBefore, feed.gone, feed.addedAt,
+        feed.retryNotBefore, feed.gone, feed.addedAt, feed.position,
     )
 
     private fun feedOf(row: ResultSet) = FeedEntity(
@@ -299,12 +305,13 @@ class JdbcLoadDao(private val db: ReaderSqlite) : ReaderLoadDao {
         retryNotBefore = row.long("retryNotBefore"),
         gone = row.getInt("gone") != 0,
         addedAt = row.getLong("addedAt"),
+        position = row.getInt("position"),
     )
 
     private companion object {
         val FEED_COLUMNS = listOf(
             "url", "siteUrl", "title", "name", "etag", "lastModified", "fingerprint", "lastAttemptAt", "lastSuccessAt",
-            "completedAt", "status", "error", "httpStatus", "retryNotBefore", "gone", "addedAt",
+            "completedAt", "status", "error", "httpStatus", "retryNotBefore", "gone", "addedAt", "position",
         )
     }
 }

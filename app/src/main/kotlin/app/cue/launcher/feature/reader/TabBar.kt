@@ -6,7 +6,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
@@ -26,7 +25,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -47,7 +45,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import app.cue.launcher.R
 import app.cue.launcher.data.reader.db.TabEntity
@@ -57,8 +54,8 @@ import app.cue.launcher.designsystem.GlyphIcon
 import app.cue.launcher.designsystem.Tokens
 import java.util.Locale
 
-// The label, the user's own name or else the host, is what the active tab shows in the bar and what
-// heads its menu; a screen reader says it first (WCAG 2.5.3), then the page's title.
+// The label, the user's own name or else the host, is what the active tab shows in the bar, cut short,
+// and what heads its menu; a screen reader says it first (WCAG 2.5.3), then the page's title.
 @Immutable
 data class WebTabUi(
     val id: Long,
@@ -99,6 +96,16 @@ data class TabBarUi(val tabs: List<WebTabUi>, val selected: Long?) {
         }
 
         fun labelOf(custom: String?, host: String): String = custom?.trim()?.takeIf { it.isNotEmpty() } ?: host
+
+        // What the bar has room for beside the other tabs; a surrogate pair is never cut in half.
+        fun shortOf(label: String): String =
+            if (label.length <= NAME_MAX) {
+                label
+            } else {
+                label.take(NAME_MAX - 1).trimEnd { it.isWhitespace() || it.isHighSurrogate() } + "…"
+            }
+
+        private const val NAME_MAX = 12
 
         fun spokenOf(label: String, title: String?, pair: String): String =
             title?.takeIf { it.isNotBlank() && it != label }?.let { pair.format(Locale.ROOT, label, it) } ?: label
@@ -213,7 +220,7 @@ private fun WebTab(tab: WebTabUi, selected: Boolean, compact: Boolean, actions: 
         TabPill(
             selected = selected,
             compact = compact,
-            label = tab.label,
+            label = TabBarUi.shortOf(tab.label),
             modifier = Modifier
                 .combinedClickable(
                     role = Role.Tab,
@@ -248,39 +255,14 @@ internal fun WebTabMenuGroups(tab: WebTabUi, actions: TabBarActions, onDismiss: 
             .takeIf { tab.canMoveRight },
     )
     val remove = listOf(MenuEntry(stringResource(R.string.reader_remove), GLYPH_REMOVE) { actions.onRemove(tab) })
-    val groups = listOf(page, moves, remove).filter { it.isNotEmpty() }
-    groups.forEachIndexed { index, entries ->
-        val heading: (@Composable () -> Unit)? = if (index == 0) ({ TabMenuHeading(tab) }) else null
-        ReaderMenuGroup(index, groups.size, entries, onDismiss, heading = heading)
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun TabMenuHeading(tab: WebTabUi) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier.padding(vertical = Tokens.Reader.cardTextGap),
-        horizontalArrangement = Arrangement.spacedBy(Tokens.Reader.sheetGap),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        SiteIcon(owner = IconOwner.Tab(tab.id), monogram = tab.monogram, size = Tokens.Reader.sourceIcon)
-        Column {
-            Text(
-                text = tab.label,
-                style = MaterialTheme.typography.titleMediumEmphasized,
-                color = scheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = SourceAddress.shown(tab.url),
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+    ReaderMenuGroups(listOf(page, moves, remove), onDismiss) {
+        SiteMenuHeading(
+            name = tab.label,
+            address = SourceAddress.shown(tab.url),
+            icon = {
+                SiteIcon(owner = IconOwner.Tab(tab.id), monogram = tab.monogram, size = Tokens.Reader.sourceIcon)
+            },
+        )
     }
 }
 

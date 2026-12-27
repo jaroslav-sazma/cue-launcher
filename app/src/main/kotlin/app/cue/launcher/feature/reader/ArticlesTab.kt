@@ -29,6 +29,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.cue.launcher.data.reader.db.PrefsEntity
@@ -93,6 +97,7 @@ internal fun ArticlesTab(
                 listState = listState,
                 refreshing = (load.waiting && load.total > 0) || pulling,
                 onRefresh = { pulling = controller.refresh() },
+                modifier = Modifier.nestedScroll(remember(controller) { PullWhileLoading(controller) }),
                 actions = controller,
                 held = held,
                 onMarkAll = filters.onMarkAll,
@@ -105,10 +110,19 @@ internal fun ArticlesTab(
                 ui = ui,
                 notices = graph.notices,
                 flashHeight = flashHeight,
-                toTop = { header.toTop(listState) },
+                toNew = { header.toNew(listState, ui) },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
+    }
+}
+
+// Trap: while its indicator is shown, the pull-to-refresh box reports no pull and lets the drag through.
+private class PullWhileLoading(private val controller: ArticlesController) : NestedScrollConnection {
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (source == NestedScrollSource.UserInput && available.y > 0) controller.pulledMeanwhile()
+        return Offset.Zero
     }
 }
 
@@ -136,17 +150,26 @@ internal class ArticlesHeaderState(
     private val expands: Boolean,
     private val motion: MotionScheme,
 ) {
-    // Trap: a scroll the app makes passes no nested scroll, so the large bar would stay collapsed over
-    // the list's top.
-    suspend fun toTop(list: LazyListState) = coroutineScope {
+    suspend fun toTop(list: LazyListState) = scrollTo(list, item = 0, barOffset = 0f)
+
+    // The new articles come at the list's top, or oldest first at its end.
+    suspend fun toNew(list: LazyListState, ui: ArticleListUi) = if (ui.newestFirst) {
+        toTop(list)
+    } else {
+        scrollTo(list, item = ui.layout.itemOf(ui.ids.lastIndex), barOffset = bar.heightOffsetLimit)
+    }
+
+    // Trap: a scroll the app makes passes no nested scroll, so the large bar would stay as it was: collapsed
+    // over the list's top, or open over its end.
+    private suspend fun scrollTo(list: LazyListState, item: Int, barOffset: Float) = coroutineScope {
         if (expands) {
             launch {
-                animate(bar.heightOffset, 0f, animationSpec = motion.defaultSpatialSpec()) { height, _ ->
+                animate(bar.heightOffset, barOffset, animationSpec = motion.defaultSpatialSpec()) { height, _ ->
                     bar.heightOffset = height
                 }
             }
         }
-        list.animateScrollToItem(0)
+        list.animateScrollToItem(item)
     }
 }
 
@@ -179,7 +202,7 @@ private fun NewArticlesHost(
     ui: ArticleListUi,
     notices: ReaderNotices,
     flashHeight: () -> Int,
-    toTop: suspend () -> Unit,
+    toNew: suspend () -> Unit,
     modifier: Modifier,
 ) {
     val seenUpTo = notices.seenUpTo
@@ -190,9 +213,10 @@ private fun NewArticlesHost(
     if (count == 0 || !counted) return
     NewArticlesPill(
         count = count,
+        atEnd = !ui.newestFirst,
         onClick = {
             notices.seen(ui.layout.newestId)
-            scope.launch { toTop() }
+            scope.launch { toNew() }
         },
         onDismiss = { notices.seen(ui.layout.newestId) },
         modifier = modifier.offset { IntOffset(0, -lift) },

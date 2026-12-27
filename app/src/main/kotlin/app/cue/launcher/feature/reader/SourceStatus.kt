@@ -34,6 +34,9 @@ sealed interface SourceStatus {
     // Only what needs the user's eye takes the error colour: a part loaded and the server's pause are not.
     val isError: Boolean get() = this is Gone || this is Failed
 
+    // The row itself tells only what did not go as it should; the rest waits in the row's menu.
+    val isProblem: Boolean get() = isError || this is Partial || this is Waiting
+
     companion object {
         fun of(feed: FeedEntity, now: Long, zone: ZoneId): SourceStatus = when {
             feed.gone -> Gone

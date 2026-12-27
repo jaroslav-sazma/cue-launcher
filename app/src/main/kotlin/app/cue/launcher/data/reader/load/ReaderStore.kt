@@ -112,13 +112,30 @@ class ReaderStore(
 
     suspend fun remove(feedId: Long): List<String> = transactions.run { dao.removeFeed(feedId) }
 
+    suspend fun move(feedId: Long, to: Int) = transactions.run {
+        val feeds = dao.feeds().toMutableList()
+        val from = feeds.indexOfFirst { it.id == feedId }
+        if (from >= 0) {
+            feeds.add(to.coerceIn(feeds.indices), feeds.removeAt(from))
+            feeds.forEachIndexed { index, feed ->
+                if (feed.position != index) dao.setFeedPosition(feed.id, index)
+            }
+        }
+    }
+
     private suspend fun insert(source: NewSource, now: Long): AddResult {
         val known = dao.feedByUrl(source.url)
         return when {
             known != null -> AddResult.Known(known.id)
             dao.feedCount() >= ReaderRules.MAX_SOURCES -> AddResult.Full
             else -> {
-                val feed = FeedEntity(url = source.url, title = source.title, siteUrl = source.siteUrl, addedAt = now)
+                val feed = FeedEntity(
+                    url = source.url,
+                    title = source.title,
+                    siteUrl = source.siteUrl,
+                    addedAt = now,
+                    position = dao.nextFeedPosition(),
+                )
                 AddResult.Added(dao.insertFeed(feed))
             }
         }

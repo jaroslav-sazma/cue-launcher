@@ -7,8 +7,8 @@ import app.cue.launcher.data.reader.load.LoadState
 
 // Every list starts at its top and runs down; the sort only turns the order over. A new list goes to its
 // top when it is another list, or when opensWithNew: the reader was opened, the list was not touched
-// since, and there are new articles in it. Otherwise it never moves by itself: at its very top it stays
-// there, elsewhere the article in sight stays where it is.
+// since, and the opening's load brought new articles. Otherwise it never moves by itself: at its
+// very top it stays there, elsewhere the article in sight stays where it is.
 enum class ListMove {
     STAY,
     TOP,
@@ -62,12 +62,12 @@ object ListAnchor {
         val ids = layout.ids
         if (ids.isEmpty()) return null
         val after = layout.indexOf(saved.id).takeIf { it >= 0 } ?: ids.indices.firstOrNull { article ->
-            val time = layout.publishedAt(article)
+            val time = layout.timeOf(article)
             val id = ids[article]
             if (newestFirst) {
-                time < saved.publishedAt || (time == saved.publishedAt && id < saved.id)
+                time < saved.time || (time == saved.time && id < saved.id)
             } else {
-                time > saved.publishedAt || (time == saved.publishedAt && id > saved.id)
+                time > saved.time || (time == saved.time && id > saved.id)
             }
         }
         return after ?: ids.lastIndex
@@ -96,7 +96,7 @@ data class ListKey(val sortOrder: SortOrder, val statusFilter: StatusFilter, val
     }
 }
 
-data class SavedPlace(val id: Long, val publishedAt: Long, val offset: Int)
+data class SavedPlace(val id: Long, val time: Long, val offset: Int)
 
 // The id is an article's, null for a day's header and the rest.
 data class VisibleItem(val offset: Int, val size: Int, val header: Boolean, val id: Long?)
@@ -121,15 +121,19 @@ sealed interface LoadNotice {
     data object Offline : LoadNotice
 
     data class Failed(val count: Int) : LoadNotice
+
+    data object NothingNew : LoadNotice
 }
 
-// Each load is told once, and only once it has ended.
+// Each load is told once, and only once it has ended. That there is nothing new answers a pull alone,
+// and only one that asked every source it was to ask.
 object LoadNotices {
 
     fun after(state: LoadState, told: Int): LoadNotice? = when {
         state.running || state.generation <= told -> null
         state.unreachable -> LoadNotice.Offline
         state.failed > 0 -> LoadNotice.Failed(state.failed)
+        state.pulled && state.added == 0 && state.done == state.total -> LoadNotice.NothingNew
         else -> null
     }
 }

@@ -30,6 +30,8 @@ data class LoadState(
     // Every feed that was tried failed to reach its server: most likely no connection at all.
     val unreachable: Boolean = false,
     val added: Int = 0,
+    // Set at the end: a pull asked for it, before it started or while it ran.
+    val pulled: Boolean = false,
     // The load's articles are held back, to be shown at once.
     val waiting: Boolean = false,
     // The newest article any list or count may show. The feeds are stored as they answer, so a stop
@@ -77,6 +79,9 @@ class ReaderLoader(
 
     private var importAfter = false
 
+    @Volatile
+    private var pulled = false
+
     // The start's own load, if it asks for one, joins the owed one as their stronger kind: an import
     // the last stop cut short must not turn an open into a load that sweeps nothing.
     fun setStarted(started: Boolean, kind: LoadKind? = null) {
@@ -103,9 +108,15 @@ class ReaderLoader(
         when {
             !started -> pending = strongest(pending, kind)
             live && kind == LoadKind.IMPORT -> importAfter = true
+            live && kind == LoadKind.PULL -> pulled = true
             !live -> start(kind)
         }
         started && !live
+    }
+
+    // A pull the running load answers; unlike load(), it never starts one.
+    fun pulledMeanwhile() {
+        synchronized(lock) { if (job?.isActive == true) pulled = true }
     }
 
     // A source added while slow feeds still run past the reveal is shown now, not at the load's end.
@@ -119,6 +130,7 @@ class ReaderLoader(
         // the two never write the state at once.
         val previous = job
         running = kind
+        pulled = kind == LoadKind.PULL
         // Lazy, so the job is the loader's before its body can reach followUp.
         val next = scope.launch(start = CoroutineStart.LAZY) {
             try {
@@ -196,6 +208,7 @@ class ReaderLoader(
                     waiting = false,
                     shownUpTo = Long.MAX_VALUE,
                     unreachable = it.done > 0 && unreachable.get() == it.done,
+                    pulled = pulled,
                 )
             }
         }

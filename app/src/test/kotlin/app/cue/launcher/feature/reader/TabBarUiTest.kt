@@ -41,6 +41,14 @@ class TabBarUiTest {
     }
 
     @Test
+    fun `a long name is cut in the bar, never before a space or inside an emoji`() {
+        assertEquals("news.example", TabBarUi.shortOf("news.example"))
+        assertEquals("weather.exa…", TabBarUi.shortOf("weather.example"))
+        assertEquals("Basketball…", TabBarUi.shortOf("Basketball results"))
+        assertEquals("Basketball…", TabBarUi.shortOf("Basketball🏀 results"))
+    }
+
+    @Test
     fun `a tab's own name labels it in the bar and starts what a screen reader says`() {
         val named = tabs.mapIndexed { index, tab ->
             when (index) {

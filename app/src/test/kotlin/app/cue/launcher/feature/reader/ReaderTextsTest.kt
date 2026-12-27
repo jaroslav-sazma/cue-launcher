@@ -90,6 +90,16 @@ class ReaderTextsTest {
     }
 
     @Test
+    fun `a source's row tells what did not go as it should, not a load that did`() {
+        assertTrue(SourceStatus.Failed(FetchError.HTTP, 403).isProblem)
+        assertTrue(SourceStatus.Gone.isProblem)
+        assertTrue(SourceStatus.Partial.isProblem)
+        assertTrue(SourceStatus.Waiting(LocalTime.of(14, 5)).isProblem)
+        assertFalse(SourceStatus.New.isProblem)
+        assertFalse(SourceStatus.Loaded(ArticleAge.Now).isProblem)
+    }
+
+    @Test
     fun `an address is shown without https and without a lone trailing slash`() {
         assertEquals("www.example.cz/rss/clanky/", SourceAddress.shown("https://www.example.cz/rss/clanky/"))
         assertEquals("www.scores.example", SourceAddress.shown("https://www.scores.example/"))

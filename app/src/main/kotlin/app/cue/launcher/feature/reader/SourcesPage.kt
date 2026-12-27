@@ -42,7 +42,7 @@ internal fun SourcesPage(
     var renaming by rememberSaveable { mutableStateOf<Long?>(null) }
     var removing by rememberSaveable { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
-    val actions = remember(opml, onBack, onAdd) {
+    val actions = remember(graph, flash, opml, onBack, onAdd) {
         SourcesActions(
             onBack = onBack,
             onAdd = onAdd,
@@ -50,6 +50,7 @@ internal fun SourcesPage(
             onExport = opml::export,
             onRename = { renaming = it.feedId },
             onRemove = { removing = it.feedId },
+            onMove = { id, to -> flash.write { graph.repository.move(id, to) } != null },
         )
     }
     SourcesScreen(rows = rows, actions = actions, flash = flash, modifier = modifier)

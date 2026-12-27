@@ -6,7 +6,11 @@ import app.cue.launcher.data.reader.feed.FeedImages.BIG_MIN_WIDTH
 // query plans and the load's rules, against a real SQLite.
 object ReaderSql {
 
-    const val FEEDS = "SELECT * FROM feed ORDER BY id"
+    const val FEEDS = "SELECT * FROM feed ORDER BY position, id"
+
+    const val NEXT_FEED_POSITION = "SELECT COALESCE(MAX(position) + 1, 0) FROM feed"
+
+    const val SET_FEED_POSITION = "UPDATE feed SET position = :position WHERE id = :id"
 
     const val FEED = "SELECT * FROM feed WHERE id = :id"
 
@@ -97,26 +101,29 @@ object ReaderSql {
     private const val SOURCE =
         "(:feedId IS NULL OR EXISTS (SELECT 1 FROM entry e WHERE e.articleId = a.id AND e.feedId = :feedId))"
 
-    private const val KEY =
-        "SELECT a.id AS id, a.publishedAt AS publishedAt, a.readAt IS NOT NULL AS read, " +
-            "a.imageUrl IS NOT NULL AS hasImage, a.bigImage AS bigImage FROM article a"
+    private const val KEY_FLAGS =
+        "a.readAt IS NOT NULL AS read, a.imageUrl IS NOT NULL AS hasImage, a.bigImage AS bigImage FROM article a"
+
+    private const val UNREAD_KEY = "SELECT a.id AS id, a.publishedAt AS time, $KEY_FLAGS"
+
+    private const val READ_KEY = "SELECT a.id AS id, a.readAt AS time, $KEY_FLAGS"
 
     private const val OLDEST = "ORDER BY a.publishedAt ASC, a.id ASC"
 
     private const val NEWEST = "ORDER BY a.publishedAt DESC, a.id DESC"
+
+    private const val LAST_READ = "ORDER BY a.readAt DESC, a.id DESC"
 
     // While a load holds its articles back, every list, count and mark stops at :upTo (LoadState).
     private const val UNREAD = "a.sweptAt IS NULL AND a.id <= :upTo AND $SOURCE"
 
     private const val READ = "a.readAt >= :from AND a.readAt < :to AND a.id <= :upTo AND $SOURCE"
 
-    const val UNREAD_KEYS_OLDEST = "$KEY WHERE $UNREAD $OLDEST"
+    const val UNREAD_KEYS_OLDEST = "$UNREAD_KEY WHERE $UNREAD $OLDEST"
 
-    const val UNREAD_KEYS_NEWEST = "$KEY WHERE $UNREAD $NEWEST"
+    const val UNREAD_KEYS_NEWEST = "$UNREAD_KEY WHERE $UNREAD $NEWEST"
 
-    const val READ_KEYS_OLDEST = "$KEY WHERE $READ $OLDEST"
-
-    const val READ_KEYS_NEWEST = "$KEY WHERE $READ $NEWEST"
+    const val READ_KEYS = "$READ_KEY WHERE $READ $LAST_READ"
 
     private const val ROW =
         "SELECT a.id AS id, a.url AS url, a.title AS title, a.summary AS summary, a.imageUrl AS imageUrl, " +
@@ -130,9 +137,7 @@ object ReaderSql {
 
     const val UNREAD_FIRST_NEWEST = "$ROW WHERE $UNREAD $NEWEST LIMIT :limit"
 
-    const val READ_FIRST_OLDEST = "$ROW WHERE $READ $OLDEST LIMIT :limit"
-
-    const val READ_FIRST_NEWEST = "$ROW WHERE $READ $NEWEST LIMIT :limit"
+    const val READ_FIRST = "$ROW WHERE $READ $LAST_READ LIMIT :limit"
 
     const val ARTICLE_ROWS = "$ROW WHERE a.id IN (:ids)"
 

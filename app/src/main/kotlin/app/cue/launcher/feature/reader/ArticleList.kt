@@ -6,6 +6,7 @@ import app.cue.launcher.data.reader.db.ArticleKey
 import app.cue.launcher.data.reader.db.ArticleRow
 import app.cue.launcher.data.reader.db.FeedEntity
 import app.cue.launcher.data.reader.db.PrefsEntity
+import app.cue.launcher.data.reader.db.SortOrder
 import app.cue.launcher.data.reader.db.StatusFilter
 import app.cue.launcher.data.reader.db.TabEntity
 import app.cue.launcher.data.reader.load.ReaderClock
@@ -50,7 +51,8 @@ data class ArticleCardUi(
     val feedId: Long?,
     val source: String,
     val monogram: String,
-    val time: LocalTime,
+    // Null when only the day is known.
+    val time: LocalTime?,
     val read: Boolean,
     val bigImageUrl: String? = null,
     val measure: Boolean = false,
@@ -70,6 +72,9 @@ data class ArticleListUi(
     val ids: LongArray get() = layout.ids
 
     val key: ListKey get() = ListKey.of(prefs)
+
+    // What was read goes by when it was read, whatever the sort.
+    val newestFirst: Boolean get() = isArchive(prefs) || prefs.sortOrder == SortOrder.NEWEST_FIRST
 
     // The same list with the cards the next one brings, which waits for it to rest.
     fun withCards(next: ArticleListUi): ArticleListUi = copy(cards = cards + next.cards)
@@ -144,7 +149,9 @@ object PlainHost {
             label.all { it in 'a'..'z' || it in '0'..'9' || it == '-' }
 }
 
-fun cardOf(row: ArticleRow, sources: Map<Long, SourceLabel>, zone: ZoneId): ArticleCardUi {
+private fun isArchive(prefs: PrefsEntity): Boolean = ArticlesView.of(prefs).isArchive
+
+fun cardOf(row: ArticleRow, sources: Map<Long, SourceLabel>, zone: ZoneId, archive: Boolean = false): ArticleCardUi {
     val label = row.feedId?.let(sources::get)
     return ArticleCardUi(
         id = row.id,
@@ -155,7 +162,8 @@ fun cardOf(row: ArticleRow, sources: Map<Long, SourceLabel>, zone: ZoneId): Arti
         feedId = row.feedId,
         source = label?.name.orEmpty(),
         monogram = label?.monogram ?: "?",
-        time = Instant.ofEpochMilli(row.publishedAt).atZone(zone).toLocalTime(),
+        time = row.readAt?.takeIf { archive }?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalTime() }
+            ?: publishedTime(row.publishedAt, zone),
         read = row.readAt != null,
         bigImageUrl = if (row.bigImage) row.bigImageUrl ?: row.imageUrl else null,
         measure = row.measure,
@@ -249,10 +257,11 @@ class ArticleListModel(
         hasUnread: Boolean,
     ): ArticleListUi {
         val zone = clock.zone()
+        val archive = isArchive(prefs)
         val keys = rows.map {
             ArticleKey(
                 id = it.id,
-                publishedAt = it.publishedAt,
+                time = it.readAt?.takeIf { archive } ?: it.publishedAt,
                 read = it.readAt != null,
                 hasImage = it.imageUrl != null,
                 bigImage = it.bigImage,
@@ -260,8 +269,8 @@ class ArticleListModel(
         }
         return ArticleListUi(
             prefs = prefs,
-            layout = ArticleLayout.of(keys, clock.now(), zone, ArticlesView.of(prefs).isArchive),
-            cards = rows.associate { it.id to cardOf(it, sources, zone) },
+            layout = ArticleLayout.of(keys, clock.now(), zone, archive),
+            cards = rows.associate { it.id to cardOf(it, sources, zone, archive) },
             complete = false,
             loaded = true,
             hasSources = sources.isNotEmpty(),
@@ -270,11 +279,11 @@ class ArticleListModel(
     }
 
     private suspend fun build(prefs: PrefsEntity, inputs: Inputs, cache: RowCache): ArticleListUi {
+        val archive = isArchive(prefs)
         // Any write may have changed what a card shows, its read state above all.
         if (inputs.keys.tick != cache.tick) {
             cache.rows.clear()
             cache.hasUnread = unreadIn(prefs)
-            val archive = ArticlesView.of(prefs).isArchive
             cache.layout = ArticleLayout.of(inputs.keys.keys, clock.now(), clock.zone(), archive)
             cache.tick = inputs.keys.tick
         }
@@ -286,7 +295,7 @@ class ArticleListModel(
         if (missing.isNotEmpty()) source.rows(missing).forEach { cache.rows[it.id] = it }
         cache.rows.keys.retainAll(wanted.toSet())
         val zone = clock.zone()
-        val cards = wanted.mapNotNull(cache.rows::get).associate { it.id to cardOf(it, inputs.labels, zone) }
+        val cards = wanted.mapNotNull(cache.rows::get).associate { it.id to cardOf(it, inputs.labels, zone, archive) }
         return ArticleListUi(
             prefs = prefs,
             layout = layout,

@@ -1820,7 +1820,7 @@
     <string name="reader_tab_add">Přidat záložku</string>
     <string name="reader_no_sources_title">Zatím žádné zdroje</string>
     <string name="reader_no_sources_body">Přidej adresu feedu nebo webu, který své feedy uvádí. Články se sejdou tady.</string>
-    <string name="reader_sources_empty_body">Přidej adresu feedu nebo webu, který své feedy uvádí. U každého zdroje pak uvidíš jeho adresu a jak dopadlo poslední načtení.</string>
+    <string name="reader_sources_empty_body">Přidej adresu feedu nebo webu, který své feedy uvádí. Po klepnutí na zdroj pak uvidíš jeho adresu a jak dopadlo poslední načtení.</string>
     <string name="settings_reader_section">Čtečka feedů</string>
     <string name="settings_reader">Cue: Feed &amp; Follow</string>
     <string name="settings_reader_hint">Přidá čtečku feedů jako samostatnou aplikaci: články z tvých feedů a weby v záložkách na jednom místě.</string>
@@ -1855,7 +1855,6 @@
     <string name="reader_mark_all_read">Označit vše jako přečtené</string>
     <string name="reader_mark_read">Označit jako přečtené</string>
     <string name="reader_mark_unread">Označit jako nepřečtené</string>
-    <string name="reader_marked_read">Označeno jako přečtené</string>
     <string name="reader_marked_unread">Označeno jako nepřečtené</string>
     <plurals name="reader_marked_all">
         <item quantity="one">%1$d článek označen jako přečtený</item>
@@ -1888,6 +1887,12 @@
         <item quantity="many">%1$d nového článku, přejít na začátek seznamu</item>
         <item quantity="other">%1$d nových článků, přejít na začátek seznamu</item>
     </plurals>
+    <plurals name="reader_new_articles_end_spoken">
+        <item quantity="one">%1$d nový článek, přejít na konec seznamu</item>
+        <item quantity="few">%1$d nové články, přejít na konec seznamu</item>
+        <item quantity="many">%1$d nového článku, přejít na konec seznamu</item>
+        <item quantity="other">%1$d nových článků, přejít na konec seznamu</item>
+    </plurals>
     <string name="reader_new_articles_dismiss">Skrýt počet nových článků</string>
     <string name="reader_age_now">právě teď</string>
     <plurals name="reader_age_minutes">
@@ -1913,6 +1918,7 @@
     <string name="reader_all_read_body">Nové články načteš tažením dolů.</string>
     <string name="reader_none_read_title">Dnes nic přečteného</string>
     <string name="reader_none_read_body">Co dnes přečteš, zůstane tady do půlnoci.</string>
+    <string name="reader_nothing_new">Nic nového</string>
     <string name="reader_offline">Bez připojení. Seznam zůstává, jak je.</string>
     <plurals name="reader_sources_failed">
         <item quantity="one">%1$d zdroj se nepodařilo načíst</item>
@@ -1927,6 +1933,8 @@
     <string name="reader_rename">Přejmenovat</string>
     <string name="reader_rename_label">Název</string>
     <string name="reader_rename_hint">Prázdné pole vrátí název z feedu.</string>
+    <string name="reader_source_move_up">Posunout nahoru</string>
+    <string name="reader_source_move_down">Posunout dolů</string>
     <string name="reader_remove">Odebrat</string>
     <string name="reader_remove_title">Odebrat %1$s?</string>
     <string name="reader_remove_body">Odejdou i jeho články, kromě těch, které uvádí i jiný zdroj.</string>

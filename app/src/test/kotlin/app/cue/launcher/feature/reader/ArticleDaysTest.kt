@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 class ArticleDaysTest {
@@ -207,7 +208,7 @@ class ArticleDaysTest {
         assertEquals(at(2026, 3, 30, 0, 0), days[1].to)
         assertEquals(days[0].to, days[1].from)
         keys.forEach { key ->
-            assertEquals(1, days.count { key.publishedAt >= it.from && key.publishedAt < it.to }) { "$key" }
+            assertEquals(1, days.count { key.time >= it.from && key.time < it.to }) { "$key" }
         }
     }
 
@@ -223,12 +224,12 @@ class ArticleDaysTest {
         listOf(oldest, oldest.reversed()).forEach { keys ->
             val layout = ArticleLayout.of(keys, now, prague, archive = false)
 
-            val expected = keys.map { Instant.ofEpochMilli(it.publishedAt).atZone(prague).toLocalDate() }
+            val expected = keys.map { Instant.ofEpochMilli(it.time).atZone(prague).toLocalDate() }
             assertEquals(expected.distinct(), layout.days.map { it.date })
             keys.indices.forEach { article ->
                 val day = layout.days[layout.dayOf(article)]
                 assertEquals(expected[article], day.date) { "${keys[article]}" }
-                assertTrue(keys[article].publishedAt >= day.from && keys[article].publishedAt < day.to)
+                assertTrue(keys[article].time >= day.from && keys[article].time < day.to)
             }
         }
         val days = ArticleLayout.of(oldest, now, prague, archive = false).days
@@ -257,11 +258,20 @@ class ArticleDaysTest {
         val layout = ArticleLayout.of(keys, now, prague, archive = false)
 
         assertEquals(listOf(CardKind.TEXT, CardKind.IMAGE, CardKind.BIG), keys.indices.map(layout::kindOf))
-        assertEquals(keys.map { it.publishedAt }, keys.indices.map(layout::publishedAt))
+        assertEquals(keys.map { it.time }, keys.indices.map(layout::timeOf))
     }
 
-    private fun key(id: Long, publishedAt: Long, read: Boolean = false, image: Boolean = false, big: Boolean = false) =
-        ArticleKey(id, publishedAt, read = read, hasImage = image, bigImage = big)
+    @Test
+    fun `a time in the minute of midnight, the phone's or UTC, is a date without a time`() {
+        assertNull(publishedTime(at(2026, 12, 24, 0, 0), prague))
+        assertNull(publishedTime(at(2026, 12, 24, 0, 0) + 15_000, prague))
+        assertNull(publishedTime(Instant.parse("2026-12-24T00:00:00Z").toEpochMilli(), prague))
+        assertEquals(LocalTime.of(0, 5), publishedTime(at(2026, 12, 24, 0, 5), prague))
+        assertEquals(LocalTime.of(9, 45), publishedTime(at(2026, 12, 24, 9, 45), prague))
+    }
+
+    private fun key(id: Long, time: Long, read: Boolean = false, image: Boolean = false, big: Boolean = false) =
+        ArticleKey(id, time, read = read, hasImage = image, bigImage = big)
 
     private companion object {
         const val HOUR = 3_600_000L

@@ -68,12 +68,13 @@ class ReaderBackupTest {
             )
 
             val feeds = dao.feeds()
-            assertEquals(listOf("https://kept.example/feed", "https://new.example/rss"), feeds.map { it.url })
-            assertEquals(kept, feeds.first().id)
-            assertEquals("Mine", feeds.first().name)
+            // The file's order.
+            assertEquals(listOf("https://new.example/rss", "https://kept.example/feed"), feeds.map { it.url })
+            assertEquals(kept, feeds.last().id)
+            assertEquals("Mine", feeds.last().name)
             assertEquals(setOf("k1", "k2"), titles())
             assertEquals(NOW, readAt("k1"))
-            val new = feeds.last()
+            val new = feeds.first()
             assertEquals("New", new.title)
             assertEquals("https://new.example/", new.siteUrl)
             assertNull(new.completedAt)
@@ -228,6 +229,8 @@ class ReaderBackupTest {
         backup.replace(config)
 
         assertEquals(config, backup.export())
+        store.move(dao.feeds().last().id, 0)
+        assertEquals(config.feeds.reversed(), backup.export().feeds)
     }
 
     // The preview counts what the check let through, so the restore has to store exactly that.
@@ -252,7 +255,7 @@ class ReaderBackupTest {
 
         backup.replace(checked)
 
-        assertEquals(checked.feeds.map { it.url }, dao.feeds().sortedBy { it.id }.map { it.url })
+        assertEquals(checked.feeds.map { it.url }, dao.feeds().map { it.url })
         assertEquals(checked.tabs.map { it.url }, tabs.all().map { it.url })
     }
 

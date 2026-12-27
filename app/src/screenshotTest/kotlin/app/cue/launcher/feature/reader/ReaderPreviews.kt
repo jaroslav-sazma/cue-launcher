@@ -134,6 +134,15 @@ class ReaderPreviews {
     }
 
     @PreviewTest
+    @Preview(name = "source-menu", widthDp = 360, heightDp = 480)
+    @Composable
+    fun sourceMenu() = Screen(dark = false) {
+        Box(Modifier.fillMaxSize().padding(Tokens.Reader.listPadding), contentAlignment = Alignment.TopStart) {
+            Column { SourceMenuGroups(SOURCES[2], index = 2, count = SOURCES.size, NO_SOURCE_ACTIONS, {}, {}) }
+        }
+    }
+
+    @PreviewTest
     @Preview(name = "add-edit-empty", widthDp = 411, heightDp = 420)
     @Composable
     fun addEditEmpty() = Sheet { AddSourceContent(AddStep.Edit(), "", NO_ADD) }
@@ -483,7 +492,7 @@ class ReaderPreviews {
 
         val CROWDED = (1..12).map { TabEntity(id = it.toLong(), url = "https://site$it.example/", position = it) }
 
-        val NO_SOURCE_ACTIONS = SourcesActions({}, {}, {}, {}, {}, {})
+        val NO_SOURCE_ACTIONS = SourcesActions({}, {}, {}, {}, {}, {}, { _, _ -> true })
 
         val NO_ADD = object : AddSourceActions {
             override fun onInput(text: String) = Unit
@@ -542,7 +551,7 @@ class ReaderPreviews {
                 val id = index + 1L
                 ArticleKey(
                     id = id,
-                    publishedAt = at,
+                    time = at,
                     read = id in read,
                     hasImage = CARDS[id]?.imageUrl != null || id !in CARDS,
                     bigImage = CARDS[id]?.bigImageUrl != null,

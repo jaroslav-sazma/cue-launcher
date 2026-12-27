@@ -1777,7 +1777,7 @@
     <string name="reader_tab_add">Add a tab</string>
     <string name="reader_no_sources_title">No sources yet</string>
     <string name="reader_no_sources_body">Add the address of a feed, or of a website that lists its feeds. The articles gather here.</string>
-    <string name="reader_sources_empty_body">Add the address of a feed, or of a website that lists its feeds. Each source then shows its address and how its last load went.</string>
+    <string name="reader_sources_empty_body">Add the address of a feed, or of a website that lists its feeds. A tap on a source then shows its address and how its last load went.</string>
     <string name="settings_reader_section">Feed reader</string>
     <string name="settings_reader">Cue: Feed &amp; Follow</string>
     <string name="settings_reader_hint">Adds the feed reader as an app of its own: the articles of your feeds and websites in tabs, in one place.</string>
@@ -1811,7 +1811,6 @@
     <string name="reader_mark_all_read">Mark all as read</string>
     <string name="reader_mark_read">Mark as read</string>
     <string name="reader_mark_unread">Mark as unread</string>
-    <string name="reader_marked_read">Marked as read</string>
     <string name="reader_marked_unread">Marked as unread</string>
     <plurals name="reader_marked_all">
         <item quantity="one">%1$d article marked as read</item>
@@ -1838,6 +1837,10 @@
         <item quantity="one">%1$d new article, go to the top of the list</item>
         <item quantity="other">%1$d new articles, go to the top of the list</item>
     </plurals>
+    <plurals name="reader_new_articles_end_spoken">
+        <item quantity="one">%1$d new article, go to the end of the list</item>
+        <item quantity="other">%1$d new articles, go to the end of the list</item>
+    </plurals>
     <string name="reader_new_articles_dismiss">Hide the count of new articles</string>
     <string name="reader_age_now">just now</string>
     <plurals name="reader_age_minutes">
@@ -1857,6 +1860,7 @@
     <string name="reader_all_read_body">Pull down to load new articles.</string>
     <string name="reader_none_read_title">Nothing read today</string>
     <string name="reader_none_read_body">What you read today stays here until midnight.</string>
+    <string name="reader_nothing_new">Nothing new</string>
     <string name="reader_offline">No connection. The list stays as it is.</string>
     <plurals name="reader_sources_failed">
         <item quantity="one">%1$d source failed to load</item>
@@ -1869,6 +1873,8 @@
     <string name="reader_rename">Rename</string>
     <string name="reader_rename_label">Name</string>
     <string name="reader_rename_hint">Leave it empty to use the feed\'s own name.</string>
+    <string name="reader_source_move_up">Move up</string>
+    <string name="reader_source_move_down">Move down</string>
     <string name="reader_remove">Remove</string>
     <string name="reader_remove_title">Remove %1$s?</string>
     <string name="reader_remove_body">Its articles go with it, except those another source lists too.</string>

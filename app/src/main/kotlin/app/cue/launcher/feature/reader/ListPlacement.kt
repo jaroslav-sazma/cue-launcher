@@ -119,8 +119,7 @@ private class ListPlacement(
     // Null when the lazy list keeps the place by itself, which also keeps its cards' animations.
     private fun kept(before: ArticleListUi, next: ArticleListUi): ListPlace? {
         val place = saved.place?.takeIf { saved.list == next.key }
-        val newestFirst = next.prefs.sortOrder == SortOrder.NEWEST_FIRST
-        val article = place?.let { ListAnchor.restoredArticle(next.layout, it, newestFirst) }
+        val article = place?.let { ListAnchor.restoredArticle(next.layout, it, next.newestFirst) }
         if (place == null || article == null) return TOP
         val item = next.layout.itemOf(article)
         val was = before.layout.indexOf(place.id).takeIf { it >= 0 }?.let(before.layout::itemOf)
@@ -143,14 +142,15 @@ private class ListPlacement(
             val header = visible.firstOrNull { it.header && it.offset <= 0 }?.size ?: 0
             ListAnchor.resizedPlace(list.layout, resized, header)?.let(::scrollTo)
         } else {
-            saved.keep(list.key, SavedPlace(list.ids[article], list.layout.publishedAt(article), -anchor.offset))
+            saved.keep(list.key, SavedPlace(list.ids[article], list.layout.timeOf(article), -anchor.offset))
         }
     }
 
-    // The pill counts from here: the newest article there was when the list was last at its very top, or
-    // when it first came.
+    // The pill counts from here: the newest article there was when the end the new ones come to was last
+    // in sight, the list's very top or its last article, or when the list first came.
     private fun seen(list: ArticleListUi) {
-        if (list.complete && (atTop || notices.seenUpTo == null)) notices.seen(list.layout.newestId)
+        val newInSight = if (list.newestFirst) atTop else visibleArticles()?.second == list.ids.lastOrNull()
+        if (list.complete && (newInSight || notices.seenUpTo == null)) notices.seen(list.layout.newestId)
     }
 
     // The first and the last one in sight, or null while layoutInfo is stale.
@@ -210,7 +210,7 @@ internal class SavedAnchor(var place: SavedPlace? = null, var pending: Boolean =
                 if (place == null || list == null) {
                     emptyList()
                 } else {
-                    listOf(place.id, place.publishedAt, place.offset.toLong()) + savedList(list)
+                    listOf(place.id, place.time, place.offset.toLong()) + savedList(list)
                 }
             },
             restore = { values ->

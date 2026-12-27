@@ -316,7 +316,8 @@ class ReaderNotices {
     }
 
     fun opensWithNew(load: LoadState, list: ArticleLayout): Boolean =
-        load.kind == LoadKind.OPEN && load.generation != touchedLoad && NewArticles.any(list, seenUpTo)
+        load.kind == LoadKind.OPEN && load.added > 0 && load.generation != touchedLoad &&
+            NewArticles.any(list, seenUpTo)
 }
 
 // One graph per process, for every instance of the screen and the backup's bridge alike.

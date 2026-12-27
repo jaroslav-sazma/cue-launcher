@@ -273,13 +273,15 @@ internal fun CardSupporting(card: ArticleCardUi, greyed: Boolean, use24Hour: Boo
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = articleTimeText(card.time, use24Hour, locale),
-                style = meta,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-                softWrap = false,
-            )
+            card.time?.let { time ->
+                Text(
+                    text = articleTimeText(time, use24Hour, locale),
+                    style = meta,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
             // The card's state description says it for a screen reader.
             if (card.read) {
                 GlyphIcon(name = GLYPH_READ, size = Tokens.Reader.cardSourceIcon, tint = scheme.onSurfaceVariant)

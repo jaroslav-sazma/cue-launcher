@@ -30,6 +30,12 @@ interface ReaderLoadDao {
     @Update
     suspend fun updateFeed(feed: FeedEntity)
 
+    @Query(ReaderSql.NEXT_FEED_POSITION)
+    suspend fun nextFeedPosition(): Int
+
+    @Query(ReaderSql.SET_FEED_POSITION)
+    suspend fun setFeedPosition(id: Long, position: Int)
+
     @Query(ReaderSql.ENTRIES_OF)
     suspend fun entriesOf(feedId: Long): List<EntryState>
 
@@ -120,11 +126,8 @@ interface ReaderDao : ReaderLoadDao, ReaderTabDao {
     @Query(ReaderSql.UNREAD_KEYS_NEWEST)
     fun unreadNewest(feedId: Long?, upTo: Long): Flow<List<ArticleKey>>
 
-    @Query(ReaderSql.READ_KEYS_OLDEST)
-    fun readOldest(feedId: Long?, from: Long, to: Long, upTo: Long): Flow<List<ArticleKey>>
-
-    @Query(ReaderSql.READ_KEYS_NEWEST)
-    fun readNewest(feedId: Long?, from: Long, to: Long, upTo: Long): Flow<List<ArticleKey>>
+    @Query(ReaderSql.READ_KEYS)
+    fun read(feedId: Long?, from: Long, to: Long, upTo: Long): Flow<List<ArticleKey>>
 
     @Query(ReaderSql.UNREAD_FIRST_OLDEST)
     suspend fun unreadFirstOldest(feedId: Long?, upTo: Long, limit: Int): List<ArticleRow>
@@ -132,11 +135,8 @@ interface ReaderDao : ReaderLoadDao, ReaderTabDao {
     @Query(ReaderSql.UNREAD_FIRST_NEWEST)
     suspend fun unreadFirstNewest(feedId: Long?, upTo: Long, limit: Int): List<ArticleRow>
 
-    @Query(ReaderSql.READ_FIRST_OLDEST)
-    suspend fun readFirstOldest(feedId: Long?, from: Long, to: Long, upTo: Long, limit: Int): List<ArticleRow>
-
-    @Query(ReaderSql.READ_FIRST_NEWEST)
-    suspend fun readFirstNewest(feedId: Long?, from: Long, to: Long, upTo: Long, limit: Int): List<ArticleRow>
+    @Query(ReaderSql.READ_FIRST)
+    suspend fun readFirst(feedId: Long?, from: Long, to: Long, upTo: Long, limit: Int): List<ArticleRow>
 
     @Query(ReaderSql.ARTICLE_ROWS)
     suspend fun articleRows(ids: List<Long>): List<ArticleRow>

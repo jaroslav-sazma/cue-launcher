@@ -13,6 +13,13 @@ class ReaderDatabaseSqlTest {
     fun close() = db.close()
 
     @Test
+    fun `Room generated an automatic migration for every version step`() {
+        (1 until READER_DATABASE_VERSION).forEach { from ->
+            Class.forName("app.cue.launcher.data.reader.db.ReaderDatabase_AutoMigration_${from}_${from + 1}_Impl")
+        }
+    }
+
+    @Test
     fun `the unread list runs on its index in both directions, with or without a source, and sorts nothing itself`() {
         val keyQueries = setOf(ReaderSql.UNREAD_KEYS_OLDEST, ReaderSql.UNREAD_KEYS_NEWEST)
         val queries = listOf(
@@ -40,7 +47,7 @@ class ReaderDatabaseSqlTest {
     fun `a window of the list, the read list, the counts and the cap read through indexes`() {
         val plans = mapOf(
             ReaderSql.ARTICLE_ROWS to mapOf("ids" to listOf(1L, 2L, 3L)),
-            ReaderSql.READ_KEYS_OLDEST to mapOf("feedId" to null, "from" to 0L, "to" to 1L, "upTo" to ALL),
+            ReaderSql.READ_KEYS to mapOf("feedId" to null, "from" to 0L, "to" to 1L, "upTo" to ALL),
             ReaderSql.UNREAD_COUNTS to mapOf("upTo" to ALL),
             ReaderSql.OVER_CAP_ARTICLES to mapOf("feedId" to 1L, "cap" to 200),
             ReaderSql.ARTICLES_BY_URL_KEY to mapOf("urlKeys" to listOf("a", "b")),
@@ -51,7 +58,7 @@ class ReaderDatabaseSqlTest {
         plans.forEach { (sql, plan) -> println("$sql\n  ${plan.joinToString("\n  ")}") }
 
         assertTrue(plans.getValue(ReaderSql.ARTICLE_ROWS).any { "INTEGER PRIMARY KEY" in it })
-        assertTrue(plans.getValue(ReaderSql.READ_KEYS_OLDEST).any { "index_article_readAt" in it })
+        assertTrue(plans.getValue(ReaderSql.READ_KEYS).any { "index_article_readAt" in it })
         assertTrue(plans.getValue(ReaderSql.ARTICLES_BY_URL_KEY).any { "index_article_urlKey" in it })
         assertTrue(plans.getValue(ReaderSql.KEY_ONLY_URL_KEYS).any { "index_entry_urlKey" in it })
         assertTrue(plans.getValue(ReaderSql.ENTRIES_OF).any { "sqlite_autoindex_entry_1" in it })
@@ -77,8 +84,9 @@ class ReaderDatabaseSqlTest {
         assertEquals(listOf(other, old, read), keys(ReaderSql.UNREAD_KEYS_OLDEST, null))
         assertEquals(listOf(read, old, other), keys(ReaderSql.UNREAD_KEYS_NEWEST, null))
         assertEquals(listOf(other, old), keys(ReaderSql.UNREAD_KEYS_OLDEST, b))
-        assertEquals(listOf(read, archived), keys(ReaderSql.READ_KEYS_OLDEST, null, TODAY, TODAY + DAY))
-        assertEquals(emptyList<Long>(), keys(ReaderSql.READ_KEYS_OLDEST, b, TODAY, TODAY + DAY))
+        // What was read last comes first.
+        assertEquals(listOf(archived, read), keys(ReaderSql.READ_KEYS, null, TODAY, TODAY + DAY))
+        assertEquals(emptyList<Long>(), keys(ReaderSql.READ_KEYS, b, TODAY, TODAY + DAY))
     }
 
     @Test

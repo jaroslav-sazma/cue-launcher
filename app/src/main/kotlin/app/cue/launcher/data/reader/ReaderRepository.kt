@@ -72,11 +72,10 @@ class ReaderRepository(
         val from = ReaderRules.startOfDay(now, clock.zone())
         val to = ReaderRules.startOfNextDay(now, clock.zone())
         return shown { upTo ->
-            when (prefs.statusFilter to prefs.sortOrder) {
-                StatusFilter.UNREAD to SortOrder.OLDEST_FIRST -> dao.unreadOldest(feedId, upTo)
-                StatusFilter.UNREAD to SortOrder.NEWEST_FIRST -> dao.unreadNewest(feedId, upTo)
-                StatusFilter.READ to SortOrder.OLDEST_FIRST -> dao.readOldest(feedId, from, to, upTo)
-                else -> dao.readNewest(feedId, from, to, upTo)
+            when {
+                prefs.statusFilter == StatusFilter.READ -> dao.read(feedId, from, to, upTo)
+                prefs.sortOrder == SortOrder.OLDEST_FIRST -> dao.unreadOldest(feedId, upTo)
+                else -> dao.unreadNewest(feedId, upTo)
             }
         }
     }
@@ -86,11 +85,10 @@ class ReaderRepository(
         val now = clock.now()
         val from = ReaderRules.startOfDay(now, clock.zone())
         val to = ReaderRules.startOfNextDay(now, clock.zone())
-        return when (prefs.statusFilter to prefs.sortOrder) {
-            StatusFilter.UNREAD to SortOrder.OLDEST_FIRST -> dao.unreadFirstOldest(feedId, upTo, limit)
-            StatusFilter.UNREAD to SortOrder.NEWEST_FIRST -> dao.unreadFirstNewest(feedId, upTo, limit)
-            StatusFilter.READ to SortOrder.OLDEST_FIRST -> dao.readFirstOldest(feedId, from, to, upTo, limit)
-            else -> dao.readFirstNewest(feedId, from, to, upTo, limit)
+        return when {
+            prefs.statusFilter == StatusFilter.READ -> dao.readFirst(feedId, from, to, upTo, limit)
+            prefs.sortOrder == SortOrder.OLDEST_FIRST -> dao.unreadFirstOldest(feedId, upTo, limit)
+            else -> dao.unreadFirstNewest(feedId, upTo, limit)
         }
     }
 
@@ -131,6 +129,8 @@ class ReaderRepository(
     suspend fun rename(feedId: Long, name: String?) {
         dao.rename(feedId, ownName(name))
     }
+
+    suspend fun move(feedId: Long, to: Int) = store.move(feedId, to)
 
     suspend fun remove(feedId: Long) {
         images.evict(store.remove(feedId))

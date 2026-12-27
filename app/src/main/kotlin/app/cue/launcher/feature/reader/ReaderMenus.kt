@@ -1,21 +1,29 @@
 package app.cue.launcher.feature.reader
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorPosition
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import app.cue.launcher.R
 import app.cue.launcher.designsystem.GlyphIcon
+import app.cue.launcher.designsystem.Tokens
 
 @Immutable
 data class MenuEntry(val label: String, val glyph: String, val onClick: () -> Unit)
@@ -39,16 +47,10 @@ internal fun ReaderMenuGroup(
     count: Int,
     entries: List<MenuEntry>,
     onDismiss: () -> Unit,
-    label: String? = null,
     heading: (@Composable () -> Unit)? = null,
 ) {
     DropdownMenuGroup(shapes = MenuDefaults.groupShape(index, count)) {
-        when {
-            heading != null -> MenuDefaults.DropdownMenuGroupLabel(content = heading)
-            label != null -> MenuDefaults.DropdownMenuGroupLabel {
-                Text(text = label, maxLines = LABEL_LINES, overflow = TextOverflow.Ellipsis)
-            }
-        }
+        if (heading != null) MenuDefaults.DropdownMenuGroupLabel(content = heading)
         entries.forEachIndexed { item, entry ->
             DropdownMenuItem(
                 onClick = {
@@ -67,9 +69,51 @@ internal fun ReaderMenuGroup(
 }
 
 @Composable
-internal fun ReaderMenuGroups(groups: List<List<MenuEntry>>, onDismiss: () -> Unit) {
+internal fun ReaderMenuGroups(
+    groups: List<List<MenuEntry>>,
+    onDismiss: () -> Unit,
+    heading: (@Composable () -> Unit)? = null,
+) {
     val shown = groups.filter { it.isNotEmpty() }
-    shown.forEachIndexed { index, entries -> ReaderMenuGroup(index, shown.size, entries, onDismiss) }
+    shown.forEachIndexed { index, entries ->
+        ReaderMenuGroup(index, shown.size, entries, onDismiss, heading.takeIf { index == 0 })
+    }
+}
+
+// Whose menu it is, a website tab's or a source's: the row and the bar show only its icon and name.
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun SiteMenuHeading(
+    name: String,
+    address: String,
+    icon: @Composable () -> Unit,
+    status: (@Composable () -> Unit)? = null,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.padding(vertical = Tokens.Reader.cardTextGap).padding(end = Tokens.Reader.sheetGap),
+        horizontalArrangement = Arrangement.spacedBy(Tokens.Reader.sheetGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        icon()
+        Column {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                color = scheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = address,
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            status?.invoke()
+        }
+    }
 }
 
 @Composable
@@ -105,8 +149,6 @@ internal fun ArticleMenuGroups(card: ArticleCardUi, actions: ArticleActions, onD
         ReaderMenuGroup(1, 2, listOf(toggle), onDismiss)
     }
 }
-
-private const val LABEL_LINES = 2
 
 internal const val GLYPH_SHARE = "share-variant-outline"
 

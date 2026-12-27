@@ -144,7 +144,7 @@ class ArticleListRulesTest {
     @Test
     fun `only an opening's new articles, in a list not touched since, open at the top`() {
         val list = layoutOf(days[0])
-        val opening = LoadState(running = true, kind = LoadKind.OPEN, generation = 2)
+        val opening = LoadState(running = true, kind = LoadKind.OPEN, added = 1, generation = 2)
         val notices = ReaderNotices()
         assertFalse(notices.opensWithNew(opening, list))
 
@@ -152,6 +152,8 @@ class ArticleListRulesTest {
         notices.touchedLoad = 1
         assertTrue(notices.opensWithNew(opening, list))
         assertFalse(notices.opensWithNew(opening.copy(kind = LoadKind.PULL), list))
+        // The end of an oldest-first list was not looked at yet: what waits there came earlier.
+        assertFalse(notices.opensWithNew(opening.copy(added = 0), list))
 
         // Touched during the load, it stays put after its end too; the next opening may move it again.
         notices.touchedLoad = 2
@@ -207,7 +209,7 @@ class ArticleListRulesTest {
 
     @Test
     fun `the saved article is found past the headers, however many came above it`() {
-        val saved = SavedPlace(id = 8, publishedAt = DAY + 8, offset = -48)
+        val saved = SavedPlace(id = 8, time = DAY + 8, offset = -48)
         val layout = layoutOf(*days.toTypedArray())
         val longer = layoutOf((10_000L until 10_150L).toList() + days[0], days[1], days[2])
 
@@ -219,7 +221,7 @@ class ArticleListRulesTest {
 
     @Test
     fun `when the saved article was read and swept, the next one in the order takes its place`() {
-        val saved = SavedPlace(id = 8, publishedAt = DAY + 8, offset = -48)
+        val saved = SavedPlace(id = 8, time = DAY + 8, offset = -48)
         val swept = layoutOf(days[0], days[1].filterNot { it in 7L..9L }, days[2])
 
         assertEquals(6, ListAnchor.restoredArticle(swept, saved, newestFirst = false))
@@ -241,7 +243,7 @@ class ArticleListRulesTest {
             .filterNot { it.id == 8L }
             .reversed()
         val layout = ArticleLayout.of(keys, now = days.size * DAY, zone = ZoneOffset.UTC, archive = false)
-        val saved = SavedPlace(id = 8, publishedAt = DAY + 8, offset = 0)
+        val saved = SavedPlace(id = 8, time = DAY + 8, offset = 0)
 
         assertEquals(7L, layout.ids[ListAnchor.restoredArticle(layout, saved, newestFirst = true)!!])
     }
@@ -266,9 +268,22 @@ class ArticleListRulesTest {
     }
 
     @Test
+    fun `only a pull that asked every source and brought nothing says there is nothing new`() {
+        val pull = LoadState(kind = LoadKind.OPEN, pulled = true, total = 3, done = 3, generation = 4)
+
+        assertEquals(LoadNotice.NothingNew, LoadNotices.after(pull, told = 3))
+        assertNull(LoadNotices.after(pull, told = 4))
+        assertNull(LoadNotices.after(pull.copy(pulled = false), told = 3))
+        assertNull(LoadNotices.after(pull.copy(added = 1), told = 3))
+        assertNull(LoadNotices.after(pull.copy(done = 2), told = 3))
+        assertEquals(LoadNotice.Failed(1), LoadNotices.after(pull.copy(failed = 1), told = 3))
+        assertEquals(LoadNotice.Offline, LoadNotices.after(pull.copy(failed = 3, unreachable = true), told = 3))
+    }
+
+    @Test
     fun `a list that goes to its top forgets the place, and what waited to be restored`() {
         val anchor = SavedAnchor()
-        anchor.keep(ListKey.of(PrefsEntity()), SavedPlace(id = 42, publishedAt = 1_000, offset = -30))
+        anchor.keep(ListKey.of(PrefsEntity()), SavedPlace(id = 42, time = 1_000, offset = -30))
         anchor.pending = true
 
         anchor.forget()
@@ -281,7 +296,7 @@ class ArticleListRulesTest {
     @Test
     fun `the saved place keeps its list across a process death`() {
         val list = ListKey(SortOrder.NEWEST_FIRST, StatusFilter.READ, sourceFeedId = 3)
-        val place = SavedPlace(id = 42, publishedAt = 1_000, offset = -30)
+        val place = SavedPlace(id = 42, time = 1_000, offset = -30)
         val scope = SaverScope { true }
 
         for (key in listOf(list, ListKey.of(PrefsEntity()))) {

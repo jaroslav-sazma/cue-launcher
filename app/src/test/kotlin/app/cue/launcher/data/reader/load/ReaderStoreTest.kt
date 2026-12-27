@@ -521,6 +521,42 @@ class ReaderStoreTest {
         assertEquals(AddResult.Full, store.add(NewSource("https://late.example/rss", null, null), now))
     }
 
+    @Test
+    fun `a source moves among the others, kept within them, and a new one goes last`() = runBlocking {
+        val a = feed("https://a.example/rss")
+        val b = feed("https://b.example/rss")
+        val c = feed("https://c.example/rss")
+        assertEquals(listOf(a, b, c), order())
+
+        store.move(c, 0)
+        assertEquals(listOf(c, a, b), order())
+        store.move(c, 99)
+        assertEquals(listOf(a, b, c), order())
+        store.move(b, -1)
+        assertEquals(listOf(b, a, c), order())
+        store.move(feedId = 999, to = 0)
+        assertEquals(listOf(b, a, c), order())
+
+        store.remove(a)
+        val d = feed("https://d.example/rss")
+        assertEquals(listOf(b, c, d), order())
+        store.move(d, 1)
+        assertEquals(listOf(b, d, c), order())
+        assertEquals(listOf(0, 1, 2), dao.feeds().map { it.position })
+    }
+
+    @Test
+    fun `sources from before they had an order keep the one they were added in, and move from there`() = runBlocking {
+        val ids = listOf("a", "b", "c").map { feed("https://$it.example/rss") }
+        ids.forEach { dao.setFeedPosition(it, 0) }
+        assertEquals(ids, order())
+
+        store.move(ids[2], 1)
+        assertEquals(listOf(ids[0], ids[2], ids[1]), order())
+    }
+
+    private suspend fun order(): List<Long> = dao.feeds().map { it.id }
+
     private suspend fun feed(url: String): Long = (store.add(NewSource(url, null, null), now) as AddResult.Added).feedId
 
     private suspend fun load(feed: Long, outcome: FetchOutcome): RecordResult = store.record(feed, outcome, now)

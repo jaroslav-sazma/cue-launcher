@@ -42,6 +42,7 @@ private const val DRAWER_ATTEMPTS = 3
 private const val SWIPE_STEPS = 12
 
 private const val SETTLE_MS = 700L
+private const val KEY_PAUSE_MS = 150L
 
 // The way the system starts a home screen. startActivityAndWait() without an intent would take the
 // LAUNCHER entry, the one another launcher uses while Cue: is only being tried out.
@@ -202,10 +203,12 @@ fun UiDevice.drawerSearchLaunch() {
     openDrawer()
     type(LITERAL_QUERY)
     repeat(LITERAL_QUERY.length) {
-        executeShellCommand("input keyevent KEYCODE_DEL")
-        waitForIdle()
+        key("keyevent KEYCODE_DEL")
     }
     type(TYPO_QUERY)
+    check(wait(Until.hasObject(By.copy(DRAWER_SEARCH).text(TYPO_QUERY)), DRAWER_TIMEOUT_MS)) {
+        "The drawer search does not hold $TYPO_QUERY but ${findObject(DRAWER_SEARCH)?.text}"
+    }
     settle()
     pressEnter()
     check(wait(Until.hasObject(By.pkg(SEARCHED_APP).depth(0)), LAUNCH_TIMEOUT_MS)) {
@@ -294,10 +297,15 @@ private fun UiDevice.openDrawer() {
 }
 
 private fun UiDevice.type(text: String) {
-    text.forEach { character ->
-        executeShellCommand("input text $character")
-        waitForIdle()
-    }
+    text.forEach { character -> key("text $character") }
+}
+
+// Trap: waitForIdle returns within milliseconds, and keys that close together overtake the keyboard's
+// own edits of the field: now and then "chorm" came out as "cchrm".
+private fun UiDevice.key(input: String) {
+    executeShellCommand("input $input")
+    waitForIdle()
+    SystemClock.sleep(KEY_PAUSE_MS)
 }
 
 // The debug build is the emulator's home with the same texts, so every Cue: selector is scoped to

@@ -243,7 +243,7 @@ private fun EmptyArticles(ui: ArticleListUi, actions: EmptyActions, modifier: Mo
             modifier = modifier,
         )
         else -> EmptyState(
-            glyph = GLYPH_HISTORY,
+            glyph = GLYPH_READ_LIST,
             title = stringResource(R.string.reader_none_read_title),
             body = stringResource(R.string.reader_none_read_body),
             modifier = modifier,
@@ -255,11 +255,13 @@ private fun EmptyArticles(ui: ArticleListUi, actions: EmptyActions, modifier: Mo
 @Composable
 internal fun NewArticlesPill(
     count: Int,
+    atEnd: Boolean,
     onClick: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val description = pluralStringResource(R.plurals.reader_new_articles_spoken, count, count)
+    val spoken = if (atEnd) R.plurals.reader_new_articles_end_spoken else R.plurals.reader_new_articles_spoken
+    val description = pluralStringResource(spoken, count, count)
     val dismiss = stringResource(R.string.reader_new_articles_dismiss)
     val elevation = ButtonDefaults.buttonElevation(defaultElevation = Tokens.Reader.pillElevation)
     val height = SplitButtonDefaults.SmallContainerHeight
@@ -272,7 +274,7 @@ internal fun NewArticlesPill(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     GlyphIcon(
-                        name = GLYPH_TO_TOP,
+                        name = if (atEnd) GLYPH_TO_END else GLYPH_TO_TOP,
                         size = SplitButtonDefaults.leadingButtonIconSizeFor(height),
                         tint = LocalContentColor.current,
                     )
@@ -307,5 +309,7 @@ private const val MARK_ALL_KEY = "mark-all"
 internal const val DAY_NAME_GAP = " "
 
 private const val GLYPH_TO_TOP = "arrow-up"
+
+private const val GLYPH_TO_END = "arrow-down"
 
 private const val GLYPH_DISMISS = "close"

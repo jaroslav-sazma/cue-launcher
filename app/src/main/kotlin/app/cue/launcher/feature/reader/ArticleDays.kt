@@ -10,7 +10,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
@@ -81,7 +83,7 @@ class ArticleLayout private constructor(
         return (item - day - if (item == headerItem(day)) 0 else 1).coerceIn(0, ids.size)
     }
 
-    fun publishedAt(article: Int): Long = times[article]
+    fun timeOf(article: Int): Long = times[article]
 
     fun kindOf(article: Int): CardKind = kinds[article]
 
@@ -97,11 +99,12 @@ class ArticleLayout private constructor(
         )
 
         // An article's day is the local day it was published, which for an article without a date is
-        // the day it was first seen (its stored time). The keys come sorted by that time, so each day
-        // is one run. Today and yesterday are decided here, so a redraw or a new start past midnight
-        // renames them; no timer runs for it. A day's big card is its first article in the list's order
-        // whose picture is big enough, read or not, and the read list has none. A key within the current
-        // day's bounds needs no date of its own: only one that crosses them is converted.
+        // the day it was first seen (its stored time), and in the read list the day it was read. The keys
+        // come sorted by that time, so each day is one run. Today and yesterday are decided here, so a
+        // redraw or a new start past midnight renames them; no timer runs for it. A day's big card is its
+        // first article in the list's order whose picture is big enough, read or not, and the read list
+        // has none. A key within the current day's bounds needs no date of its own: only one that crosses
+        // them is converted.
         fun of(keys: List<ArticleKey>, now: Long, zone: ZoneId, archive: Boolean): ArticleLayout {
             if (keys.isEmpty()) return EMPTY
             val today = dateOf(now, zone)
@@ -117,9 +120,9 @@ class ArticleLayout private constructor(
             var unread = false
             var bigTaken = false
             keys.forEachIndexed { index, key ->
-                if (key.publishedAt < from || key.publishedAt >= to) {
+                if (key.time < from || key.time >= to) {
                     current?.let { days += headerOf(it, today, from, to, unread && !archive) }
-                    val date = dateOf(key.publishedAt, zone)
+                    val date = dateOf(key.time, zone)
                     starts += index
                     current = date
                     from = date.atStartOfDay(zone).toInstant().toEpochMilli()
@@ -129,7 +132,7 @@ class ArticleLayout private constructor(
                 }
                 ids[index] = key.id
                 if (key.id !in positions) positions[key.id] = index
-                times[index] = key.publishedAt
+                times[index] = key.time
                 unread = unread || !key.read
                 if (key.hasImage) kinds[index] = CardKind.IMAGE
                 if (key.bigImage && !bigTaken && !archive) {
@@ -167,6 +170,14 @@ private inline fun lastAtMost(count: Int, fits: (Int) -> Boolean): Int {
         if (fits(middle)) low = middle else high = middle - 1
     }
     return low
+}
+
+// Null in midnight's minute, here or in UTC: a feed that gives only a date, not the time of day. Some of
+// them add a few seconds to keep the day's articles in order.
+internal fun publishedTime(millis: Long, zone: ZoneId): LocalTime? {
+    val published = Instant.ofEpochMilli(millis).truncatedTo(ChronoUnit.MINUTES)
+    return published.atZone(zone).toLocalTime()
+        .takeUnless { it == LocalTime.MIDNIGHT || published.atZone(ZoneOffset.UTC).toLocalTime() == LocalTime.MIDNIGHT }
 }
 
 // The launcher's clock asks the system the same way, but the reader keeps out of the launcher's code.
