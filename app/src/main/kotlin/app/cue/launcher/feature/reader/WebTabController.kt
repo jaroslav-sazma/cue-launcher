@@ -56,6 +56,7 @@ data class WebUi(
     val loading: Boolean = false,
     val canGoBack: Boolean = false,
     val screen: WebScreen = WebScreen.PAGE,
+    val overPage: Boolean = false,
     val fullscreen: Boolean = false,
     val download: String? = null,
 )
@@ -104,6 +105,10 @@ class WebTabController(
     private var persisted: Pair<Long, Bundle>? = null
 
     private var mainUrl: String? = null
+
+    // The page the view holds. A redirect to http and a refused certificate leave it there, under the
+    // reader's own screen and with no entry in the history, so Back only uncovers it.
+    private var page: String? = null
 
     // The main frame's address on its way, which a certificate error names; the previous page's
     // address would not match it. shouldInterceptRequest sets it on WebView's own thread.
@@ -212,12 +217,18 @@ class WebTabController(
     }
 
     fun goBack() {
+        val covered = page.takeIf { mutableUi.value.overPage }
         show(WebScreen.PAGE)
-        view?.goBack()
+        if (covered == null) {
+            view?.goBack()
+        } else {
+            mainUrl = covered
+            view?.stopLoading()
+        }
     }
 
     fun leaveInsecure() {
-        if (view?.canGoBack() == true) goBack() else home()
+        if (mutableUi.value.overPage || view?.canGoBack() == true) goBack() else home()
     }
 
     fun address(): String? = view?.url?.takeIf(WebRules::isSecure) ?: target?.url
@@ -261,6 +272,8 @@ class WebTabController(
         } else {
             pending = back.currentItem?.url
         }
+        // The new view loads what it was made for, whatever screen of the reader covered the old one.
+        show(WebScreen.PAGE)
         mutableUi.update { it.copy(tabId = tab.id, canGoBack = web.canGoBack(), loading = true, progress = 0) }
     }
 
@@ -287,6 +300,7 @@ class WebTabController(
     // a tab left for Articles before the stop would be lost without the flush.
     private fun drop(flush: Boolean = false) {
         val web = view
+        page = null
         if (web != null) {
             view = null
             ReaderWebViews.destroy(web)
@@ -311,6 +325,7 @@ class WebTabController(
     private fun gone() {
         exitFullscreen()
         view = null
+        page = null
     }
 
     private fun attach(web: WebView, frame: FrameLayout) {
@@ -319,7 +334,10 @@ class WebTabController(
     }
 
     private fun show(screen: WebScreen) {
-        mutableUi.update { it.copy(screen = screen, loading = if (screen == WebScreen.PAGE) it.loading else false) }
+        val shown = screen == WebScreen.PAGE
+        mutableUi.update {
+            it.copy(screen = screen, overPage = !shown && page != null, loading = shown && it.loading)
+        }
     }
 
     // No JavaScript bridge exposes the app.
@@ -443,13 +461,14 @@ class WebTabController(
         }
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            page = url.takeIf(WebRules::isSecure)
             if (!WebRules.pageStarts(url)) {
                 view.stopLoading()
                 show(WebScreen.INSECURE)
                 return
             }
             if (WebRules.isSecure(url)) mainUrl = url
-            mutableUi.update { it.copy(screen = WebScreen.PAGE, loading = true) }
+            mutableUi.update { it.copy(screen = WebScreen.PAGE, overPage = false, loading = true) }
         }
 
         override fun onPageFinished(view: WebView, url: String) {
@@ -461,7 +480,9 @@ class WebTabController(
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (request.isForMainFrame) show(WebRules.errorScreen(request.url.toString(), online()))
+            if (!request.isForMainFrame) return
+            page = null
+            show(WebRules.errorScreen(request.url.toString(), online()))
         }
 
         // Nothing else follows a cancelled certificate: without the reader's screen the page stays blank.
@@ -478,7 +499,8 @@ class WebTabController(
             if (view === this@WebTabController.view) {
                 exitFullscreen()
                 drop()
-                mutableUi.update { it.copy(screen = WebScreen.CRASHED, loading = false, canGoBack = false) }
+                show(WebScreen.CRASHED)
+                mutableUi.update { it.copy(canGoBack = false) }
             } else {
                 ReaderWebViews.destroy(view)
             }

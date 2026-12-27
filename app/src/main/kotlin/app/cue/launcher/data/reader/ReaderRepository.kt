@@ -10,11 +10,16 @@ import app.cue.launcher.data.reader.db.SortOrder
 import app.cue.launcher.data.reader.db.StatusFilter
 import app.cue.launcher.data.reader.db.UnreadCount
 import app.cue.launcher.data.reader.load.ImageEviction
+import app.cue.launcher.data.reader.load.LoadState
 import app.cue.launcher.data.reader.load.ReaderClock
 import app.cue.launcher.data.reader.load.ReaderRules
 import app.cue.launcher.data.reader.load.ReaderStore
 import app.cue.launcher.data.reader.text.ownName
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 
 data class ReadToggle(val articleId: Long, val before: ArticleState)
@@ -43,9 +48,12 @@ class ReaderRepository(
     private val store: ReaderStore,
     private val clock: ReaderClock,
     private val images: ImageEviction,
+    private val loads: StateFlow<LoadState>,
 ) : ArticleSource {
 
     private var lastStamp = 0L
+
+    private val upTo: Long get() = loads.value.shownUpTo
 
     override val prefs: Flow<PrefsEntity> = dao.observePrefs().map { it ?: PrefsEntity() }
 
@@ -63,11 +71,13 @@ class ReaderRepository(
         val now = clock.now()
         val from = ReaderRules.startOfDay(now, clock.zone())
         val to = ReaderRules.startOfNextDay(now, clock.zone())
-        return when (prefs.statusFilter to prefs.sortOrder) {
-            StatusFilter.UNREAD to SortOrder.OLDEST_FIRST -> dao.unreadOldest(feedId)
-            StatusFilter.UNREAD to SortOrder.NEWEST_FIRST -> dao.unreadNewest(feedId)
-            StatusFilter.READ to SortOrder.OLDEST_FIRST -> dao.readOldest(feedId, from, to)
-            else -> dao.readNewest(feedId, from, to)
+        return shown { upTo ->
+            when (prefs.statusFilter to prefs.sortOrder) {
+                StatusFilter.UNREAD to SortOrder.OLDEST_FIRST -> dao.unreadOldest(feedId, upTo)
+                StatusFilter.UNREAD to SortOrder.NEWEST_FIRST -> dao.unreadNewest(feedId, upTo)
+                StatusFilter.READ to SortOrder.OLDEST_FIRST -> dao.readOldest(feedId, from, to, upTo)
+                else -> dao.readNewest(feedId, from, to, upTo)
+            }
         }
     }
 
@@ -77,19 +87,19 @@ class ReaderRepository(
         val from = ReaderRules.startOfDay(now, clock.zone())
         val to = ReaderRules.startOfNextDay(now, clock.zone())
         return when (prefs.statusFilter to prefs.sortOrder) {
-            StatusFilter.UNREAD to SortOrder.OLDEST_FIRST -> dao.unreadFirstOldest(feedId, limit)
-            StatusFilter.UNREAD to SortOrder.NEWEST_FIRST -> dao.unreadFirstNewest(feedId, limit)
-            StatusFilter.READ to SortOrder.OLDEST_FIRST -> dao.readFirstOldest(feedId, from, to, limit)
-            else -> dao.readFirstNewest(feedId, from, to, limit)
+            StatusFilter.UNREAD to SortOrder.OLDEST_FIRST -> dao.unreadFirstOldest(feedId, upTo, limit)
+            StatusFilter.UNREAD to SortOrder.NEWEST_FIRST -> dao.unreadFirstNewest(feedId, upTo, limit)
+            StatusFilter.READ to SortOrder.OLDEST_FIRST -> dao.readFirstOldest(feedId, from, to, upTo, limit)
+            else -> dao.readFirstNewest(feedId, from, to, upTo, limit)
         }
     }
 
     override suspend fun rows(ids: List<Long>): List<ArticleRow> =
         ids.chunked(ReaderStore.CHUNK).flatMap { dao.articleRows(it) }
 
-    override suspend fun hasUnread(feedId: Long?): Boolean = dao.hasUnread(feedId)
+    override suspend fun hasUnread(feedId: Long?): Boolean = dao.hasUnread(feedId, upTo)
 
-    val unreadCounts: Flow<List<UnreadCount>> = dao.observeUnreadCounts()
+    val unreadCounts: Flow<List<UnreadCount>> = shown(dao::observeUnreadCounts)
 
     suspend fun markRead(articleId: Long) {
         val before = dao.articleState(articleId) ?: return
@@ -106,12 +116,12 @@ class ReaderRepository(
 
     suspend fun markAllRead(feedId: Long?): ReadBatch {
         val at = stamp()
-        return ReadBatch(at, dao.markAllRead(feedId, at))
+        return ReadBatch(at, dao.markAllRead(feedId, upTo, at))
     }
 
     suspend fun markDayRead(feedId: Long?, from: Long, to: Long): ReadBatch {
         val at = stamp()
-        return ReadBatch(at, dao.markDayRead(feedId, from, to, at))
+        return ReadBatch(at, dao.markDayRead(feedId, from, to, upTo, at))
     }
 
     suspend fun undo(batch: ReadBatch) {
@@ -125,6 +135,14 @@ class ReaderRepository(
     suspend fun remove(feedId: Long) {
         images.evict(store.remove(feedId))
     }
+
+    // Room asks again after every write, three hundred times in a load of three hundred feeds, and only
+    // an answer that changed goes on. What a load brought goes on with each step of shownUpTo, a changed
+    // title of an article already listed included.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> shown(query: (Long) -> Flow<T>): Flow<T> = loads.map { it.shownUpTo }
+        .distinctUntilChanged()
+        .flatMapLatest { query(it).distinctUntilChanged() }
 
     private suspend fun update(change: (PrefsEntity) -> PrefsEntity) {
         dao.savePrefs(change(dao.prefs() ?: PrefsEntity()))

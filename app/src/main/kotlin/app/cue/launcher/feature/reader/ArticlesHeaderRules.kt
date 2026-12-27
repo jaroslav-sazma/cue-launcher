@@ -5,7 +5,6 @@ import app.cue.launcher.data.reader.db.FeedEntity
 import app.cue.launcher.data.reader.db.PrefsEntity
 import app.cue.launcher.data.reader.db.StatusFilter
 import app.cue.launcher.data.reader.db.UnreadCount
-import app.cue.launcher.data.reader.load.LoadState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,17 +50,14 @@ data class UnreadCounts(val all: Int, val byFeed: Map<Long, Int>) {
     }
 }
 
-// Batched like the list's keys: a load of three hundred feeds writes three hundred times. Null until
-// the first answer, and kept in the graph, so a header back from a website tab starts with what it
-// showed rather than with nothing unread.
+// Null until the first answer, and kept in the graph, so a header back from a website tab starts with
+// what it showed rather than with nothing unread.
 class UnreadCountsModel(
     rows: Flow<List<UnreadCount>>,
-    loads: StateFlow<LoadState>,
     scope: CoroutineScope,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     val counts: StateFlow<UnreadCounts?> = rows
-        .batchedWhile(loads, { it.running }, ArticleListModel.BATCH_MILLIS)
         .map(UnreadCounts::of)
         .distinctUntilChanged()
         .flowOn(dispatcher)

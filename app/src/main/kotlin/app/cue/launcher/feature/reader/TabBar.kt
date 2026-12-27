@@ -105,22 +105,6 @@ data class TabBarUi(val tabs: List<WebTabUi>, val selected: Long?) {
     }
 }
 
-// Trap: a tab just added is selected before the list that holds it reaches the screen, so only a tab
-// that an emitted list had, or one the first list lacks, is gone.
-class GoneTabs {
-
-    private val seen = HashSet<Long>()
-
-    private var first = true
-
-    fun gone(tabs: List<TabEntity>, selected: Long?): Boolean {
-        val gone = selected != null && tabs.none { it.id == selected } && (first || selected in seen)
-        first = false
-        tabs.mapTo(seen) { it.id }
-        return gone
-    }
-}
-
 interface TabBarActions {
 
     fun onArticles()

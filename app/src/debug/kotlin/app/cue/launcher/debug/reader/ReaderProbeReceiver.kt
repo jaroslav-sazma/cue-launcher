@@ -258,7 +258,7 @@ class ReaderProbeReceiver : BroadcastReceiver() {
         dao.feeds().forEach { feed ->
             log("source ${feed.id} ${feed.url} ${feed.status} lastAttemptAt=${feed.lastAttemptAt} error=${feed.error}")
         }
-        log("unread articles stored: ${dao.unreadFirstOldest(null, LIMIT).size}")
+        log("unread articles stored: ${dao.unreadFirstOldest(null, Long.MAX_VALUE, LIMIT).size}")
     }
 
     private suspend fun pictures(context: Context) {
@@ -287,7 +287,7 @@ class ReaderProbeReceiver : BroadcastReceiver() {
         val dao = graph.database.readerDao()
         val now = graph.clock.now()
         (listOf<Long?>(null) + dao.feeds().map { it.id }).forEach { feedId ->
-            val keys = dao.unreadOldest(feedId).first()
+            val keys = dao.unreadOldest(feedId, Long.MAX_VALUE).first()
             val layout = ArticleLayout.of(keys, now, graph.clock.zone(), archive = false)
             val big = keys.indices.count { layout.kindOf(it) == CardKind.BIG }
             log("big cards feed=${feedId ?: "all"} days=${layout.days.size} big=$big")
@@ -399,12 +399,15 @@ class ReaderProbeReceiver : BroadcastReceiver() {
                         startedAt.set(SystemClock.elapsedRealtime())
                         log("load started: ${state.kind} total=${state.total}")
                     } else if (!state.running && startedAt.get() != 0L) {
-                        val took = SystemClock.elapsedRealtime() - startedAt.getAndSet(0L)
+                        val took = SystemClock.elapsedRealtime() - startedAt.get()
+                        // The load's articles reach the list only once it has ended.
+                        delay(LIST_SETTLE_MILLIS)
+                        startedAt.set(0L)
                         val feeds = graph.database.readerDao().feeds()
                         val validators = feeds.count { it.etag != null || it.lastModified != null }
                         log(
                             "load ended in $took ms: kind=${state.kind} total=${state.total} done=${state.done} " +
-                                "failed=${state.failed} added=${state.added.size} list emissions=${emissions.get()} " +
+                                "failed=${state.failed} added=${state.added} list emissions=${emissions.get()} " +
                                 "id changes=${redraws.get()}; sources=${feeds.size} with validators=$validators",
                         )
                     }
@@ -448,7 +451,7 @@ class ReaderProbeReceiver : BroadcastReceiver() {
             val icon = graph.database.readerDao().iconOfFeed(id)
             log("icon of feed $id: ${icon?.png?.size} bytes from ${icon?.sourceUrl}, failedAt=${icon?.failedAt}")
         }
-        val articles = graph.database.readerDao().unreadFirstOldest(null, LIMIT).size
+        val articles = graph.database.readerDao().unreadFirstOldest(null, Long.MAX_VALUE, LIMIT).size
         log("unread articles stored: $articles")
         if (!keep) {
             added.forEach { graph.repository.remove(it) }
@@ -474,6 +477,8 @@ class ReaderProbeReceiver : BroadcastReceiver() {
     private companion object {
 
         const val DB_HOLD_MILLIS = 8_000L
+
+        const val LIST_SETTLE_MILLIS = 1_000L
 
         const val IMAGE_SLOT = 264
 

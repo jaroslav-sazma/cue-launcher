@@ -136,8 +136,8 @@ object RootSniffer {
         val root = rootOf(text)
         return when {
             root in FEED_ROOTS || root?.endsWith(":rdf") == true -> Kind.FEED
-            root == "html" || root == "head" -> Kind.HTML
-            root == null && "html" in type -> Kind.HTML
+            // A page may leave both tags out and start with a <meta> or a <title>.
+            root == "html" || root == "head" || "html" in type -> Kind.HTML
             root == null && "xml" in type -> Kind.FEED
             else -> Kind.OTHER
         }

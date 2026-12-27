@@ -71,7 +71,12 @@ internal fun AddSourceSheet(
     tabs: List<WebTabUi>,
     onDismiss: () -> Unit,
 ) {
-    val flow = remember(graph) { AddSourceFlow(probe = graph.sources::probe, add = graph.sources::add) }
+    val flow = remember(graph) {
+        AddSourceFlow(
+            probe = graph.sources::probe,
+            add = { feed -> graph.sources.add(feed).also { graph.loader.showAdded() } },
+        )
+    }
     val step by flow.step.collectAsStateWithLifecycle()
     val sources by graph.sourceItems.items.collectAsStateWithLifecycle()
     val stored = LocalSiteIcons.current.stamps.keys

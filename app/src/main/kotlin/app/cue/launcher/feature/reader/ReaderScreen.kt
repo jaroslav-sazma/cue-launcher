@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -71,7 +72,7 @@ private fun ReaderContent(graph: ReaderGraph, opener: ArticleOpener?, own: OwnLa
     val resources = LocalResources.current
     val context = LocalContext.current.applicationContext
     val controller = remember(graph, opener, flash, scope, resources) {
-        ArticlesController(graph.repository, graph.session, opener, flash, scope, resources)
+        ArticlesController(graph, opener, flash, scope, resources)
     }
     val listState = remember { LazyListState() }
     val header = rememberArticlesHeaderState()
@@ -87,15 +88,15 @@ private fun ReaderContent(graph: ReaderGraph, opener: ArticleOpener?, own: OwnLa
     val spokenPair = stringResource(R.string.reader_spoken_pair)
     val bar = remember(tabList, selected, spokenPair) { TabBarUi.of(tabList.orEmpty(), selected, spokenPair) }
     val target = bar.tab(bar.selected)?.let { WebTarget(it.id, it.url) }
-    val gone = remember { GoneTabs() }
-    LaunchedEffect(target, tabList) {
-        val list = tabList ?: return@LaunchedEffect
-        if (gone.gone(list, selected)) selected = null
-        web?.select(target)
+    val tabsRead = tabList != null
+    LaunchedEffect(target, tabsRead) {
+        if (tabsRead) web?.select(target)
     }
-    val selection = remember(listState, scope) {
+    // Not `selected` itself, which keeps the id of a tab that is gone, or of one the list does not hold yet.
+    val open by rememberUpdatedState(bar.selected)
+    val selection = remember(listState, header, scope) {
         object : TabSelection {
-            override fun selected(): Long? = selected
+            override fun selected(): Long? = open
 
             override fun select(id: Long) {
                 page = ReaderPage.ARTICLES
@@ -103,7 +104,8 @@ private fun ReaderContent(graph: ReaderGraph, opener: ArticleOpener?, own: OwnLa
             }
 
             override fun articles() {
-                if (selected == null) scope.launch { listState.animateScrollToItem(0) } else selected = null
+                if (open == null) scope.launch { header.toTop(listState) }
+                selected = null
             }
 
             override fun adding() {
@@ -143,7 +145,8 @@ private fun ReaderContent(graph: ReaderGraph, opener: ArticleOpener?, own: OwnLa
             label = "reader-page",
         ) { shown ->
             when (shown) {
-                ReaderPage.ARTICLES -> ReaderHome(
+                // A restored website tab waits for the list that holds it, not to flash the articles first.
+                ReaderPage.ARTICLES -> if (tabsRead || selected == null) ReaderHome(
                     graph = graph,
                     controller = controller,
                     listState = listState,

@@ -1882,18 +1882,13 @@
         <item quantity="many">%1$d nového</item>
         <item quantity="other">%1$d nových</item>
     </plurals>
-    <plurals name="reader_new_articles_above">
-        <item quantity="one">%1$d nový článek výše</item>
-        <item quantity="few">%1$d nové články výše</item>
-        <item quantity="many">%1$d nového článku výše</item>
-        <item quantity="other">%1$d nových článků výše</item>
+    <plurals name="reader_new_articles_spoken">
+        <item quantity="one">%1$d nový článek, přejít na začátek seznamu</item>
+        <item quantity="few">%1$d nové články, přejít na začátek seznamu</item>
+        <item quantity="many">%1$d nového článku, přejít na začátek seznamu</item>
+        <item quantity="other">%1$d nových článků, přejít na začátek seznamu</item>
     </plurals>
-    <plurals name="reader_new_articles_below">
-        <item quantity="one">%1$d nový článek níže</item>
-        <item quantity="few">%1$d nové články níže</item>
-        <item quantity="many">%1$d nového článku níže</item>
-        <item quantity="other">%1$d nových článků níže</item>
-    </plurals>
+    <string name="reader_new_articles_dismiss">Skrýt počet nových článků</string>
     <string name="reader_age_now">právě teď</string>
     <plurals name="reader_age_minutes">
         <item quantity="one">před %1$d min</item>

@@ -1834,14 +1834,11 @@
         <item quantity="one">%1$d new</item>
         <item quantity="other">%1$d new</item>
     </plurals>
-    <plurals name="reader_new_articles_above">
-        <item quantity="one">%1$d new article above</item>
-        <item quantity="other">%1$d new articles above</item>
+    <plurals name="reader_new_articles_spoken">
+        <item quantity="one">%1$d new article, go to the top of the list</item>
+        <item quantity="other">%1$d new articles, go to the top of the list</item>
     </plurals>
-    <plurals name="reader_new_articles_below">
-        <item quantity="one">%1$d new article below</item>
-        <item quantity="other">%1$d new articles below</item>
-    </plurals>
+    <string name="reader_new_articles_dismiss">Hide the count of new articles</string>
     <string name="reader_age_now">just now</string>
     <plurals name="reader_age_minutes">
         <item quantity="one">%1$d min ago</item>

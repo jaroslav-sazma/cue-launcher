@@ -1479,12 +1479,10 @@ ones from **⋮ → Sources** with **Add a source**. Type the address, or tap **
 - **A website that lists none** says *This site lists no feed.*, and offers **Add as a tab**, which
   shows the website itself in a [tab](#website-tabs), or **Try another address**.
 
-Nothing else is tried: the reader never guesses at addresses such as `/feed` or `/rss`. An address
-typed without `https://` gets it, and `http://` becomes `https://`; a feed that answers only over
-plain `http` cannot be added, and neither can an address with a user name or password in it or one
-on your home network — a router, a NAS or `localhost`. A new source brings its 20 newest articles;
-whatever else its feed lists at that moment counts as already seen and never shows. The reader holds
-up to 500 sources.
+An address typed without `https://` gets it, and `http://` becomes `https://`; a feed that answers
+only over plain `http` cannot be added, and neither can an address with a user name or password in
+it or one on your home network — a router, a NAS or `localhost`. A new source brings its 20 newest
+articles; the older ones its feed lists count as already seen. The reader holds up to 500 sources.
 
 **Sources** lists them in the order you added them, each with its icon, name and address and how its
 last loading went: *Not loaded yet*, *Loaded 5 min ago*, or a problem in red — *The server could not
@@ -1547,42 +1545,38 @@ that only repeats the title.
   holds — of every source, or of the one you picked — not only those on the screen, and **Undo**
   brings back exactly that batch.
 
-A read article stays where it was, only quieter — a dimmer card, its title no longer bold, its
-picture and icon faded and a ✓ by its time — so the list never reshuffles under your finger, and a
-big card stays big. The next loading moves it to **Read today**: the clock icon at the top (*Read
-today* to a screen reader) opens *Read*, which holds what you read today, by days too but without
-big cards or ✓✓, and empties at midnight, as its *Gone at midnight* says. There you can open an
-article again, or swipe it back to unread; the arrow or back returns to the unread list, at its top.
-Once an article has left Read, it never comes back as new while its feed still lists it. An article
-that two of your sources list under the same address shows once, under the source you added first,
-while an item a feed repeats every day under the same address and title — a daily briefing, say —
-shows anew each day.
+A read article stays in its place, only quieter — a dimmer card, its title no longer bold, its
+picture and icon faded and a ✓ by its time. The next loading moves it to **Read today**: the clock
+icon at the top (*Read today* to a screen reader) opens *Read*, which holds what you read today, by
+days too but without big cards or ✓✓, and empties at midnight, as its *Gone at midnight* says. There
+you can open an article again, or swipe it back to unread; the arrow or back returns to the unread
+list, at its top. An article that two of your sources list under the same address shows once, as the
+source you added first has it, while an item a feed repeats every day under the same address and
+title — a daily briefing, say — shows anew each day.
 
 **⋮** holds the sort — *Show newest first* or *Show oldest first*; oldest first is the default, so
 today comes last — then **Mark all as read** and **Sources**, and **Clear website data** once you
 have a website tab. The reader remembers the source you picked, the view and the sort.
 
-**Loading** happens when you open the reader after at least a minute away and when you pull the list
-down — never in the background and never on a timer. Coming back from anything the reader opened
-over itself — an article, *Open in browser*, *Share*, a link a website tab handed to another app, or
-picking a file — loads nothing within half an hour. Feeds asked in the last five minutes are not
-asked again when you open the reader; a pull asks every feed except those asked within the last half
-minute. Each loading first moves the read articles to Read and then adds the new ones as the feeds
-answer. The list keeps your place, also when you leave the reader and come back, until a loading
-brings new articles into it or you pick another source, view or sort: then it starts at its very
-top. With newest first the new articles are right there, and while you stay at the top, those the
-loading still brings show up there too; with oldest first they come at the end. Whenever new
-articles you have not seen yet are out of sight — at the end, or below the screen when more came
-than fit on it — a pill at the bottom such as *↓ 12 new* counts them and takes you to the first of
-them; it moves up while a message shows. When they come while you are scrolling, swiping an article
-or holding its menu open, the list goes to the top once you let go. A feed that fails leaves the
-others alone: one short message says how many did, *2 sources failed to load*, and Sources says why.
-Without a connection nothing is loaded or moved, and the reader says *No connection. The list stays
-as it is.* When everything is read, the list says *Everything is read* and *Pull down to load new
-articles.*
+**Loading** happens when you pull the list down and when you open the reader after at least a minute
+away — half an hour when you were in something the reader opened over itself: an article, *Open in
+browser*, *Share*, a link a website tab handed to another app, or picking a file. A pull asks the
+feeds last asked more than half a minute ago, opening the reader those last asked more than five
+minutes ago. When a feed fails, one short message says how many did, *2 sources failed to load*, and
+Sources says why. Without a connection the reader says *No connection. The list stays as it is.*
+When everything is read, the list says *Everything is read* and *Pull down to load new articles.*
 
-Each source keeps at most 200 unread articles: when a loading brings more, the oldest beyond that go
-without passing through Read, and they do not come back.
+Each loading first moves the read articles to Read and then shows all the new ones **at once**, when
+every feed has answered. When some take longer than five seconds, it shows what has come by then and
+the rest together at the end.
+
+Every list **starts at the top and runs down**, in either sort, and keeps your place, also when you
+leave the reader and come back. It returns to the top when you pick another source, view or sort,
+and when opening the reader brings new articles before you have scrolled or opened anything. When
+new articles come while you are further down, a pill at the bottom, such as *↑ 12 new*, counts them:
+a tap takes you to the top of the list, and **✕** puts the pill away until more come.
+
+Each source keeps its 200 newest unread articles; when a loading brings more, the oldest go.
 
 ### Website tabs
 
@@ -1612,10 +1606,10 @@ When a page does not load, the reader shows a screen of its own with **Try again
 *The page did not load*, or *The page stopped working* when the website's page crashed. A link to a
 plain `http` address is first tried over `https`. When that comes back to `http`, or a page would
 send a request over plain `http` — a form that sends what you typed to an insecure address, say — it
-is stopped before anything leaves the phone, and *This page is not secure* offers **Back**. A
-website never gets the camera, the microphone or your location, and cannot ask you to upload a file.
-The reader downloads nothing either: a download says *The reader does not download files. The
-browser can.*, with **Open in browser**.
+is stopped before anything leaves the phone, and *This page is not secure* offers **Back** to the
+page you were on. A website never gets the camera, the microphone or your location, and cannot ask
+you to upload a file. A download says *The reader does not download files. The browser can.*, with
+**Open in browser**.
 
 **Website data.** Logins, cookie consents and whatever else a website keeps stay on the phone, so
 you stay signed in, and are the reader's own, apart from those of your browser. **⋮ → Clear website

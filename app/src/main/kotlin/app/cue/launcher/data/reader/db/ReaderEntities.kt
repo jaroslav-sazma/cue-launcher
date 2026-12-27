@@ -172,10 +172,9 @@ data class EntryState(
     val urlKey: String?,
     val articleId: Long?,
     val absentSince: Long?,
-    val readAt: Long?,
 )
 
-data class UrlKeyArticle(val id: Long, val urlKey: String, val readAt: Long?)
+data class UrlKeyArticle(val id: Long, val urlKey: String)
 
 // What the whole list's days, segments, placeholders and big cards are drawn from.
 data class ArticleKey(

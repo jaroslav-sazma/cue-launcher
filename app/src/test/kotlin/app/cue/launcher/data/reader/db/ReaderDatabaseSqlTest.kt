@@ -23,7 +23,7 @@ class ReaderDatabaseSqlTest {
         )
         queries.forEach { sql ->
             listOf(null, 7L).forEach { feedId ->
-                val plan = db.plan(sql, mapOf("feedId" to feedId, "limit" to 20))
+                val plan = db.plan(sql, mapOf("feedId" to feedId, "upTo" to ALL, "limit" to 20))
                 println("$sql [feedId=$feedId]\n  ${plan.joinToString("\n  ")}")
 
                 assertTrue(plan.any { "INDEX $LIST_INDEX (sweptAt=?)" in it }) { "$plan" }
@@ -40,8 +40,8 @@ class ReaderDatabaseSqlTest {
     fun `a window of the list, the read list, the counts and the cap read through indexes`() {
         val plans = mapOf(
             ReaderSql.ARTICLE_ROWS to mapOf("ids" to listOf(1L, 2L, 3L)),
-            ReaderSql.READ_KEYS_OLDEST to mapOf("feedId" to null, "from" to 0L, "to" to 1L),
-            ReaderSql.UNREAD_COUNTS to emptyMap(),
+            ReaderSql.READ_KEYS_OLDEST to mapOf("feedId" to null, "from" to 0L, "to" to 1L, "upTo" to ALL),
+            ReaderSql.UNREAD_COUNTS to mapOf("upTo" to ALL),
             ReaderSql.OVER_CAP_ARTICLES to mapOf("feedId" to 1L, "cap" to 200),
             ReaderSql.ARTICLES_BY_URL_KEY to mapOf("urlKeys" to listOf("a", "b")),
             ReaderSql.KEY_ONLY_URL_KEYS to mapOf("urlKeys" to listOf("a", "b")),
@@ -82,6 +82,27 @@ class ReaderDatabaseSqlTest {
     }
 
     @Test
+    fun `what a load holds back is in no list and no count, and no mark reaches it`() {
+        val a = feed("https://a.example/")
+        val shown = article("shown", published = TODAY + 2, readAt = null)
+        val held = article("held", published = TODAY + 1, readAt = null)
+        listOf(shown, held).forEach { entry(a, it) }
+        val upTo = mapOf("feedId" to null, "upTo" to shown)
+
+        assertEquals(listOf(shown), keys(ReaderSql.UNREAD_KEYS_OLDEST, null, upTo = shown))
+        assertEquals(listOf(held, shown), keys(ReaderSql.UNREAD_KEYS_OLDEST, null))
+        assertEquals(mapOf(a to 1, null to 1), counts(upTo = shown))
+        assertEquals(mapOf(a to 2, null to 2), counts())
+
+        val day = mapOf("from" to TODAY, "to" to TODAY + DAY)
+        assertEquals(1, db.execute(ReaderSql.MARK_DAY_READ, upTo + day + ("at" to TODAY + 100)))
+        db.execute(ReaderSql.UNDO_MARK, mapOf("at" to TODAY + 100))
+        assertEquals(1, db.execute(ReaderSql.MARK_ALL_READ, upTo + ("at" to TODAY + 101)))
+        assertEquals(mapOf(shown to TODAY + 101, held to null), readAts())
+        assertEquals(listOf(0), db.query(ReaderSql.HAS_UNREAD, upTo) { it.getInt(1) })
+    }
+
+    @Test
     fun `a card names the first added of the feeds that list it, and the counts are per feed`() {
         val a = feed("https://a.example/")
         val b = feed("https://b.example/")
@@ -96,11 +117,10 @@ class ReaderDatabaseSqlTest {
         db.insert("INSERT INTO entry (feedId, itemKey, articleId) VALUES (?, ?, ?)", listOf(a, "again", own))
 
         val row = db.query(ReaderSql.ARTICLE_ROWS, mapOf("ids" to listOf(shared))) { it.getLong("feedId") }.single()
-        val counts = db.query(ReaderSql.UNREAD_COUNTS) { it.long("feedId") to it.getInt("count") }.toMap()
 
         assertEquals(a, row)
         // All counts each unread article once, though two sources list one of them: 2, not 3.
-        assertEquals(mapOf(a to 2, b to 1, null to 2), counts)
+        assertEquals(mapOf(a to 2, b to 1, null to 2), counts())
     }
 
     @Test
@@ -114,7 +134,7 @@ class ReaderDatabaseSqlTest {
         entry(b, two)
         entry(a, earlier)
 
-        val marked = db.execute(ReaderSql.MARK_ALL_READ, mapOf("feedId" to a, "at" to TODAY + 100))
+        val marked = db.execute(ReaderSql.MARK_ALL_READ, mapOf("feedId" to a, "upTo" to ALL, "at" to TODAY + 100))
         db.execute(ReaderSql.SET_STATE, mapOf("id" to two, "readAt" to TODAY + 101, "sweptAt" to null))
         db.execute(ReaderSql.UNDO_MARK, mapOf("at" to TODAY + 100))
 
@@ -137,7 +157,7 @@ class ReaderDatabaseSqlTest {
         entry(b, other)
         fun markDay(feedId: Long?, at: Long) = db.execute(
             ReaderSql.MARK_DAY_READ,
-            mapOf("feedId" to feedId, "from" to TODAY, "to" to TODAY + DAY, "at" to at),
+            mapOf("feedId" to feedId, "from" to TODAY, "to" to TODAY + DAY, "upTo" to ALL, "at" to at),
         )
 
         assertEquals(2, markDay(a, TODAY + 100))
@@ -152,7 +172,10 @@ class ReaderDatabaseSqlTest {
             ),
             readAts(),
         )
-        val plan = db.plan(ReaderSql.MARK_DAY_READ, mapOf("feedId" to a, "from" to 0L, "to" to 1L, "at" to 2L))
+        val plan = db.plan(
+            ReaderSql.MARK_DAY_READ,
+            mapOf("feedId" to a, "from" to 0L, "to" to 1L, "upTo" to ALL, "at" to 2L),
+        )
         println("${ReaderSql.MARK_DAY_READ}\n  ${plan.joinToString("\n  ")}")
         assertTrue(plan.any { LIST_INDEX in it }) { "$plan" }
     }
@@ -166,7 +189,7 @@ class ReaderDatabaseSqlTest {
         db.execute("UPDATE article SET bigImage = 1 WHERE id = :id", mapOf("id" to big))
         listOf(unread, read, big).forEach { entry(a, it) }
 
-        val keys = db.query(ReaderSql.UNREAD_KEYS_OLDEST, mapOf("feedId" to null)) {
+        val keys = db.query(ReaderSql.UNREAD_KEYS_OLDEST, mapOf("feedId" to null, "upTo" to ALL)) {
             listOf(it.getLong("id"), it.getLong("read"), it.getLong("hasImage"), it.getLong("bigImage"))
         }
 
@@ -204,16 +227,16 @@ class ReaderDatabaseSqlTest {
         val archived = article("archived", published = 2, readAt = TODAY, sweptAt = TODAY + 1)
         entry(a, one)
         entry(b, archived)
-        fun hasUnread(feedId: Long?) = db.query(ReaderSql.HAS_UNREAD, mapOf("feedId" to feedId)) { it.getInt(1) == 1 }
-            .single()
+        fun hasUnread(feedId: Long?) =
+            db.query(ReaderSql.HAS_UNREAD, mapOf("feedId" to feedId, "upTo" to ALL)) { it.getInt(1) == 1 }.single()
 
         assertTrue(hasUnread(null))
         assertTrue(hasUnread(a))
         assertEquals(false, hasUnread(b))
-        db.execute(ReaderSql.MARK_ALL_READ, mapOf("feedId" to null, "at" to TODAY + 100))
+        db.execute(ReaderSql.MARK_ALL_READ, mapOf("feedId" to null, "upTo" to ALL, "at" to TODAY + 100))
         assertEquals(false, hasUnread(null))
         listOf(null, a).forEach { feedId ->
-            val plan = db.plan(ReaderSql.HAS_UNREAD, mapOf("feedId" to feedId))
+            val plan = db.plan(ReaderSql.HAS_UNREAD, mapOf("feedId" to feedId, "upTo" to ALL))
             println("${ReaderSql.HAS_UNREAD} [feedId=$feedId]\n  ${plan.joinToString("\n  ")}")
             assertTrue(plan.any { it.startsWith("SEARCH a USING") }) { "$plan" }
         }
@@ -252,8 +275,11 @@ class ReaderDatabaseSqlTest {
         db.insert("INSERT INTO entry (feedId, itemKey, articleId) VALUES (?, ?, ?)", listOf(feed, "k$article", article))
     }
 
-    private fun keys(sql: String, feedId: Long?, from: Long = 0, to: Long = 0): List<Long> =
-        db.query(sql, mapOf("feedId" to feedId, "from" to from, "to" to to)) { it.getLong("id") }
+    private fun keys(sql: String, feedId: Long?, from: Long = 0, to: Long = 0, upTo: Long = ALL): List<Long> =
+        db.query(sql, mapOf("feedId" to feedId, "from" to from, "to" to to, "upTo" to upTo)) { it.getLong("id") }
+
+    private fun counts(upTo: Long = ALL): Map<Long?, Int> =
+        db.query(ReaderSql.UNREAD_COUNTS, mapOf("upTo" to upTo)) { it.long("feedId") to it.getInt("count") }.toMap()
 
     private fun readAts(): Map<Long, Long?> =
         db.query("SELECT id, readAt FROM article") { it.getLong(1) to it.long("readAt") }.toMap()
@@ -261,6 +287,9 @@ class ReaderDatabaseSqlTest {
     private companion object {
 
         const val LIST_INDEX = "index_article_sweptAt_publishedAt_id_readAt_imageUrl_bigImage"
+
+        // No load holds anything back.
+        const val ALL = Long.MAX_VALUE
 
         const val TODAY = 1_000_000L
 

@@ -159,13 +159,12 @@ class JdbcLoadDao(private val db: ReaderSqlite) : ReaderLoadDao {
                 urlKey = it.getString("urlKey"),
                 articleId = it.long("articleId"),
                 absentSince = it.long("absentSince"),
-                readAt = it.long("readAt"),
             )
         }
 
     override suspend fun articlesByUrlKey(urlKeys: List<String>): List<UrlKeyArticle> =
         db.query(ReaderSql.ARTICLES_BY_URL_KEY, mapOf("urlKeys" to urlKeys)) {
-            UrlKeyArticle(it.getLong("id"), it.getString("urlKey"), it.long("readAt"))
+            UrlKeyArticle(it.getLong("id"), it.getString("urlKey"))
         }
 
     override suspend fun keyOnlyUrlKeys(urlKeys: List<String>): List<String> =
@@ -192,17 +191,23 @@ class JdbcLoadDao(private val db: ReaderSqlite) : ReaderLoadDao {
         }
     }
 
-    override suspend fun updateUnreadText(
+    override suspend fun updateText(
         id: Long,
+        feedId: Long,
+        url: String?,
+        urlKey: String?,
         title: String,
         summary: String?,
         imageUrl: String?,
         bigImageUrl: String?,
     ) {
         db.execute(
-            ReaderSql.UPDATE_UNREAD_TEXT,
+            ReaderSql.UPDATE_TEXT,
             mapOf(
                 "id" to id,
+                "feedId" to feedId,
+                "url" to url,
+                "urlKey" to urlKey,
                 "title" to title,
                 "summary" to summary,
                 "imageUrl" to imageUrl,
@@ -254,6 +259,10 @@ class JdbcLoadDao(private val db: ReaderSqlite) : ReaderLoadDao {
 
     override suspend fun deleteFeed(id: Long) {
         db.execute(ReaderSql.DELETE_FEED, mapOf("id" to id))
+    }
+
+    override suspend fun readAfresh(articleIds: List<Long>) {
+        db.execute(ReaderSql.READ_AFRESH, mapOf("articleIds" to articleIds))
     }
 
     override suspend fun orphanImages(ids: List<Long>): List<ArticleImage> =

@@ -100,13 +100,13 @@ class ReaderSession(
     override fun onScreen(block: suspend CoroutineScope.() -> Unit): Job? =
         synchronized(lock) { screen?.launch(block = block) }
 
-    fun requestIcon(owner: IconOwner) {
-        if (started) icons.request(owner)
-    }
+    // Not asked without a network: a failure keeps the icon from being asked for again for a day. False
+    // when it was not asked.
+    fun requestIcon(owner: IconOwner): Boolean = iconsAllowed().also { if (it) icons.request(owner) }
 
-    fun renewIcon(owner: IconOwner) {
-        if (started) icons.renew(owner)
-    }
+    fun renewIcon(owner: IconOwner): Boolean = iconsAllowed().also { if (it) icons.renew(owner) }
+
+    private fun iconsAllowed(): Boolean = started && network.online()
 }
 
 // One per activity instance, while the work it switches is the process's: only the stop of the last

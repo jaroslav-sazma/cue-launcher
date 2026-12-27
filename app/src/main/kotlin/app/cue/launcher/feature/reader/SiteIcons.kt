@@ -76,14 +76,14 @@ class SiteIcons(private val dao: ReaderDao, private val session: ReaderSession) 
             }
             asked.add(owner)
         }
-        if (ask) session.requestIcon(owner)
+        if (ask && !session.requestIcon(owner)) synchronized(asked) { asked.remove(owner) }
     }
 
     // A tab moved to another website: its new icon is read at once, whatever was asked this start.
     fun renew(owner: IconOwner) {
         synchronized(asked) { asked.add(owner) }
         decoded.remove(owner)
-        session.renewIcon(owner)
+        if (!session.renewIcon(owner)) synchronized(asked) { asked.remove(owner) }
     }
 
     private class Decoded(val stamp: Long?, val bitmap: ImageBitmap?, val bytes: Int)
@@ -121,9 +121,8 @@ internal fun SiteIcon(
     val initial = if (hasPicture) icons?.cached(owner, stamp) else null
     // One coroutine per icon: a scroll composes many. Asking again is a no-op within a start.
     val bitmap by produceState(initialValue = initial, owner, stamp, hasPicture) {
-        if (icons == null || owner == null) return@produceState
-        if (request) icons.request(owner)
-        if (hasPicture) value = icons.bitmap(owner, stamp)
+        if (request && owner != null) icons?.request(owner)
+        value = if (hasPicture) icons?.bitmap(owner, stamp) else null
     }
     val shape = RoundedCornerShape(Tokens.Reader.SITE_ICON_CORNER_PERCENT)
     // Favicons keep their own colours, so a hairline keeps a dark one apart from a dark ground and a

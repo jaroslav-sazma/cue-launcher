@@ -152,6 +152,9 @@ class SourceFinderTest {
         assertEquals(RootSniffer.Kind.FEED, RootSniffer.kind("<rdf:RDF xmlns:rdf=\"x\">".toByteArray(), "text/plain"))
         assertEquals(RootSniffer.Kind.HTML, RootSniffer.kind("<!DOCTYPE html><html>".toByteArray(), "application/xml"))
         assertEquals(RootSniffer.Kind.HTML, RootSniffer.kind("<!-- never closed".toByteArray(), "text/html"))
+        val bare = "<!doctype html><meta charset=utf-8><title>News</title>".toByteArray()
+        assertEquals(RootSniffer.Kind.HTML, RootSniffer.kind(bare, "text/html; charset=utf-8"))
+        assertEquals(RootSniffer.Kind.FEED, RootSniffer.kind("<rss>".toByteArray(), "text/html"))
         assertEquals(RootSniffer.Kind.OTHER, RootSniffer.kind("{}".toByteArray(), "application/json"))
     }
 

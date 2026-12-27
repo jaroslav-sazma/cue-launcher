@@ -51,6 +51,8 @@ data class NewEntry(val itemKey: String, val urlKey: String?, val target: Articl
 
 data class TextUpdate(
     val articleId: Long,
+    val url: String?,
+    val urlKey: String?,
     val title: String,
     val summary: String?,
     val imageUrl: String?,
@@ -63,7 +65,7 @@ data class FeedSnapshot(
     val entries: Map<String, EntryState>,
     // For the urlKeys of the document's new items: the article each names, the oldest when several do.
     val articlesByUrlKey: Map<String, UrlKeyArticle>,
-    // Those of the same urlKeys that only a key-only entry knows: an article read and gone.
+    // Those of the same urlKeys that only a key-only entry knows: an article that was here and is gone.
     val keyOnlyUrlKeys: Set<String>,
 )
 
@@ -88,6 +90,10 @@ object ReaderRules {
     const val OPEN_SKIP_MILLIS = 5L * 60 * 1000
 
     const val PULL_GUARD_MILLIS = 30L * 1000
+
+    // How long a load may hold its articles back to show them at once: one slow server would
+    // otherwise keep every other source's waiting.
+    const val REVEAL_MILLIS = 5L * 1000
 
     // The archive holds what was read today, by the phone's local time, decided when it is asked.
     fun startOfDay(now: Long, zone: ZoneId): Long =
@@ -124,20 +130,23 @@ object ReaderRules {
         feed.items.forEachIndexed { position, item ->
             val existing = snapshot.entries[item.key]
             if (existing != null) {
-                if (existing.articleId != null && existing.readAt == null) {
+                if (existing.articleId != null) {
                     updates.putIfAbsent(existing.articleId, textOf(existing.articleId, item))
                 }
                 return@forEachIndexed
             }
             val match = item.urlKey?.let(snapshot.articlesByUrlKey::get)
-            if (match != null && match.readAt == null) updates.putIfAbsent(match.id, textOf(match.id, item))
+            if (match != null) updates.putIfAbsent(match.id, textOf(match.id, item))
             val target = match?.let { ArticleTarget.Existing(it.id) }
                 ?: knownTarget(snapshot, item, position, newByUrlKey)
                 ?: ArticleTarget.New(newArticles.size).also {
                     item.urlKey?.let { key -> newByUrlKey[key] = newArticles.size }
                     newArticles.add(articleOf(item, now))
                 }
-            newEntries.add(NewEntry(item.key, item.urlKey, target))
+            // An item past the first twenty was never shown, so its address must not say it is gone: another
+            // source may list it among its own newest.
+            val shown = target != ArticleTarget.KeyOnly || item.urlKey in snapshot.keyOnlyUrlKeys
+            newEntries.add(NewEntry(item.key, item.urlKey.takeIf { shown }, target))
         }
         val known = snapshot.entries.values
         val absent = if (feed.complete) {
@@ -181,5 +190,5 @@ object ReaderRules {
     )
 
     private fun textOf(id: Long, item: ParsedItem) =
-        TextUpdate(id, item.title, item.summary, item.imageUrl, item.bigImageUrl)
+        TextUpdate(id, item.url, item.urlKey, item.title, item.summary, item.imageUrl, item.bigImageUrl)
 }

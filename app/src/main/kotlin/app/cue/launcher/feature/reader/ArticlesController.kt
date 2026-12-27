@@ -28,17 +28,19 @@ interface ArticleActions {
 @Stable
 @Suppress("TooManyFunctions")
 class ArticlesController(
-    private val repository: ReaderRepository,
-    private val session: ReaderSession,
+    private val graph: ReaderGraph,
     private val opener: ArticleOpener?,
     private val flash: FlashState,
     private val scope: CoroutineScope,
     private val resources: Resources,
 ) : ArticleActions {
 
+    private val repository: ReaderRepository get() = graph.repository
+
     override fun open(card: ArticleCardUi) {
         val link = card.link ?: return
         if (opener?.claim() == false) return
+        touched()
         scope.launch {
             flash.write { repository.markRead(card.id) }
             if (opener?.open(link) == false) flash.show(R.string.reader_no_browser, error = true)
@@ -46,6 +48,7 @@ class ArticlesController(
     }
 
     override fun toggleRead(card: ArticleCardUi) {
+        touched()
         scope.launch {
             val toggle = flash.write { repository.toggleRead(card.id) } ?: return@launch
             val read = toggle.before.readAt == null
@@ -79,6 +82,7 @@ class ArticlesController(
     }
 
     fun markDay(feedId: Long?, day: DayHeader) {
+        touched()
         scope.launch {
             val batch = flash.write { repository.markDayRead(feedId, day.from, day.to) } ?: return@launch
             if (batch.count > 0) offerUndo(resources.getString(R.string.reader_day_marked)) { repository.undo(batch) }
@@ -94,7 +98,13 @@ class ArticlesController(
         repository.setSortOrder(if (oldest) SortOrder.NEWEST_FIRST else SortOrder.OLDEST_FIRST)
     }
 
-    fun refresh(): Boolean = session.load(LoadKind.PULL)
+    fun refresh(): Boolean = graph.session.load(LoadKind.PULL)
+
+    // At the tap: the write, and the article opening over the list, take long enough for a load's
+    // articles to come in between.
+    private fun touched() {
+        graph.notices.touchedLoad = graph.loader.state.value.generation
+    }
 
     private fun offerUndo(message: String, undo: suspend () -> Unit) {
         flash.show(Flash(message, action = resources.getString(R.string.reader_undo))) { acted ->

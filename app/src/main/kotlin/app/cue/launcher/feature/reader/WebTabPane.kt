@@ -32,7 +32,7 @@ import app.cue.launcher.designsystem.MediumFilledButton
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun WebTabPane(web: WebTabController, ui: WebUi, modifier: Modifier = Modifier) {
-    BackHandler(enabled = ui.canGoBack) { web.goBack() }
+    BackHandler(enabled = ui.canGoBack || ui.overPage) { web.goBack() }
     // Registered later, so it comes first while a video is full screen.
     BackHandler(enabled = ui.fullscreen) { web.exitFullscreen() }
     val ground = MaterialTheme.colorScheme.scrim.toArgb()

@@ -13,6 +13,7 @@ import app.cue.launcher.designsystem.FlashState
 import app.cue.launcher.system.reader.ReaderWebViews
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -41,9 +42,9 @@ sealed interface TabNotice {
     data object Full : TabNotice
 }
 
-// A removal runs in the process's scope, on the main thread that WebView's calls need, so its website's
-// data is cleared even if the activity is rebuilt meanwhile, and only once its tab's WebView is gone,
-// so no page of it is left to write any.
+// A removal and an edit run in the process's scope, on the main thread that WebView's calls need, so
+// their website's data is cleared even if the sheet is closed or the activity rebuilt meanwhile, and
+// only once the tab's WebView is gone, so no page of it is left to write any.
 @Stable
 @Suppress("TooManyFunctions", "LongParameterList")
 class TabsController(
@@ -94,8 +95,8 @@ class TabsController(
         return result
     }
 
-    suspend fun edit(id: Long, name: String, input: String): TabEdit? {
-        val result = flash.write { graph.tabs.edit(id, name, input) } ?: return null
+    suspend fun edit(id: Long, name: String, input: String): TabEdit? = graph.scope.async(Dispatchers.Main) {
+        val result = flash.write { graph.tabs.edit(id, name, input) }
         val left = EditLeftovers.of(id, result)
         if (left != null) {
             graph.siteIcons.renew(IconOwner.Tab(id))
@@ -103,8 +104,8 @@ class TabsController(
                 SiteData.clearsOnEdit(left.page.url, left.address, left.others, graph.http::registrableDomain)
             }
         }
-        return result
-    }
+        result
+    }.await()
 
     fun remove(id: Long) {
         if (selection.selected() == id) selection.articles()

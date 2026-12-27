@@ -104,7 +104,7 @@ class OpmlHost(
         scope.launch {
             val title = resources.getString(R.string.reader_opml_title)
             val count = withContext(Dispatchers.IO) {
-                readable { resolver.openOutputStream(uri)?.use { transfer.export(it, title) } }
+                readable { resolver.openOutputStream(uri, "wt")?.use { transfer.export(it, title) } }
             }
             if (count == null) {
                 flash.show(R.string.reader_opml_unwritable, error = true)

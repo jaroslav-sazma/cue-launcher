@@ -5,7 +5,6 @@ import app.cue.launcher.data.reader.db.FeedStatus
 import app.cue.launcher.data.reader.db.PrefsEntity
 import app.cue.launcher.data.reader.db.StatusFilter
 import app.cue.launcher.data.reader.db.UnreadCount
-import app.cue.launcher.data.reader.load.LoadState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -17,7 +16,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
@@ -117,9 +115,9 @@ class ArticlesHeaderRulesTest {
     }
 
     @Test
-    fun `the counts start unknown, follow every write without a load, and draw an unchanged one once`() = runTest {
+    fun `the counts start unknown, follow every write, and draw an unchanged one once`() = runTest {
         val rows = MutableSharedFlow<List<UnreadCount>>()
-        val model = modelOf(rows, MutableStateFlow(LoadState()))
+        val model = modelOf(rows)
         assertNull(model.counts.value)
         val seen = ArrayList<UnreadCounts>()
         val job = launch { model.counts.filterNotNull().collect { seen += it } }
@@ -135,34 +133,6 @@ class ArticlesHeaderRulesTest {
         job.cancel()
 
         assertEquals(listOf(UnreadCounts(2, mapOf(1L to 2)), UnreadCounts(1, mapOf(1L to 1))), seen)
-    }
-
-    @Test
-    fun `while a load runs the counts change at most every 250 ms, the first change and the end at once`() = runTest {
-        val rows = MutableSharedFlow<List<UnreadCount>>()
-        val loads = MutableStateFlow(LoadState(running = true))
-        val model = modelOf(rows, loads)
-        val seen = ArrayList<Pair<Long, Int>>()
-        val job = launch { model.counts.filterNotNull().collect { seen += testScheduler.currentTime to it.all } }
-        runCurrent()
-        // Three hundred feeds' writes, one every 10 ms.
-        repeat(300) {
-            rows.emit(listOf(UnreadCount(null, it + 1)))
-            advanceTimeBy(10)
-        }
-        runCurrent()
-        loads.value = LoadState(running = false)
-        runCurrent()
-        rows.emit(listOf(UnreadCount(null, 1000)))
-        runCurrent()
-        job.cancel()
-
-        assertEquals(0L to 1, seen.first())
-        val during = seen.filter { it.second < 1000 }
-        assertTrue(during.size <= 3000 / 250 + 2) { "redrawn ${during.size} times: $during" }
-        during.zipWithNext().forEach { (a, b) -> assertTrue(b.first - a.first >= 250) { "$a then $b" } }
-        assertEquals(300, during.last().second)
-        assertEquals(1000, seen.last().second)
     }
 
     @Test
@@ -197,13 +167,10 @@ class ArticlesHeaderRulesTest {
     }
 
     // Not the test's backgroundScope: advanceUntilIdle leaves its work alone.
-    private fun TestScope.modelOf(
-        rows: Flow<List<UnreadCount>>,
-        loads: MutableStateFlow<LoadState>,
-    ): UnreadCountsModel {
+    private fun TestScope.modelOf(rows: Flow<List<UnreadCount>>): UnreadCountsModel {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val scope = CoroutineScope(SupervisorJob() + dispatcher).also(scopes::add)
-        return UnreadCountsModel(rows, loads, scope, dispatcher)
+        return UnreadCountsModel(rows, scope, dispatcher)
     }
 
     private val scopes = ArrayList<CoroutineScope>()

@@ -73,7 +73,9 @@ class ReaderSessionTest {
         scope,
     )
 
-    private val icons = IconFetcher(ReaderCalls { readerHttpClient("Cue/test") }, NoIcons, { it }, clock, scope)
+    private val iconStore = CountingIcons()
+
+    private val icons = IconFetcher(ReaderCalls { readerHttpClient("Cue/test") }, iconStore, { it }, clock, scope)
 
     private val session = ReaderSession(ScreenBoundClient(), loader, icons, { online }, scope)
 
@@ -159,6 +161,22 @@ class ReaderSessionTest {
         assertNotNull(sweptAt(read))
     }
 
+    @Test
+    fun `without a network no icon is asked for, and nothing is said about it`() = runBlocking {
+        session.start(load = false)
+        online = false
+        assertFalse(session.requestIcon(IconOwner.Feed(1)))
+        assertFalse(session.renewIcon(IconOwner.Tab(2)))
+        delay(SETTLE)
+        assertTrue(iconStore.asked.isEmpty())
+        assertEquals(0, session.offline.value)
+
+        online = true
+        assertTrue(session.requestIcon(IconOwner.Feed(1)))
+
+        withTimeout(TIMEOUT) { while (iconStore.asked.isEmpty()) delay(5) }
+    }
+
     private suspend fun finished(): LoadState = withTimeout(TIMEOUT) {
         loader.state.first { it.generation > 0 && !it.running }
     }
@@ -194,8 +212,14 @@ class ReaderSessionTest {
         movedTo = null,
     )
 
-    private object NoIcons : IconStore {
-        override suspend fun pageOf(owner: IconOwner): String? = null
+    // Knows no page, so a request gets no further than here.
+    private class CountingIcons : IconStore {
+        val asked: MutableList<IconOwner> = Collections.synchronizedList(ArrayList())
+
+        override suspend fun pageOf(owner: IconOwner): String? {
+            asked.add(owner)
+            return null
+        }
 
         override suspend fun iconOf(owner: IconOwner): IconEntity? = null
 

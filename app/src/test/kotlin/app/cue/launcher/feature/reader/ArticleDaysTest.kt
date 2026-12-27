@@ -2,7 +2,6 @@ package app.cue.launcher.feature.reader
 
 import app.cue.launcher.data.reader.db.ArticleKey
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -39,9 +38,8 @@ class ArticleDaysTest {
         assertEquals(2, layout.indexOf(3L))
         assertEquals(-1, layout.indexOf(9L))
         assertTrue(5L in layout)
-        assertEquals(1L, layout.minId)
-        assertNull(ArticleLayout.EMPTY.minId)
-        assertEquals(8, layout.itemCount)
+        assertEquals(5L, layout.newestId)
+        assertNull(ArticleLayout.EMPTY.newestId)
     }
 
     @Test
@@ -133,8 +131,7 @@ class ArticleDaysTest {
 
         assertEquals(listOf(0, 2), layout.days.indices.map(layout::headerItem))
         assertEquals(listOf(1, 3, 4), layout.ids.indices.map(layout::itemOf))
-        assertEquals(listOf(null, 0, null, 1, 2), (0 until layout.itemCount).map(layout::articleAt))
-        assertEquals(listOf(0, 0, 1, 1, 2), (0 until layout.itemCount).map(layout::articleFrom))
+        assertEquals(listOf(0, 0, 1, 1, 2), (0..4).map(layout::articleFrom))
         assertEquals(listOf(0, 1, 1), layout.ids.indices.map(layout::dayOf))
     }
 
@@ -177,12 +174,12 @@ class ArticleDaysTest {
     }
 
     @Test
-    fun `an empty list has no days and no items`() {
+    fun `an empty list has no days and no articles`() {
         val layout = ArticleLayout.of(emptyList(), now, prague, archive = false)
 
-        assertEquals(0, layout.itemCount)
-        assertNull(layout.articleAt(0))
-        assertFalse(layout.days.isNotEmpty())
+        assertEquals(0, layout.ids.size)
+        assertEquals(0, layout.articleFrom(0))
+        assertTrue(layout.days.isEmpty())
     }
 
     private fun at(year: Int, month: Int, day: Int, hour: Int, minute: Int): Long =

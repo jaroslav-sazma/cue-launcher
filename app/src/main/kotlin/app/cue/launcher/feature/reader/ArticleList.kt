@@ -8,7 +8,6 @@ import app.cue.launcher.data.reader.db.FeedEntity
 import app.cue.launcher.data.reader.db.PrefsEntity
 import app.cue.launcher.data.reader.db.StatusFilter
 import app.cue.launcher.data.reader.db.TabEntity
-import app.cue.launcher.data.reader.load.LoadState
 import app.cue.launcher.data.reader.load.ReaderClock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -69,6 +68,11 @@ data class ArticleListUi(
 ) {
 
     val ids: LongArray get() = layout.ids
+
+    val key: ListKey get() = ListKey.of(prefs)
+
+    // The same list with the cards the next one brings, which waits for it to rest.
+    fun withCards(next: ArticleListUi): ArticleListUi = copy(cards = cards + next.cards)
 
     fun headerOnly(): ArticleListUi = EMPTY.copy(prefs = prefs, hasSources = hasSources)
 
@@ -174,7 +178,7 @@ object ArticleWindow {
     }
 }
 
-// Room answers every write with the whole list again, so a load of three hundred feeds would draw it
+// Room answers every write with every source again, so a load of three hundred feeds would draw them
 // three hundred times. While the state says busy, the latest value goes at most once per period, the
 // first one at once, and the end of the busy spell lets the waiting one through at once.
 fun <T, S> Flow<T>.batchedWhile(state: StateFlow<S>, busy: (S) -> Boolean, periodMillis: Long): Flow<T> =
@@ -186,7 +190,6 @@ fun <T, S> Flow<T>.batchedWhile(state: StateFlow<S>, busy: (S) -> Boolean, perio
 class ArticleListModel(
     private val source: ArticleSource,
     private val sourceItems: Flow<List<SourceItem>?>,
-    private val loads: StateFlow<LoadState>,
     private val clock: ReaderClock,
     scope: CoroutineScope,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -218,7 +221,6 @@ class ArticleListModel(
     private fun listIn(scope: CoroutineScope, prefs: PrefsEntity): Flow<ArticleListUi> = flow {
         val ticks = AtomicInteger()
         val keys = source.keys(prefs)
-            .batchedWhile(loads, { it.running }, BATCH_MILLIS)
             .map { Ticked(ticks.incrementAndGet(), it) }
             .stateIn(scope, SharingStarted.Eagerly, null)
         // A return to the same list keeps what it showed rather than shrinking to the first screen.

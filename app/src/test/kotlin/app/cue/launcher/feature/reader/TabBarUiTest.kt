@@ -4,7 +4,6 @@ import app.cue.launcher.data.reader.db.TabEntity
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 // The resource reader_spoken_pair, as both languages have it.
@@ -82,23 +81,6 @@ class TabBarUiTest {
         assertNull(TabBarUi.of(tabs, 9).selected)
         assertNull(TabBarUi.of(tabs, null).selected)
         assertNull(TabBarUi.of(emptyList(), 2).selected)
-    }
-
-    @Test
-    fun `a tab just added stays selected until its list comes, and one that went falls back`() {
-        val gone = GoneTabs()
-        val added = TabEntity(id = 9, url = "https://added.example/", position = 3)
-
-        assertFalse(gone.gone(tabs, 4))
-        assertFalse(gone.gone(tabs, 9))
-        assertFalse(gone.gone(tabs + added, 9))
-        assertTrue(gone.gone(tabs, 9))
-        assertFalse(gone.gone(tabs, null))
-    }
-
-    @Test
-    fun `a tab missing from the first list after a restore is gone`() {
-        assertTrue(GoneTabs().gone(tabs, 9))
     }
 
     @Test

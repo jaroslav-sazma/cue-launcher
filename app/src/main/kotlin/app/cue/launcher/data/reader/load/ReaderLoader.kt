@@ -9,12 +9,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -27,10 +29,12 @@ data class LoadState(
     val failed: Int = 0,
     // Every feed that was tried failed to reach its server: most likely no connection at all.
     val unreachable: Boolean = false,
-    val added: Set<Long> = emptySet(),
-    // The newest article as the load began: whatever is in a list at or below it was there before.
-    val before: Long = 0,
-    // Rises with every load, so a list can tell this load's additions from the last one's.
+    val added: Int = 0,
+    // The load's articles are held back, to be shown at once.
+    val waiting: Boolean = false,
+    // The newest article any list or count may show. The feeds are stored as they answer, so a stop
+    // loses none; what is above this only waits.
+    val shownUpTo: Long = Long.MAX_VALUE,
     val generation: Int = 0,
 )
 
@@ -46,6 +50,7 @@ fun interface ImageEviction {
 // it is not only waits for the next start, and a stop cancels the running one. A feed it did not reach
 // is no error and is fetched next time, first. Concurrency is the HTTP client's dispatcher's: every
 // feed's call is queued at once, longest waiting first, and the dispatcher lets six run, two per host.
+@Suppress("LongParameterList")
 class ReaderLoader(
     private val dao: ReaderLoadDao,
     private val store: ReaderStore,
@@ -53,6 +58,7 @@ class ReaderLoader(
     private val clock: ReaderClock,
     private val images: ImageEviction,
     private val scope: CoroutineScope,
+    private val revealMillis: Long = ReaderRules.REVEAL_MILLIS,
 ) {
 
     private val mutableState = MutableStateFlow(LoadState())
@@ -102,6 +108,12 @@ class ReaderLoader(
         started && !live
     }
 
+    // A source added while slow feeds still run past the reveal is shown now, not at the load's end.
+    suspend fun showAdded() {
+        val newest = dao.newestArticleId()
+        mutableState.update { if (it.running && !it.waiting) it.copy(shownUpTo = newest) else it }
+    }
+
     private fun start(kind: LoadKind) {
         // A stop's cancellation may still be winding the last load down; this one waits for it, so
         // the two never write the state at once.
@@ -136,14 +148,27 @@ class ReaderLoader(
         val now = clock.now()
         if (kind != LoadKind.IMPORT) images.evict(store.sweep(now, clock.zone()))
         val due = ReaderRules.due(dao.feeds(), kind, now)
-        val before = dao.newestArticleId()
+        val newest = dao.newestArticleId()
         val generation = mutableState.updateAndGet {
-            LoadState(running = true, kind = kind, total = due.size, before = before, generation = it.generation + 1)
+            LoadState(
+                running = true,
+                kind = kind,
+                total = due.size,
+                waiting = true,
+                shownUpTo = newest,
+                generation = it.generation + 1,
+            )
         }.generation
         val unreachable = AtomicInteger()
         try {
             coroutineScope {
-                due.forEach { feed ->
+                // Shows what has come by then, once; what comes later is shown at the load's end.
+                val reveal = launch {
+                    delay(revealMillis)
+                    val upTo = dao.newestArticleId()
+                    updateOwn(generation) { it.copy(waiting = false, shownUpTo = upTo) }
+                }
+                due.map { feed ->
                     // Undispatched, so each call is queued in this order before the next is made.
                     launch(start = CoroutineStart.UNDISPATCHED) {
                         val outcome = feeds.fetch(requestOf(feed), clock.now())
@@ -157,15 +182,21 @@ class ReaderLoader(
                             state.copy(
                                 done = state.done + 1,
                                 failed = state.failed + if (failed) 1 else 0,
-                                added = state.added + result.addedArticles,
+                                added = state.added + result.addedArticles.size,
                             )
                         }
                     }
-                }
+                }.joinAll()
+                reveal.cancel()
             }
         } finally {
             updateOwn(generation) {
-                it.copy(running = false, unreachable = it.done > 0 && unreachable.get() == it.done)
+                it.copy(
+                    running = false,
+                    waiting = false,
+                    shownUpTo = Long.MAX_VALUE,
+                    unreachable = it.done > 0 && unreachable.get() == it.done,
+                )
             }
         }
     }

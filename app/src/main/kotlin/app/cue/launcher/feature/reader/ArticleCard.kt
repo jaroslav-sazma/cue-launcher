@@ -92,8 +92,8 @@ internal fun ArticleItem(
     }
 }
 
-// The cards a finger or a menu holds: a swipe with its spring back, or an open menu. The list's jump to
-// its top waits for them as for a scroll, since it would take the card from under the finger.
+// The cards a finger or a menu holds: a swipe with its spring back, or an open menu. A list of other
+// articles waits for them as for a scroll, since it could take the card from under the finger.
 @Stable
 internal class HeldCards {
     private var count by mutableIntStateOf(0)

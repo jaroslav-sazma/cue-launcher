@@ -25,12 +25,16 @@ data class RecordResult(val addedArticles: List<Long>, val removedImages: List<S
 }
 
 // Inside a transaction the caller holds: the source, and the articles no other source lists. The
-// images of those articles are returned, to leave the cache with them.
+// images of those articles are returned, to leave the cache with them. A source that shared some of the
+// removed one's articles is read whole at its next load, as they may be its own now (UPDATE_TEXT).
 suspend fun ReaderLoadDao.removeFeed(feedId: Long): List<String> {
     val articles = articleIdsOf(feedId).distinct()
     deleteFeed(feedId)
     val images = articles.chunked(ReaderStore.CHUNK).flatMap { orphanImages(it) }.flatMap { it.urls }
-    articles.chunked(ReaderStore.CHUNK).forEach { deleteOrphans(it) }
+    articles.chunked(ReaderStore.CHUNK).forEach {
+        deleteOrphans(it)
+        readAfresh(it)
+    }
     return images
 }
 
@@ -123,27 +127,25 @@ class ReaderStore(
     private suspend fun fresh(feed: FeedEntity, outcome: FetchOutcome.Fresh, now: Long): RecordResult {
         val parsed = outcome.feed
         val plan = ReaderRules.plan(snapshotOf(feed, parsed), parsed, now)
-        val ids = if (plan.newArticles.isEmpty()) {
-            emptyList()
-        } else {
-            plan.newArticles.chunked(CHUNK).flatMap { batch ->
-                dao.insertArticles(
-                    batch.map {
-                        ArticleEntity(
-                            url = it.url,
-                            urlKey = it.urlKey,
-                            title = it.title,
-                            summary = it.summary,
-                            imageUrl = it.imageUrl,
-                            publishedAt = it.publishedAt,
-                            firstSeenAt = now,
-                            bigImageUrl = it.bigImageUrl,
-                            bigImage = it.bigImageUrl != null,
-                        )
-                    },
-                )
-            }
-        }
+        // The document's items are newest first and the lists take the higher id of an equal time for the
+        // newer one, so the last item goes in first.
+        val ids = plan.newArticles.asReversed().chunked(CHUNK).flatMap { batch ->
+            dao.insertArticles(
+                batch.map {
+                    ArticleEntity(
+                        url = it.url,
+                        urlKey = it.urlKey,
+                        title = it.title,
+                        summary = it.summary,
+                        imageUrl = it.imageUrl,
+                        publishedAt = it.publishedAt,
+                        firstSeenAt = now,
+                        bigImageUrl = it.bigImageUrl,
+                        bigImage = it.bigImageUrl != null,
+                    )
+                },
+            )
+        }.asReversed()
         val entries = plan.newEntries.map { entry ->
             val articleId = when (val target = entry.target) {
                 is ArticleTarget.New -> ids[target.index]
@@ -154,7 +156,16 @@ class ReaderStore(
         }
         entries.chunked(CHUNK).forEach { dao.insertEntries(it) }
         plan.textUpdates.forEach {
-            dao.updateUnreadText(it.articleId, it.title, it.summary, it.imageUrl, it.bigImageUrl)
+            dao.updateText(
+                id = it.articleId,
+                feedId = feed.id,
+                url = it.url,
+                urlKey = it.urlKey,
+                title = it.title,
+                summary = it.summary,
+                imageUrl = it.imageUrl,
+                bigImageUrl = it.bigImageUrl,
+            )
         }
         plan.markAbsent.chunked(CHUNK).forEach { dao.markAbsent(feed.id, it, now) }
         plan.markPresent.chunked(CHUNK).forEach { dao.markPresent(feed.id, it) }

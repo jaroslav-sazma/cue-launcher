@@ -2,6 +2,9 @@ package app.cue.launcher.feature.reader
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.room.Room
@@ -18,6 +21,8 @@ import app.cue.launcher.data.reader.feed.ImageSlots
 import app.cue.launcher.data.reader.icons.IconFetcher
 import app.cue.launcher.data.reader.icons.RoomIconStore
 import app.cue.launcher.data.reader.load.ImageEviction
+import app.cue.launcher.data.reader.load.LoadKind
+import app.cue.launcher.data.reader.load.LoadState
 import app.cue.launcher.data.reader.load.ReaderClock
 import app.cue.launcher.data.reader.load.ReaderLoader
 import app.cue.launcher.data.reader.load.ReaderStore
@@ -180,19 +185,15 @@ interface ReaderGraph {
     @SingleIn(ReaderScope::class)
     fun provideArticles(
         repository: ReaderRepository,
-        loader: ReaderLoader,
         sourceItems: SourceItemsModel,
         clock: ReaderClock,
         scope: CoroutineScope,
-    ): ArticleListModel = ArticleListModel(repository, sourceItems.items, loader.state, clock, scope)
+    ): ArticleListModel = ArticleListModel(repository, sourceItems.items, clock, scope)
 
     @Provides
     @SingleIn(ReaderScope::class)
-    fun provideUnreadCounts(
-        repository: ReaderRepository,
-        loader: ReaderLoader,
-        scope: CoroutineScope,
-    ): UnreadCountsModel = UnreadCountsModel(repository.unreadCounts, loader.state, scope)
+    fun provideUnreadCounts(repository: ReaderRepository, scope: CoroutineScope): UnreadCountsModel =
+        UnreadCountsModel(repository.unreadCounts, scope)
 
     @Provides
     @SingleIn(ReaderScope::class)
@@ -253,7 +254,8 @@ interface ReaderGraph {
         store: ReaderStore,
         clock: ReaderClock,
         images: ImageEviction,
-    ): ReaderRepository = ReaderRepository(dao, store, clock, images)
+        loader: ReaderLoader,
+    ): ReaderRepository = ReaderRepository(dao, store, clock, images, loader.state)
 
     @Provides
     @SingleIn(ReaderScope::class)
@@ -290,8 +292,8 @@ interface ReaderGraph {
     }
 }
 
-// What was told once per process: which load's outcome and which offline attempt the screen showed, and
-// which load's new articles took the list to its top (LoadTop), so a rebuilt activity does not again.
+// What the user was told and has done since the process began, so a rebuilt activity does not tell it, or
+// move the list, again.
 class ReaderNotices {
 
     @Volatile
@@ -300,8 +302,21 @@ class ReaderNotices {
     @Volatile
     var toldOffline = 0
 
+    // The last load during or after which the list was scrolled or left, a card held or an article
+    // opened or marked.
     @Volatile
-    var toppedLoad = 0
+    var touchedLoad = 0
+
+    // The newest article not counted as new any more. It only rises.
+    var seenUpTo by mutableStateOf<Long?>(null)
+        private set
+
+    fun seen(newest: Long?) {
+        if (newest != null && newest > (seenUpTo ?: Long.MIN_VALUE)) seenUpTo = newest
+    }
+
+    fun opensWithNew(load: LoadState, list: ArticleLayout): Boolean =
+        load.kind == LoadKind.OPEN && load.generation != touchedLoad && NewArticles.any(list, seenUpTo)
 }
 
 // One graph per process, for every instance of the screen and the backup's bridge alike.

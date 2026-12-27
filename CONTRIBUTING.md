@@ -353,7 +353,7 @@ each module's `src/test/`. The log tag is what `adb logcat -s <tag>` follows.
 | Mac bridge, phone side | `system/bridge/`, `data/bridge/`, `feature/settings/bridge/` | `BridgeCompanionService`, `BridgeComponentGate` | `SessionLoopbackTest`, `BridgeSpecParityTest`, `MirrorFilterVectorsTest` | `CueBridge` |
 | Vault | `:engine`'s `engine/safe/`, `system/safe/`, `data/safe/`, `feature/settings/safe/` | `SafeVault`, `SafeDocumentsProvider`, `VaultReader` | `VaultVectorsTest`, `SafeVaultTest` | `CueSafe` |
 | Watch, phone side | `system/watch/`, `feature/settings/watch/`; the rules in `:engine` (`WatchSupport.kt`, `WatchQueue.kt`) | `WatchPublisher`, `WatchMirror`, `WatchLinkService`, `WatchWakes` | `WatchQueueTest`, `WatchSupportTest`, `WatchPublisherTest`, `WatchHaStatesTest` | `CueWatch`, `CueWatchPeers` |
-| Reader | `feature/reader/`, `data/reader/`, `system/reader/`; the backup model and address rule in `:engine`'s `data.reader` and `ReaderCheck.kt`; `Tokens.Reader` in `:designsystem` | `ReaderActivity`, `ReaderLink`, `ReaderConfigProvider`, `ReaderLoader`, `FeedParser`, `ArticleListModel`, `ArticleLayout`, `ListAnchor`, `ImageSizes`, `WebTabController`, `ReaderProcessExit` | `ReaderProcessBoundaryTest`, `ReaderStoreTest`, `FeedParserTest`, `ArticleDaysTest`, `ArticleListRulesTest`, `WebRulesTest`, `ReaderBridgeCallsTest`, `ReaderConfigFormatTest`, `ReaderSessionTest`, `ReaderExitPolicyTest` | `CueReader`, `CueReaderSeed` (the benchmark builds' seed), `CueBackupProbe` (the debug builds' export probe) |
+| Reader | `feature/reader/`, `data/reader/`, `system/reader/`; the backup model and address rule in `:engine`'s `data.reader` and `ReaderCheck.kt`; `Tokens.Reader` in `:designsystem` | `ReaderActivity`, `ReaderLink`, `ReaderConfigProvider`, `ReaderLoader`, `FeedParser`, `ArticleListModel`, `ArticleLayout`, `ListMove`, `ListPlacement`, `ImageSizes`, `WebTabController`, `ReaderProcessExit` | `ReaderProcessBoundaryTest`, `ReaderStoreTest`, `FeedParserTest`, `ArticleDaysTest`, `ArticleListRulesTest`, `WebRulesTest`, `ReaderBridgeCallsTest`, `ReaderConfigFormatTest`, `ReaderSessionTest`, `ReaderExitPolicyTest` | `CueReader`, `CueReaderSeed` (the benchmark builds' seed), `CueBackupProbe` (the debug builds' export probe) |
 | Phone↔watch protocol | `:wearcontract` | `WearProtocol`, `WearPaths`, `WatchContent` | `WatchContentTest` | — |
 | Remembering the place | `:wearcontract`'s `PlaceFix.kt`, `system/PlaceReader.kt`, `feature/home/PlaceSearchBanner.kt`, the watch's `place/` | `FixSearch`, `searchFix`, `PlaceReader`, `WatchLocator`, `PlaceSession` | `PlaceFixTest`, `PlaceSessionTest` | `CueWatchPlace` |
 | Watch app | `:watch` — `datalayer/`, `widget/`, `stack/`, `tap/`, `place/`, `home/`; the content's comparisons in `:wearcontract`'s `WatchShown.kt` | `WatchListenerService`, `CueWidget`, `TapSession`, `PlaceActivity`, `StartGate`, `HomeModel`, `LiveFollow` | `HostScheduleTest`, `StackModelTest`, `StartGateTest`, `LiveFollowTest`, `PhoneTapsTest`, `GlyphIndexTest`, `WatchShownTest` | `CueWatchLink`, `CueWatchTap`, `CueWatchHa`, `CueWatchPlace`, `CueWidget` |
@@ -2079,65 +2079,67 @@ traps:
 
 `ArticleListModel` (`ArticleList.kt`) builds what Articles shows off the main thread: the first
 screen from its own rows, then the whole list from the keys of every article (id, time, read,
-picture, big picture), batched to one emission per 250 ms while a loading runs (`batchedWhile`),
-with the rows of only a window of 40-article chunks around the screen (`ArticleWindow`).
-`ArticleLayout.of` (`ArticleDays.kt`) groups the keys by the local day of `publishedAt` — an article
-without a date stores there the time it was first seen — gives each day its header and bounds and
-each article its segment shape and kind (`TEXT`, `IMAGE`, `BIG`), and maps articles to the lazy
-list's items and back. It also holds the ids as a `LongArray` with an index from id to position
-(`ArticleLayout.indexOf`, an `androidx.collection` `LongIntMap`) and the lowest id, so the anchor,
-the *N new* pill and a restore find an article without walking the list on the main thread. Today
-and Yesterday are decided whenever the layout is built; there is no timer for midnight. The chips'
-unread counts are one query, `UNREAD_COUNTS`, observed by `UnreadCountsModel` with the same
-batching, and the chips' rules (twelve sources, then *More*, the source picked from it pinned after
-*All*) are the pure `SourceChipRules`.
+picture, big picture), with the rows of only a window of 40-article chunks around the screen
+(`ArticleWindow`). `ArticleLayout.of` (`ArticleDays.kt`) groups the keys by the local day of
+`publishedAt` — an article without a date stores there the time it was first seen — gives each day
+its header and bounds and each article its segment shape and kind (`TEXT`, `IMAGE`, `BIG`), and maps
+articles to the lazy list's items and back. It also holds the ids as a `LongArray` with an index
+from id to position (`ArticleLayout.indexOf`, an `androidx.collection` `LongIntMap`) and the highest
+id, so the anchor, the *N new* pill and a restore find an article without walking the list on the
+main thread. Today and Yesterday are decided whenever the layout is built; there is no timer for
+midnight. The chips' unread counts are one query, `UNREAD_COUNTS`, observed by `UnreadCountsModel`,
+and the chips' rules (twelve sources, then *More*, the source picked from it pinned after *All*) are
+the pure `SourceChipRules`.
 
-- **The anchor and the day headers.** The day headers are items of their own in the `LazyColumn`, so
-  an article's index is not its item's: `ArticleLayout` maps between the two, and everything that
-  keeps the list in place — `ListAnchor`, `requestScrollToItem`, `ArticleWindow`, the *N new* pill,
-  the restore after a process death — goes through it. The anchor is always an article:
-  `ListAnchor.placeOf` takes the first article whose bottom is below the stuck header, with its own
-  offset, which may be negative. The list has no top `contentPadding`, so the header sticks to the
-  very top and the offset counts from zero, and the window starts at the first article in its own
-  place, not at the stuck header, whose day may have begun far above. A requested scroll reaches
-  `layoutInfo` only with the next measure, so `RequestedPlace` stands in for the list's place until
-  then. A new width (a rotation) keeps the lazy list's first item and its pixel offset while the
-  cards change height, so the saved article is put back under the stuck header instead
-  (`ListAnchor.resizedPlace`).
+The sort is only the query's `ORDER BY`: item 0 is the top of every list, in either order. What
+moves the list is `ListMove` (`ArticleListRules.kt`), a pure function, and `ListPlacement` is the
+one place that carries it out.
+
+- **A load's articles are shown at once.** `ReaderLoader` stores each feed as it answers, so a stop
+  loses nothing, but `LoadState.shownUpTo` holds the new articles back: every query of a list, a
+  count or a mark takes it as `:upTo`, the highest article id it may touch, since ids only rise. It
+  is let go at the load's end, or after 5 s (`ReaderRules.REVEAL_MILLIS`) up to what has come by
+  then, with the rest at the end — two redraws at most for the new articles, however many the feeds.
+  A query that leaves `:upTo` out would bring the feed-by-feed jumping back, and a mark without it
+  would read articles nobody has seen. Articles over a feed's cap still go as that feed is stored,
+  and a source added during a load shows nothing until the reveal; one added after it, while slow
+  feeds still run, is shown at once (`ReaderLoader.showAdded`).
+- **A new list is placed in the frame that first shows it.** It goes to its top when it is another
+  list — another source, view or sort (`ListKey`) — or when the reader was opened, the load brought
+  new articles and the list was not touched since that load began (`ReaderNotices.opensWithNew`).
+  Touched is scrolled, a card held, an article opened or marked, a day marked, or the list left for
+  Sources or a website tab: the way back from there is no opening. An article counts from its tap
+  (`ArticlesController.touched`), not from the reader's stop: new articles can come in the half a
+  second between them. Otherwise it does not move: at its very top it stays there, elsewhere the
+  article in sight keeps its place. The only wait is `ListMove.waits`: while a finger or a fling
+  moves the list, or a card is held (`HeldCards`), a list of other articles waits for the rest,
+  since a requested scroll would stop the fling and take the card from under the finger. Nothing is
+  remembered from before the wait: what to do is decided when the list is placed, so a scroll's end
+  never makes a jump of its own.
+- **The anchor is an article, never a day's header.** The day headers are items of their own in the
+  `LazyColumn`, so an article's index is not its item's: `ArticleLayout` maps between the two.
+  `ListAnchor.anchorOf` takes the first article the stuck header leaves in sight, with its own
+  offset, which may be negative; the list has no top `contentPadding`, so the header sticks to the
+  very top and the offset counts from zero. The list keeps the place itself, because the lazy list
+  follows its first item by key only within about a hundred items of the old index (foundation
+  1.13.1); where the article's item has not moved, it is left to that key, which also keeps the
+  cards' animations. A new list and a requested scroll reach `layoutInfo` only with the next
+  measure, so until then it is `stale` and nothing is read from it. A new width (a rotation) keeps
+  the lazy list's first item and its pixel offset while the cards change height, so the saved
+  article is put back under the stuck header instead (`ListAnchor.resizedPlace`).
 - **A restore finds its article.** A restore after a process death takes the first screen when the
   saved article is in it, otherwise waits for the whole list, and finds the article by id, or the
   first after its time when a new process swept it away (`ListAnchor.restoredArticle`); until then
-  only the header shows. The place belongs to the list it was saved in, its sort, view and source
-  (`ListKey`), which `SavedAnchor` saves with it: any switch of lists forgets it, Back from *Read
-  today* too, and another list restores nothing. The article's neighbours are placeholders until its
-  window comes, and one above it that grows into its card would push it down, so each list pins the
-  article again up to the one that brings its card (`SavedAnchor.pinsRestored`), and no longer once
-  the user has scrolled it out of sight.
-- **A list that comes during a scroll** is left to the lazy list's own keys (`ListFollow`), since a
-  requested scroll would stop the fling and reset the cards' item animations — but only where those
-  keys hold: the lazy list follows its first item by key only within about a hundred items of the
-  old index (foundation 1.13.1), so a batch of more than 90 above the anchor, or articles that come
-  in under a day's header that is the first item, place the list anyway
-  (`ListFollow.whileScrolling`): the fling stops, the content does not jump. Should the lazy list
-  still lose its key, none of the cards in sight before is in sight after the measure, and the
-  scroll's end moves the list by the anchor's shift (`RequestedPlace.settled`). A restore and a
-  switch of lists always place it; a load's new articles wait for the scroll's end. The *N new* pill
-  decides whether to count once it has a list: after a process death the load begins before the list
-  is there, so the first list decides (`NewArticles.onList`).
-- **A load's new articles start the list at its top.** Once per load (`LoadState.generation`), the
-  first list that holds any of its `added` articles goes to item 0 at offset 0, in either order
-  (`LoadTop.BRINGS`), and from then until the next load a list still at the very top stays there
-  (`LoadTop.STAYS`), since the load's last batch may come after it has ended and nothing else puts
-  articles above the top — the anchor alone would keep the old first article and hide the newer ones
-  above the screen. A list at the top whose first item stays first is left to the lazy list's key,
-  so the cards coming in keep their animations, and a requested scroll not yet measured counts as
-  the top only when it leads there (`ListTop`). During a drag or a fling the jump waits for the
-  scroll's end, and so it does while a card is swiped, springs back or holds its open menu
-  (`HeldCards`, `ListFollow.WAIT`), since the jump would take the card from under the finger;
-  articles the load's state names only after their list came are caught at that rest too
-  (`RequestedPlace.rested`). The load that last did it is kept per process
-  (`ReaderNotices.toppedLoad`), so a rebuilt activity does not jump again, while a new process first
-  restores its place and goes up with its start's load.
+  only the header shows. The place belongs to the list it was saved in, its `ListKey`, which
+  `SavedAnchor` saves with it: another list restores nothing. A list whose cards around the place
+  are not read yet is not shown before they are, so no placeholder grows into its card above the
+  article.
+- **The *N new* pill** counts the articles above `ReaderNotices.seenUpTo`, an id that only rises: to
+  the newest article whenever the list rests at its very top, on the pill's tap and on its ✕. It is
+  kept per process, so a rebuilt activity counts on, and the first whole list sets it, so a new
+  process does not count what it restored. The tap goes to item 0 through
+  `ArticlesHeaderState.toTop`, which expands the large bar too: a scroll the app makes passes no
+  nested scroll.
 - **Placeholders take their height from their kind** (`placeholderTextHeight`,
   `placeholderBigTextHeight` and the picture's `BIG_IMAGE_RATIO`), since a big card is taller than a
   row; otherwise the list jumps when the rows come.
@@ -2188,8 +2190,8 @@ Compose traps of the reader's screens:
   off its rest would keep a dragged card's outer corners and the colour under it
   (`CardSwipe.dragged`, `side`).
 - `LazyListState.layoutInfo.visibleItemsInfo` does not emit while the list scrolls without other
-  items coming into view, so the saved anchor reads the place through `snapshotFlow` on
-  `RequestedPlace.current`, and an empty first frame after a restore must not overwrite it.
+  items coming into view, so the saved anchor reads the place through `snapshotFlow` on `layoutInfo`
+  itself, and an empty first frame after a restore must not overwrite it.
 - The large top bar's nested scroll sits on the `LazyColumn` inside `PullToRefreshBox`, so the rest
   of a pull at the top first expands the bar and only then refreshes. The bar's expanded height is
   fixed, so `largeBarExpandedHeight` grows it by as much as the title and subtitle grow at a large
@@ -2259,7 +2261,7 @@ like the bridge's fixtures and in `forbiddenInRelease`. The probe's commands, gi
 | `webdata`, `cookies` | the WebView's data and cache sizes; the cookie store's count for the given addresses |
 | `webview`, `webview-warm` | the first WebView's cost in a fresh process, with the features and the HTTP cache's default quota |
 | `renderer` | ends the open tab's renderer as a crash would |
-| `load-watch` | follows the loadings for `--el millis` and logs their times, counts and redraws |
+| `load-watch` | follows the loadings for `--el millis` and logs their times, counts and redraws, a second after each end, when its articles are in the list |
 | `undo-mark` | makes the newest read stamp unread again, as *Undo* would, from Read today too |
 | `forget-newest` | forgets the newest `--el millis` articles of the given sources with their keys and validators, so the next pull brings them back as new — the way to the *N new* pill on the emulator |
 | `pictures`, `big-flags` | per source, the unread articles with a picture, a declared big one, a measured size and a big card, and the sizes waiting for the next loading; turns every big card off, or back on with `--ez keep true` |

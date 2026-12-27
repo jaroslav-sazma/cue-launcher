@@ -48,8 +48,18 @@ interface ReaderLoadDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertEntries(entries: List<EntryEntity>)
 
-    @Query(ReaderSql.UPDATE_UNREAD_TEXT)
-    suspend fun updateUnreadText(id: Long, title: String, summary: String?, imageUrl: String?, bigImageUrl: String?)
+    @Suppress("LongParameterList")
+    @Query(ReaderSql.UPDATE_TEXT)
+    suspend fun updateText(
+        id: Long,
+        feedId: Long,
+        url: String?,
+        urlKey: String?,
+        title: String,
+        summary: String?,
+        imageUrl: String?,
+        bigImageUrl: String?,
+    )
 
     @Query(ReaderSql.MARK_ABSENT)
     suspend fun markAbsent(feedId: Long, itemKeys: List<String>, now: Long)
@@ -87,6 +97,9 @@ interface ReaderLoadDao {
     @Query(ReaderSql.DELETE_FEED)
     suspend fun deleteFeed(id: Long)
 
+    @Query(ReaderSql.READ_AFRESH)
+    suspend fun readAfresh(articleIds: List<Long>)
+
     @Query(ReaderSql.ORPHAN_IMAGES)
     suspend fun orphanImages(ids: List<Long>): List<ArticleImage>
 
@@ -102,37 +115,37 @@ interface ReaderDao : ReaderLoadDao, ReaderTabDao {
     fun observeFeeds(): Flow<List<FeedEntity>>
 
     @Query(ReaderSql.UNREAD_KEYS_OLDEST)
-    fun unreadOldest(feedId: Long?): Flow<List<ArticleKey>>
+    fun unreadOldest(feedId: Long?, upTo: Long): Flow<List<ArticleKey>>
 
     @Query(ReaderSql.UNREAD_KEYS_NEWEST)
-    fun unreadNewest(feedId: Long?): Flow<List<ArticleKey>>
+    fun unreadNewest(feedId: Long?, upTo: Long): Flow<List<ArticleKey>>
 
     @Query(ReaderSql.READ_KEYS_OLDEST)
-    fun readOldest(feedId: Long?, from: Long, to: Long): Flow<List<ArticleKey>>
+    fun readOldest(feedId: Long?, from: Long, to: Long, upTo: Long): Flow<List<ArticleKey>>
 
     @Query(ReaderSql.READ_KEYS_NEWEST)
-    fun readNewest(feedId: Long?, from: Long, to: Long): Flow<List<ArticleKey>>
+    fun readNewest(feedId: Long?, from: Long, to: Long, upTo: Long): Flow<List<ArticleKey>>
 
     @Query(ReaderSql.UNREAD_FIRST_OLDEST)
-    suspend fun unreadFirstOldest(feedId: Long?, limit: Int): List<ArticleRow>
+    suspend fun unreadFirstOldest(feedId: Long?, upTo: Long, limit: Int): List<ArticleRow>
 
     @Query(ReaderSql.UNREAD_FIRST_NEWEST)
-    suspend fun unreadFirstNewest(feedId: Long?, limit: Int): List<ArticleRow>
+    suspend fun unreadFirstNewest(feedId: Long?, upTo: Long, limit: Int): List<ArticleRow>
 
     @Query(ReaderSql.READ_FIRST_OLDEST)
-    suspend fun readFirstOldest(feedId: Long?, from: Long, to: Long, limit: Int): List<ArticleRow>
+    suspend fun readFirstOldest(feedId: Long?, from: Long, to: Long, upTo: Long, limit: Int): List<ArticleRow>
 
     @Query(ReaderSql.READ_FIRST_NEWEST)
-    suspend fun readFirstNewest(feedId: Long?, from: Long, to: Long, limit: Int): List<ArticleRow>
+    suspend fun readFirstNewest(feedId: Long?, from: Long, to: Long, upTo: Long, limit: Int): List<ArticleRow>
 
     @Query(ReaderSql.ARTICLE_ROWS)
     suspend fun articleRows(ids: List<Long>): List<ArticleRow>
 
     @Query(ReaderSql.UNREAD_COUNTS)
-    fun observeUnreadCounts(): Flow<List<UnreadCount>>
+    fun observeUnreadCounts(upTo: Long): Flow<List<UnreadCount>>
 
     @Query(ReaderSql.HAS_UNREAD)
-    suspend fun hasUnread(feedId: Long?): Boolean
+    suspend fun hasUnread(feedId: Long?, upTo: Long): Boolean
 
     @Query(ReaderSql.SAVE_IMAGE_SIZE)
     suspend fun saveImageSize(articleId: Long, url: String, width: Int, height: Int)
@@ -144,10 +157,10 @@ interface ReaderDao : ReaderLoadDao, ReaderTabDao {
     suspend fun setState(id: Long, readAt: Long?, sweptAt: Long?)
 
     @Query(ReaderSql.MARK_ALL_READ)
-    suspend fun markAllRead(feedId: Long?, at: Long): Int
+    suspend fun markAllRead(feedId: Long?, upTo: Long, at: Long): Int
 
     @Query(ReaderSql.MARK_DAY_READ)
-    suspend fun markDayRead(feedId: Long?, from: Long, to: Long, at: Long): Int
+    suspend fun markDayRead(feedId: Long?, from: Long, to: Long, upTo: Long, at: Long): Int
 
     @Query(ReaderSql.UNDO_MARK)
     suspend fun undoMark(at: Long): Int

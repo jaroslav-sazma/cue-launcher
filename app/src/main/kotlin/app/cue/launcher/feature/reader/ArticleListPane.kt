@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -13,13 +14,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -63,6 +65,7 @@ internal fun ArticleListPane(
     empty: EmptyActions,
     modifier: Modifier = Modifier,
     barScroll: NestedScrollConnection? = null,
+    expecting: Boolean = false,
 ) {
     val pull = rememberPullToRefreshState()
     val refreshLabel = stringResource(R.string.reader_refresh)
@@ -109,13 +112,14 @@ internal fun ArticleListPane(
                     when {
                         !ui.loaded -> Unit
                         ui.ids.isEmpty() -> item(key = EMPTY_KEY, contentType = EMPTY_KEY) {
-                            EmptyArticles(
-                                ui = ui,
-                                actions = empty,
-                                modifier = Modifier
-                                    .fillParentMaxWidth()
-                                    .heightIn(min = maxHeight - Tokens.Reader.listBottom),
-                            )
+                            val fills = Modifier
+                                .fillParentMaxWidth()
+                                .heightIn(min = maxHeight - Tokens.Reader.listBottom)
+                            if (expecting && ui.hasSources && greyRead) {
+                                Spacer(fills)
+                            } else {
+                                EmptyArticles(ui = ui, actions = empty, modifier = fills)
+                            }
                         }
                         greyRead && ui.hasUnread -> item(key = MARK_ALL_KEY, contentType = MARK_ALL_KEY) {
                             MarkAllButton(onMarkAll)
@@ -251,38 +255,46 @@ private fun EmptyArticles(ui: ArticleListUi, actions: EmptyActions, modifier: Mo
 @Composable
 internal fun NewArticlesPill(
     count: Int,
-    place: NewArticlesPlace,
     onClick: () -> Unit,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val description = pluralStringResource(
-        when (place) {
-            NewArticlesPlace.ABOVE -> R.plurals.reader_new_articles_above
-            NewArticlesPlace.BELOW -> R.plurals.reader_new_articles_below
+    val description = pluralStringResource(R.plurals.reader_new_articles_spoken, count, count)
+    val dismiss = stringResource(R.string.reader_new_articles_dismiss)
+    val elevation = ButtonDefaults.buttonElevation(defaultElevation = Tokens.Reader.pillElevation)
+    val height = SplitButtonDefaults.SmallContainerHeight
+    SplitButtonLayout(
+        leadingButton = {
+            SplitButtonDefaults.LeadingButton(onClick = onClick, elevation = elevation) {
+                Row(
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+                    horizontalArrangement = Arrangement.spacedBy(ButtonDefaults.IconSpacing),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GlyphIcon(
+                        name = GLYPH_TO_TOP,
+                        size = SplitButtonDefaults.leadingButtonIconSizeFor(height),
+                        tint = LocalContentColor.current,
+                    )
+                    Text(pluralStringResource(R.plurals.reader_new_articles, count, count))
+                }
+            }
         },
-        count,
-        count,
-    )
-    Button(
-        onClick = onClick,
+        trailingButton = {
+            SplitButtonDefaults.TrailingButton(
+                onClick = onDismiss,
+                modifier = Modifier.semantics { contentDescription = dismiss },
+                elevation = elevation,
+            ) {
+                GlyphIcon(
+                    name = GLYPH_DISMISS,
+                    size = SplitButtonDefaults.trailingButtonIconSizeFor(height),
+                    tint = LocalContentColor.current,
+                )
+            }
+        },
         modifier = modifier.padding(bottom = Tokens.Reader.pillInset),
-        shapes = ButtonDefaults.shapes(),
-        elevation = ButtonDefaults.buttonElevation(defaultElevation = Tokens.Reader.pillElevation),
-        contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.ExtraSmallContainerHeight),
-    ) {
-        Row(
-            modifier = Modifier.clearAndSetSemantics { contentDescription = description },
-            horizontalArrangement = Arrangement.spacedBy(ButtonDefaults.IconSpacing),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            GlyphIcon(
-                name = if (place == NewArticlesPlace.ABOVE) GLYPH_NEW_ABOVE else GLYPH_NEW_BELOW,
-                size = ButtonDefaults.IconSize,
-                tint = LocalContentColor.current,
-            )
-            Text(pluralStringResource(R.plurals.reader_new_articles, count, count))
-        }
-    }
+    )
 }
 
 internal const val DAY_HEADER = "day"
@@ -294,6 +306,6 @@ private const val MARK_ALL_KEY = "mark-all"
 // An en space between a day's name and its date in the header: two words, not one phrase.
 internal const val DAY_NAME_GAP = " "
 
-private const val GLYPH_NEW_ABOVE = "arrow-up"
+private const val GLYPH_TO_TOP = "arrow-up"
 
-private const val GLYPH_NEW_BELOW = "arrow-down"
+private const val GLYPH_DISMISS = "close"

@@ -282,7 +282,7 @@ class ArticleListTest {
         // Every article within the hour before now (13:00): all of them today.
         assertEquals(listOf(DayName.TODAY), first.layout.days.map { it.name })
         assertEquals(listOf(DayName.TODAY), whole.layout.days.map { it.name })
-        assertEquals(31, whole.layout.itemCount)
+        assertEquals(30, whole.ids.size)
         job.cancel()
     }
 
@@ -291,7 +291,7 @@ class ArticleListTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val scope = CoroutineScope(SupervisorJob() + dispatcher).also(scopes::add)
         val labels = SourceItemsModel(source.feeds, scope, dispatcher).items
-        return ArticleListModel(source, labels, MutableStateFlow(LoadState()), FakeClock(now, zone), scope, dispatcher)
+        return ArticleListModel(source, labels, FakeClock(now, zone), scope, dispatcher)
     }
 
     private val scopes = ArrayList<CoroutineScope>()

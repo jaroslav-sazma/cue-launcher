@@ -64,8 +64,8 @@ class ReaderRulesTest {
         val snapshot = FeedSnapshot(
             firstLoad = false,
             entries = mapOf(
-                "old" to EntryState("old", null, null, absentSince = null, readAt = null),
-                "back" to EntryState("back", null, null, absentSince = now - HOUR, readAt = null),
+                "old" to EntryState("old", null, null, absentSince = null),
+                "back" to EntryState("back", null, null, absentSince = now - HOUR),
             ),
             articlesByUrlKey = emptyMap(),
             keyOnlyUrlKeys = emptySet(),

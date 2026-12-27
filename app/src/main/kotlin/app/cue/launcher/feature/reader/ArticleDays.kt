@@ -52,9 +52,7 @@ class ArticleLayout private constructor(
 ) {
 
     // Null for an empty list.
-    val minId: Long? = ids.minOrNull()
-
-    val itemCount: Int get() = ids.size + days.size
+    val newestId: Long? = ids.maxOrNull()
 
     // -1 when the article is not in the list.
     fun indexOf(id: Long): Int = positions.getOrDefault(id, -1)
@@ -74,14 +72,6 @@ class ArticleLayout private constructor(
     fun segmentOf(article: Int): Segment {
         val day = dayOf(article)
         return Segment(article - starts[day], starts[day + 1] - starts[day])
-    }
-
-    // Null for a day's header.
-    fun articleAt(item: Int): Int? {
-        if (days.isEmpty()) return null
-        val day = lastAtMost(days.size) { headerItem(it) <= item }
-        val article = item - day - 1
-        return article.takeIf { item != headerItem(day) && it < starts[day + 1] }
     }
 
     // The first article at or after the item, so a header counts as the first article of its day.

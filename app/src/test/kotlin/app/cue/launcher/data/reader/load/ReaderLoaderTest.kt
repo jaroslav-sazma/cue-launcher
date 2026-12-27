@@ -70,12 +70,60 @@ class ReaderLoaderTest {
         assertEquals(listOf("https://never.example/", "https://down.example/", "https://waited.example/"), asked)
         assertEquals(3, state.total)
         assertEquals(1, state.failed)
-        assertEquals(2, state.added.size)
-        assertEquals(read, state.before)
-        assertTrue(state.added.all { it > state.before })
+        assertEquals(2, state.added)
         assertFalse(state.unreachable)
         assertTrue(sweptAt(read) != null)
         assertTrue(listOf(never, failing, waited).all { dao.feed(it)?.lastAttemptAt == clock.now })
+    }
+
+    @Test
+    fun `what a load stores is held back until its end`() = runBlocking {
+        feed("https://quick.example/", lastAttemptAt = null)
+        val read = readArticle(feed("https://slow.example/", lastAttemptAt = clock.now - DAY))
+        val gate = CompletableDeferred<Unit>()
+        val loader = loader { url ->
+            if (url.contains("slow")) gate.await()
+            fresh("new-$url")
+        }
+
+        loader.load(LoadKind.OPEN)
+        val during = withTimeout(TIMEOUT) { loader.state.first { it.done == 1 } }
+        assertTrue(during.waiting)
+        assertEquals(read, during.shownUpTo)
+        assertTrue(dao.newestArticleId() > read)
+
+        gate.complete(Unit)
+        val state = finished(loader)
+        assertFalse(state.waiting)
+        assertEquals(Long.MAX_VALUE, state.shownUpTo)
+    }
+
+    @Test
+    fun `a slow source holds the others back only until the deadline, and its own come at the end`() = runBlocking {
+        feed("https://quick.example/", lastAttemptAt = null)
+        feed("https://slow.example/", lastAttemptAt = clock.now - DAY)
+        val gate = CompletableDeferred<Unit>()
+        val loader = loader(revealMillis = 1_000) { url ->
+            if (url.contains("slow")) gate.await()
+            fresh("new-$url")
+        }
+
+        loader.load(LoadKind.OPEN)
+        val revealed = withTimeout(TIMEOUT) { loader.state.first { it.generation == 1 && !it.waiting } }
+        assertTrue(revealed.running)
+        assertEquals(1, revealed.done)
+        assertEquals(dao.newestArticleId(), revealed.shownUpTo)
+
+        // A source added now does not wait for the slow one.
+        store.record(feed("https://added.example/", lastAttemptAt = null), fresh("added"), clock.now)
+        assertTrue(dao.newestArticleId() > revealed.shownUpTo)
+        loader.showAdded()
+        assertEquals(dao.newestArticleId(), loader.state.value.shownUpTo)
+
+        gate.complete(Unit)
+        val state = finished(loader)
+        assertEquals(2, state.added)
+        assertEquals(Long.MAX_VALUE, state.shownUpTo)
     }
 
     @Test
@@ -103,6 +151,8 @@ class ReaderLoaderTest {
         val state = finished(loader)
 
         assertEquals(0, state.done)
+        assertFalse(state.waiting)
+        assertEquals(Long.MAX_VALUE, state.shownUpTo)
         assertNull(dao.feed(first)!!.lastAttemptAt)
     }
 
@@ -239,6 +289,7 @@ class ReaderLoaderTest {
     private fun loader(
         started: Boolean = true,
         scope: CoroutineScope = this.scope,
+        revealMillis: Long = TIMEOUT,
         answer: suspend (String) -> FetchOutcome,
     ) = ReaderLoader(
         dao,
@@ -250,6 +301,7 @@ class ReaderLoaderTest {
         clock,
         { },
         scope,
+        revealMillis,
     ).also { it.setStarted(started) }
 
     private suspend fun finished(loader: ReaderLoader): LoadState = withTimeout(TIMEOUT) {

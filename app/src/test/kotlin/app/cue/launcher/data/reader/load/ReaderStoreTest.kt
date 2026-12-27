@@ -195,15 +195,16 @@ class ReaderStoreTest {
         }
 
     @Test
-    fun `an unread article follows the feed's text, never its time, and a read one follows nothing`() = runBlocking {
+    fun `an article follows the feed's text, never its time, and a read one stays read`() = runBlocking {
         val feed = feed("https://a.example/rss")
         load(feed, fresh(listOf(item("t", title = "Old", at = now - HOUR), item("r", title = "Read"))))
         read(articleIdOf("Read"))
 
         load(feed, fresh(listOf(item("t", title = "New", at = now + DAY), item("r", title = "Read changed"))))
 
-        assertEquals(setOf("New", "Read"), articleTitles())
+        assertEquals(setOf("New", "Read changed"), articleTitles())
         assertEquals(now - HOUR, publishedAt(articleIdOf("New")))
+        assertNotNull(readAt(articleIdOf("Read changed")))
     }
 
     @Test
@@ -231,20 +232,99 @@ class ReaderStoreTest {
     }
 
     @Test
-    fun `the same address in two feeds is one article, listed by both, its text the latest, and stays read`() =
+    fun `the same address in two feeds is one article, listed by both, whole from the first, and stays read`() =
         runBlocking {
             val first = feed("https://a.example/rss")
             val second = feed("https://b.example/rss")
-            load(first, fresh(listOf(item("a-1", title = "From A", url = "https://site.example/story?utm_source=a"))))
-            load(second, fresh(listOf(item("b-9", title = "From B", url = "https://site.example/story#top"))))
+            val fromB = listOf(item("b-9", title = "From B", url = "$STORY#top", image = "https://img.example/b.jpg"))
+            load(first, fresh(listOf(item("a-1", title = "From A", url = "$STORY?utm_source=a"))))
+            load(second, fresh(fromB))
 
-            assertEquals(setOf("From B"), articleTitles())
-            val article = articleIdOf("From B")
+            val article = articleIdOf("From A")
             assertEquals(listOf(first, second), feedsOf(article))
+            assertEquals(Triple("From A", "$STORY?utm_source=a", null), shown(article))
+            load(first, fresh(listOf(item("a-1", title = "From A again", url = STORY))))
+            load(second, fresh(fromB))
+            assertEquals(Triple("From A again", STORY, null), shown(article))
             read(article)
-            load(first, fresh(listOf(item("a-1", title = "From A again", url = "https://site.example/story"))))
+            load(first, fresh(listOf(item("a-1", title = "From A at last", url = STORY))))
             assertNotNull(readAt(article))
-            assertEquals(setOf("From B"), articleTitles())
+            assertEquals(setOf("From A at last"), articleTitles())
+        }
+
+    @Test
+    fun `an article the source added first lists later than another is whole from it, a read one too`() = runBlocking {
+        val first = feed("https://a.example/rss")
+        val second = feed("https://b.example/rss")
+        val old = "https://site.example/old"
+        val fromB = listOf(item("b-1", title = "From B", url = "$STORY#b"), item("b-2", title = "B", url = old))
+        load(second, fresh(fromB))
+        val article = articleIdOf("From B")
+        val readOne = articleIdOf("B")
+        read(readOne)
+
+        load(first, fresh(listOf(item("a-1", title = "From A", url = "$STORY#a"), item("a-2", title = "A", url = old))))
+
+        assertEquals(Triple("From A", "$STORY#a", null), shown(article))
+        assertEquals(Triple("A", old, null), shown(readOne))
+        assertNotNull(readAt(readOne))
+    }
+
+    @Test
+    fun `removing the source an article is from hands it whole to the next one, whose document is read again`() =
+        runBlocking {
+            val first = feed("https://a.example/rss")
+            val second = feed("https://b.example/rss")
+            val other = feed("https://c.example/rss")
+            val old = "https://site.example/old"
+            val fromA = listOf(item("a-1", title = "From A", url = STORY), item("a-2", title = "A", url = old))
+            val fromB = listOf(item("b-1", title = "From B", url = "$STORY#b"), item("b-2", title = "B", url = old))
+            load(first, fresh(fromA))
+            load(second, fresh(fromB, etag = "b", fingerprint = "b"))
+            load(other, fresh(listOf(item("c-1")), etag = "c", fingerprint = "c"))
+            val readOne = articleIdOf("A")
+            read(readOne)
+
+            store.remove(first)
+
+            val feed = dao.feed(second)!!
+            assertEquals(null to null, feed.etag to feed.fingerprint)
+            assertEquals("c", dao.feed(other)!!.etag)
+            load(second, fresh(fromB))
+            assertEquals(Triple("From B", "$STORY#b", null), shown(articleIdOf("From B")))
+            assertEquals(Triple("B", old, null), shown(readOne))
+            assertNotNull(readAt(readOne))
+        }
+
+    @Test
+    fun `an item past a new feed's first 20 is shown by another feed that lists it among its own`() = runBlocking {
+        val all = feed("https://a.example/rss")
+        val topic = feed("https://b.example/rss")
+        val items = (1..30).map { item("i$it", at = now - it * HOUR) }
+        load(all, fresh(items))
+
+        load(topic, fresh(listOf(items[4], items[24])))
+
+        assertEquals((1..20).map { "i$it" }.toSet() + "i25", articleTitles())
+        assertEquals(listOf(topic), feedsOf(articleIdOf("i25")))
+        load(all, fresh(items))
+        assertEquals(21, articleTitles().size)
+    }
+
+    @Test
+    fun `items of one time are listed as the document has them, and the last of them go over the limit`() =
+        runBlocking {
+            val feed = feed("https://a.example/rss")
+            load(feed, fresh(listOf(item("first", at = now - DAY))))
+            val items = (1..201).map { item("n$it", at = null) }
+
+            val added = load(feed, fresh(items)).addedArticles
+
+            val listed = db.query(ReaderSql.UNREAD_KEYS_NEWEST, mapOf("feedId" to null, "upTo" to Long.MAX_VALUE)) {
+                it.getLong("id")
+            }
+            assertEquals((1..200).map { articleIdOf("n$it") }, listed)
+            assertEquals(listed, added)
         }
 
     @Test
@@ -490,7 +570,7 @@ class ReaderStoreTest {
 
     // As the list's keys read the flag.
     private fun bigTitles(): Set<String> {
-        val big = db.query(ReaderSql.UNREAD_KEYS_OLDEST, mapOf("feedId" to null)) {
+        val big = db.query(ReaderSql.UNREAD_KEYS_OLDEST, mapOf("feedId" to null, "upTo" to Long.MAX_VALUE)) {
             it.getLong("id") to it.getLong("bigImage")
         }
             .filter { it.second == 1L }
@@ -527,6 +607,11 @@ class ReaderStoreTest {
             it.getLong(1)
         }
 
+    private fun shown(article: Long): Triple<String, String?, String?> =
+        db.query("SELECT title, url, imageUrl FROM article WHERE id = :id", mapOf("id" to article)) {
+            Triple(it.getString(1), it.getString(2), it.getString(3))
+        }.single()
+
     private fun sweptAt(article: Long): Long? = column(article, "sweptAt")
 
     private fun readAt(article: Long): Long? = column(article, "readAt")
@@ -541,6 +626,8 @@ class ReaderStoreTest {
         const val HOUR = 60L * 60 * 1000
 
         const val DAY = 24 * HOUR
+
+        const val STORY = "https://site.example/story"
 
         val ZONE: ZoneId = ZoneId.of("Europe/Prague")
     }

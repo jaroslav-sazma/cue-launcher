@@ -68,7 +68,6 @@ class ReaderActivity : ComponentActivity() {
         super.onStart()
         screen.started(LoadTrigger.loadsOnStart(stop, SystemClock.elapsedRealtime()))
         stop = null
-        leavingForOwnActivity = false
         lifecycleScope.launch(Dispatchers.Default) { screen.attach() }
         opener.start()
         web.start()
@@ -77,6 +76,8 @@ class ReaderActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Not in onStart: the share sheet only pauses the reader, so closing it brings no start.
+        leavingForOwnActivity = false
         opener.resumed()
     }
 

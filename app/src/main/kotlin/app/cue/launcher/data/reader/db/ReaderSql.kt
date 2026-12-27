@@ -15,29 +15,30 @@ object ReaderSql {
     const val FEED_COUNT = "SELECT COUNT(*) FROM feed"
 
     const val ENTRIES_OF =
-        "SELECT e.itemKey AS itemKey, e.urlKey AS urlKey, e.articleId AS articleId, " +
-            "e.absentSince AS absentSince, a.readAt AS readAt " +
-            "FROM entry e LEFT JOIN article a ON a.id = e.articleId WHERE e.feedId = :feedId"
+        "SELECT itemKey, urlKey, articleId, absentSince FROM entry WHERE feedId = :feedId"
 
     const val NEWEST_ARTICLE_ID = "SELECT IFNULL(MAX(id), 0) FROM article"
 
-    const val ARTICLES_BY_URL_KEY = "SELECT id, urlKey, readAt FROM article WHERE urlKey IN (:urlKeys) ORDER BY id"
+    const val ARTICLES_BY_URL_KEY = "SELECT id, urlKey FROM article WHERE urlKey IN (:urlKeys) ORDER BY id"
 
     const val KEY_ONLY_URL_KEYS =
         "SELECT DISTINCT urlKey FROM entry WHERE articleId IS NULL AND urlKey IN (:urlKeys)"
 
-    // The article's text follows the feed only while it is unread; its time never does. A new thumbnail
+    // An article several sources list is whole from the one its card names (ROW); its time never moves.
+    // A link to another page stays out, since urlKey would no longer be the article's. A new thumbnail
     // drops the old one's measured size, and the big card follows what is left. An unchanged item
     // writes nothing, so Room's triggers tell no list to query again.
-    const val UPDATE_UNREAD_TEXT =
-        "UPDATE article SET title = :title, summary = :summary, " +
+    const val UPDATE_TEXT =
+        "UPDATE article SET url = CASE WHEN urlKey IS :urlKey THEN :url ELSE url END, " +
+            "title = :title, summary = :summary, " +
             "imageWidth = CASE WHEN imageUrl IS :imageUrl THEN imageWidth END, " +
             "imageHeight = CASE WHEN imageUrl IS :imageUrl THEN imageHeight END, " +
             "bigImage = :bigImageUrl IS NOT NULL " +
             "OR (imageUrl IS :imageUrl AND IFNULL(imageWidth, 0) >= $BIG_MIN_WIDTH), " +
-            "imageUrl = :imageUrl, bigImageUrl = :bigImageUrl WHERE id = :id AND readAt IS NULL " +
+            "imageUrl = :imageUrl, bigImageUrl = :bigImageUrl WHERE id = :id " +
+            "AND :feedId = (SELECT MIN(e.feedId) FROM entry e WHERE e.articleId = :id) " +
             "AND (title IS NOT :title OR summary IS NOT :summary OR imageUrl IS NOT :imageUrl " +
-            "OR bigImageUrl IS NOT :bigImageUrl)"
+            "OR bigImageUrl IS NOT :bigImageUrl OR (urlKey IS :urlKey AND url IS NOT :url))"
 
     const val MARK_ABSENT =
         "UPDATE entry SET absentSince = :now WHERE feedId = :feedId AND absentSince IS NULL AND itemKey IN (:itemKeys)"
@@ -83,6 +84,10 @@ object ReaderSql {
 
     const val DELETE_FEED = "DELETE FROM feed WHERE id = :id"
 
+    const val READ_AFRESH =
+        "UPDATE feed SET etag = NULL, lastModified = NULL, fingerprint = NULL " +
+            "WHERE id IN (SELECT feedId FROM entry WHERE articleId IN (:articleIds))"
+
     private const val ORPHAN = "id IN (:ids) AND NOT EXISTS (SELECT 1 FROM entry WHERE entry.articleId = article.id)"
 
     const val ORPHAN_IMAGES = "SELECT id, imageUrl, bigImageUrl FROM article WHERE imageUrl IS NOT NULL AND $ORPHAN"
@@ -100,9 +105,10 @@ object ReaderSql {
 
     private const val NEWEST = "ORDER BY a.publishedAt DESC, a.id DESC"
 
-    private const val UNREAD = "a.sweptAt IS NULL AND $SOURCE"
+    // While a load holds its articles back, every list, count and mark stops at :upTo (LoadState).
+    private const val UNREAD = "a.sweptAt IS NULL AND a.id <= :upTo AND $SOURCE"
 
-    private const val READ = "a.readAt >= :from AND a.readAt < :to AND $SOURCE"
+    private const val READ = "a.readAt >= :from AND a.readAt < :to AND a.id <= :upTo AND $SOURCE"
 
     const val UNREAD_KEYS_OLDEST = "$KEY WHERE $UNREAD $OLDEST"
 
@@ -134,8 +140,9 @@ object ReaderSql {
     // sources counts once there.
     const val UNREAD_COUNTS =
         "SELECT e.feedId AS feedId, COUNT(DISTINCT e.articleId) AS count FROM entry e " +
-            "JOIN article a ON a.id = e.articleId WHERE a.readAt IS NULL GROUP BY e.feedId " +
-            "UNION ALL SELECT NULL AS feedId, COUNT(*) AS count FROM article a WHERE a.readAt IS NULL"
+            "JOIN article a ON a.id = e.articleId WHERE a.readAt IS NULL AND a.id <= :upTo GROUP BY e.feedId " +
+            "UNION ALL SELECT NULL AS feedId, COUNT(*) AS count FROM article a " +
+            "WHERE a.readAt IS NULL AND a.id <= :upTo"
 
     const val ARTICLE_STATE = "SELECT readAt, sweptAt FROM article WHERE id = :id"
 
@@ -144,16 +151,17 @@ object ReaderSql {
     // A batch is its own time stamp, unique per batch, so undoing it touches exactly what it marked
     // and nothing marked since.
     const val MARK_ALL_READ =
-        "UPDATE article SET readAt = :at WHERE readAt IS NULL AND sweptAt IS NULL AND (:feedId IS NULL OR " +
+        "UPDATE article SET readAt = :at WHERE readAt IS NULL AND sweptAt IS NULL AND id <= :upTo " +
+            "AND (:feedId IS NULL OR " +
             "EXISTS (SELECT 1 FROM entry e WHERE e.articleId = article.id AND e.feedId = :feedId))"
 
     const val MARK_DAY_READ =
         "UPDATE article SET readAt = :at WHERE sweptAt IS NULL AND publishedAt >= :from AND publishedAt < :to " +
-            "AND readAt IS NULL AND (:feedId IS NULL OR " +
+            "AND readAt IS NULL AND id <= :upTo AND (:feedId IS NULL OR " +
             "EXISTS (SELECT 1 FROM entry e WHERE e.articleId = article.id AND e.feedId = :feedId))"
 
     const val HAS_UNREAD =
-        "SELECT EXISTS (SELECT 1 FROM article a WHERE a.readAt IS NULL AND a.sweptAt IS NULL AND $SOURCE)"
+        "SELECT EXISTS (SELECT 1 FROM article a WHERE a.readAt IS NULL AND $UNREAD)"
 
     const val UNDO_MARK = "UPDATE article SET readAt = NULL, sweptAt = NULL WHERE readAt = :at"
 
