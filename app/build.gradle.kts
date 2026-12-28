@@ -15,6 +15,7 @@ plugins {
     id("cue.manifest-verify")
     id("cue.license-assets")
     id("cue.dependency-floors")
+    id("cue.screenshot-verify")
 }
 
 android {

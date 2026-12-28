@@ -60,18 +60,13 @@ jobs:
       - name: Build + lint + tests + detekt + manifest, dependency floor and license checks
         run: ./gradlew assembleDebug assembleRelease lintRelease :engine:lint :wearcontract:lint test detekt verifyDebugMergedManifest verifyReleaseMergedManifest verifyReleaseDependencyFloors licensee --stacktrace
 
-      # Screenshot tests render through layoutlib and image parity between macOS (local) and Linux
-      # (CI) is not verified yet, so this step does not block the build. Drop continue-on-error once
-      # it does.
-      - name: Screenshot tests (non-blocking for now)
+      # A step of its own, so that the images are uploaded only when they are what failed.
+      - name: Screenshot tests
         id: screenshots
-        continue-on-error: true
-        run: ./gradlew validateDebugScreenshotTest --stacktrace
+        run: ./gradlew verifyDebugScreenshots --stacktrace
 
-      # With continue-on-error the step above shows as passed and failure() stays false, so its
-      # outcome decides.
       - name: Upload screenshots on a mismatch
-        if: steps.screenshots.outcome == 'failure'
+        if: failure() && steps.screenshots.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screenshots

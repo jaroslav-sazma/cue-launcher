@@ -6,7 +6,8 @@
 
 - [ ] `./gradlew test detekt lintRelease :engine:lint :wearcontract:lint` passes
 - [ ] `./gradlew verifyDebugMergedManifest licensee` passes, with `verifyReleaseDependencyFloors`
-  when a dependency changed
+  when a dependency changed and `verifyDebugScreenshots` when the look of the phone launcher or the
+  reader did
 - [ ] New or changed strings are in both `values/strings.xml` and `values-cs/strings.xml` of their
   module
 - [ ] `README.md` and `CONTRIBUTING.md` reviewed and updated where the change touches them

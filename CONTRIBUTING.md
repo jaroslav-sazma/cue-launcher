@@ -86,9 +86,10 @@ this file's `adb -e` commands then take `adb -s <serial>` instead, with the seri
 
 Run `./gradlew test detekt lintRelease :engine:lint :wearcontract:lint` and
 `./gradlew verifyDebugMergedManifest verifyReleaseMergedManifest licensee`, with
-`verifyReleaseDependencyFloors` when a dependency changed, and those of the other checks under
-[Tests and checks](#tests-and-checks) that the change touches. Check both locales as
-[Translations](#translations) asks, review the README and this file as
+`verifyReleaseDependencyFloors` when a dependency changed, `verifyDebugScreenshots` when the look of
+the phone launcher or the reader, the design system or a library that draws it did, and those of the
+other checks under [Tests and checks](#tests-and-checks) that the change touches. Check both locales
+as [Translations](#translations) asks, review the README and this file as
 [Documentation](#documentation) describes, and write the commits and the pull request as
 [Commits and pull requests](#commits-and-pull-requests) asks.
 
@@ -262,20 +263,21 @@ application id; its signing key is under [Release build](#release-build).
 
 ### Convention plugins
 
-What the modules' build scripts have in common lives in seven convention plugins in `build-logic/`,
+What the modules' build scripts have in common lives in eight convention plugins in `build-logic/`,
 a build that `settings.gradle.kts` includes: `cue.jvm-target` sets the bytecode level of every
 module (`CUE_JVM_TARGET`), `cue.detekt` applies detekt with `config/detekt/detekt.yml` and pins its
 `jvmTarget`, `cue.junit5` runs the unit tests on JUnit Jupiter and adds its libraries,
 `cue.manifest-verify` adds the merged manifest checks of the three apps' debug and release builds,
 each app keeping its allowlist and what its release must not carry (`forbiddenInRelease`) in its own
 build script, `cue.dependency-floors` turns an app's dependency floors into constraints and checks
-that each still raises something, `cue.license-assets` packages `LICENSE`, `NOTICE` and `LICENSES/`
-into the three apps' assets, where the phone's and the TV's lists of licenses read them, and
-`cue.watchface` generates the watch face from `watchface/design/` (see
-[The watch face](#the-watch-face)). They take their versions from `gradle/libs.versions.toml`, as
-the modules do; whatever only one module needs stays in its build script. `build-logic/` has unit
-tests of its own, the watch face generator's and the merged manifest check's, which the root
-project's `test` runs along with every module's.
+that each still raises something, `cue.screenshot-verify` decides whether the phone's screenshots
+match their references (see [Tests and checks](#tests-and-checks)), `cue.license-assets` packages
+`LICENSE`, `NOTICE` and `LICENSES/` into the three apps' assets, where the phone's and the TV's
+lists of licenses read them, and `cue.watchface` generates the watch face from `watchface/design/`
+(see [The watch face](#the-watch-face)). They take their versions from `gradle/libs.versions.toml`,
+as the modules do; whatever only one module needs stays in its build script. `build-logic/` has unit
+tests of its own, the watch face generator's, the merged manifest check's and the screenshot
+check's, which the root project's `test` runs along with every module's.
 
 ### Repository layout
 
@@ -309,9 +311,9 @@ project's `test` runs along with every module's.
 | `scripts/background-audit.sh` | emulator check that nothing needless runs while the home screen is not shown |
 | `scripts/cuevault.py`, `scripts/cuevault-requirements.txt` | the vault format's reference implementation and recovery tool (`extract`, `create`, `vectors`), and its dependencies pinned with hashes; CC0-1.0, not GPL |
 | `gradle/libs.versions.toml` | version catalog |
-| `build-logic/` | the seven convention plugins the modules apply, an included build that reads the version catalog; see [Convention plugins](#convention-plugins) |
+| `build-logic/` | the eight convention plugins the modules apply, an included build that reads the version catalog; see [Convention plugins](#convention-plugins) |
 | `keystore.example.properties` | the template for the gitignored `keystore.properties` that signs the release build |
-| `.github/workflows/ci.yml` | CI: build, lint, tests, detekt, merged manifest and license checks; the vault vectors; dependency graph for Dependabot |
+| `.github/workflows/ci.yml` | CI: build, lint, tests, detekt, merged manifest and license checks, screenshot tests; the vault vectors; dependency graph for Dependabot |
 | `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md` | the forms for bug reports and feature requests, and the pull request checklist; *About → Report a bug* fills the bug form's `device`, `android` and `version` fields by their ids and opens it at `REPOSITORY_URL` (`feature/scenarios/AboutLinks.kt`), which a fork points at its own repository; `AboutLinksTest` fails if an id goes missing |
 | `renovate.json` | dependency and action updates, security updates labelled |
 | `SECURITY.md` | how to report a vulnerability, and the security model in brief: what the launcher protects against and what it does not |
@@ -2365,12 +2367,21 @@ statements of `reader.db` on SQLite through `sqlite-jdbc`, two test dependencies
 `src/benchmark/`. Gradle does not see such reads, so the files are listed as inputs of the test task
 in `app/build.gradle.kts`, `tv/build.gradle.kts` and `engine/build.gradle.kts`
 (`testedRepositoryFiles`); a test that reads another one adds it there, or a change to only that
-file leaves the tests up to date. Screenshot tests (`./gradlew validateDebugScreenshotTest`) render
-previews of the design system through layoutlib — a tile's glass and the page indicator through a
-swipe — and of the reader's screens (`ReaderPreviews`, in both themes and languages, at large fonts
-and in landscape too), and `updateDebugScreenshotTest` writes their reference images. Layoutlib
-draws no glyph of the bundled icon font and no network picture, so the reader's previews show
-pictures as plain areas.
+file leaves the tests up to date.
+
+Screenshot tests render previews of the design system through layoutlib — a tile's glass and the
+page indicator through a swipe — and of the reader's screens (`ReaderPreviews`, in both themes and
+languages, at large fonts and in landscape too), and compare them with the reference images in
+`app/src/screenshotTestDebug/reference/`. `./gradlew verifyDebugScreenshots` runs them; it fails
+when a color channel of any pixel is off by more than 2 of 255, when an image has another size, when
+one is missing and when a reference has no preview any more, so a run narrowed with `--tests` always
+fails. A difference of 2 is let through because layoutlib rounds colors differently on Linux and on
+macOS, by 1 of 255 on as much as a fifth of an image. The screenshot plugin's own
+`validateDebugScreenshotTest`, which runs first, compares exactly, so it may list a preview as
+`FAILED` that then passes: the verdict is the last task's. When the change of the look is intended,
+`./gradlew updateDebugScreenshotTest` writes the references anew; look through the changed images
+before committing them with the change. Layoutlib draws no glyph of the bundled icon font and no
+network picture, so the reader's previews show pictures as plain areas.
 
 `scripts/background-audit.sh`, with `[seconds] [--with-listener] [--vault-unlocked] [--watch]` and
 `[--serial=SERIAL]` — or `--tv [seconds] [--with-listener] [--switches-on]` for the TV launcher,
@@ -2445,6 +2456,7 @@ be checked by hand from the Actions tab (*Run workflow*):
 
 ```bash
 ./gradlew assembleDebug assembleRelease lintRelease :engine:lint :wearcontract:lint test detekt verifyDebugMergedManifest verifyReleaseMergedManifest verifyReleaseDependencyFloors licensee
+./gradlew verifyDebugScreenshots
 ```
 
 The release build is in there on purpose: R8 and resource shrinking only happen in release, and a
@@ -2483,8 +2495,8 @@ sees them only as compiled jars, through checks that read bytecode, trust-all TL
 is no lint baseline: an error is fixed, or suppressed at the line with the reason next to it, never
 hidden in bulk. Warnings stay visible in the report; the ones a security reader will look for — the
 exported `HaEventReceiver` and cleartext traffic — are deliberate and explained in
-`docs/security.md`. Screenshot tests run too but do not block yet, until rendering on Linux and
-macOS is known to match: their step shows as passed even when some fail, and the run then carries a
+`docs/security.md`. A step of its own then runs `verifyDebugScreenshots`, described under
+[Tests and checks](#tests-and-checks), and blocks like the rest; when it fails, the run carries a
 `screenshots` artifact with the rendered images, the differences and the results.
 
 A second job, beside the build, runs in a `python:3.9-slim` container pinned by digest, because 3.9
@@ -2578,6 +2590,7 @@ What has to follow a change to the build, and when:
 | What the phone and the watch say to each other — `:wearcontract` | An added optional field to a message keeps `WearProtocol.VERSION`; anything else raises it, and each app then shows the other as needing an update until both are. The hello — `HelloRequest`, `HelloReply` and `WearPaths.HELLO` — is the exception: it is how each side learns the other's version, so every version, past and future, has to read it, and it never changes but by an added optional field. A new path lives under `WearPaths.PREFIX`, and each app's manifest lists every path its listener answers exactly — the phone's held by `WatchLinkManifestTest` — so neither side wakes for anything else. |
 | A new condition, action or content kind | Classify it for the watch: `watchSignal` for a condition, `watchRun` for an action, `watchBlocks` for what keeps a scenario off the watch. A condition classified `SIGNALLED` needs its wake in `watchWakeOf` — exhaustive, so a new state does not compile until it is decided there — or has to be one the Mac bridge's window reports; `WatchSupportTest` fails otherwise. Then `docs/scenario-format.md`'s table under [The watch](docs/scenario-format.md#the-watch) and the README's list under [Scenarios on the watch](README.md#scenarios-on-the-watch) follow. |
 | Remote Compose, Glance Wear or the watch widget's look | Glance Wear, Remote Compose and Wear Remote Material move together, so Renovate proposes them in one pull request (`wear widget`). Two restricted calls ride on `@SuppressLint("RestrictedApi")` — `createReference` in `hostElapsed` and Glance's `captureRawContent` in `CueWidget` — so check that both still exist and behave; without the second the document's size is no longer logged or guarded. After an update, check on the emulator that the widget still costs the carousel no frame while it shows a timed stack (`build/watch-perf/widget.sh`, see [Watch performance](#watch-performance)) and that its glyphs still draw: a host that repaints for the minute of the day every second, or draws a glyph's lone path, changes what `HostClock.kt` and `GlyphVectors` work around. A new look of the widget renders its three picker previews again with `WidgetPreviewReceiver` (see [The watch widget](#the-watch-widget)), and every render is checked in the watch's log, where a document that fails to capture crashes the widget's process. |
+| The look of a tile, the page indicator or the reader's screens, or a library that draws them | `./gradlew verifyDebugScreenshots`. When the change is intended, `./gradlew updateDebugScreenshotTest` and the new references in the same commit, once looked through. |
 | The Home Assistant blueprint | Both blueprints change together, as [Rules the code follows](#rules-the-code-follows) asks. |
 | The Mac bridge protocol — `docs/bridge-protocol.md` or `fixtures/bridge/` | The paired commit in the macOS app's repository and the version, as [The Mac bridge and its macOS app](#the-mac-bridge-and-its-macos-app) describes. `SECURITY.md` and `docs/security.md` change with anything in the pairing or the cryptography. |
 | The vault format — `docs/vault-format.md`, `scripts/cuevault.py` or `fixtures/vault/` | The format version, the regenerated vectors passing `--check` and the paired commit in Cue Vault's repository, as [The vault format and its recovery script](#the-vault-format-and-its-recovery-script) describes. |
@@ -2655,8 +2668,9 @@ back into something readable — keep the copy that belongs to the build you are
    one. The version codes must be unique across all three artifacts of `app.cue.launcher` on Play:
    the phone counts from 1, the TV module owns the 100000 range and the watch module the 200000
    range.
-2. Run the checks under [Before a pull request](#before-a-pull-request), then build both artifacts
-   of the phone launcher, `./gradlew :app:bundleRelease :app:assembleRelease`.
+2. Run the checks under [Before a pull request](#before-a-pull-request), `verifyDebugScreenshots`
+   among them whatever changed, then build both artifacts of the phone launcher,
+   `./gradlew :app:bundleRelease :app:assembleRelease`.
 3. Install the release APK on a device and go through what a debug build cannot show: becoming the
    home app, a Home Assistant call, an import.
 4. Upload `app/build/outputs/bundle/release/app-release.aab` to the closed test's track in Play

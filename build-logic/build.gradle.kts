@@ -48,5 +48,9 @@ gradlePlugin {
             id = "cue.manifest-verify"
             implementationClass = "app.cue.conventions.ManifestVerifyConventionPlugin"
         }
+        register("screenshotVerify") {
+            id = "cue.screenshot-verify"
+            implementationClass = "app.cue.conventions.ScreenshotVerifyConventionPlugin"
+        }
     }
 }

@@ -209,6 +209,7 @@ yet, and so no list to update.
 ./gradlew assembleDebug      # APK: app/build/outputs/apk/debug/
 ./gradlew :app:installDebug  # install the phone APK on every connected device (prompts, see below)
 ./gradlew test detekt        # before handing work over
+./gradlew verifyDebugScreenshots  # and this, when the look of the launcher or the reader changed
 ```
 Verification screenshots from the emulator belong in `build/shots/`, never in `/tmp`.
 
