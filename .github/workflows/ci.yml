@@ -64,8 +64,21 @@ jobs:
       # (CI) is not verified yet, so this step does not block the build. Drop continue-on-error once
       # it does.
       - name: Screenshot tests (non-blocking for now)
+        id: screenshots
         continue-on-error: true
         run: ./gradlew validateDebugScreenshotTest --stacktrace
+
+      # With continue-on-error the step above shows as passed and failure() stays false, so its
+      # outcome decides.
+      - name: Upload screenshots on a mismatch
+        if: steps.screenshots.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: |
+            app/build/outputs/screenshotTest-results/**
+            app/build/test-results/validateDebugScreenshotTest/**
+          if-no-files-found: ignore
 
       - name: Upload debug APK
         if: success()

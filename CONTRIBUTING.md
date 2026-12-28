@@ -2484,7 +2484,8 @@ is no lint baseline: an error is fixed, or suppressed at the line with the reaso
 hidden in bulk. Warnings stay visible in the report; the ones a security reader will look for — the
 exported `HaEventReceiver` and cleartext traffic — are deliberate and explained in
 `docs/security.md`. Screenshot tests run too but do not block yet, until rendering on Linux and
-macOS is known to match.
+macOS is known to match: their step shows as passed even when some fail, and the run then carries a
+`screenshots` artifact with the rendered images, the differences and the results.
 
 A second job, beside the build, runs in a `python:3.9-slim` container pinned by digest, because 3.9
 is the oldest Python the vault format's reference script supports: it installs the script's pinned
